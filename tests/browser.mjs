@@ -644,14 +644,9 @@ try {
   await closeConversation();
 
   await load(1100, 950, false, 'waiter-roster');
-  const portraits = ['assets/dialogue/portraits.webp', ...staffIds.flatMap(id => {
-    const stem = 'assets/waiters/' + id;
-    return id === 'edmund-vale'
-      ? [stem + '-portrait.webp']
-      : [stem + '-portrait.webp', stem + '-empty-portrait.webp'];
-  })];
-  await waitFor(`${JSON.stringify(portraits)}.every(path =>
-    performance.getEntriesByName(new URL(path, location.href).href).length > 0)`);
+  assert.ok(await evaluate(`performance.getEntriesByName(
+    new URL('assets/waiters/martini-waiter-empty-portrait.webp', location.href).href).length === 0`),
+    'An offscreen staff portrait should not load at startup');
 
   await frames(480);
   for (const id of staffIds) {
@@ -661,12 +656,14 @@ try {
         || ('${id}' === 'edmund-vale' && ${row} === 0
           && frame.includes('/edmund-vale-vertical-walk.webp:'))).length >= 2`), id + ' animation row ' + row);
     }
-    assert.ok(await evaluate(`(async () => {
-      const image = new Image();
-      image.src = new URL('./assets/waiters/${id}-portrait.webp', location.href);
-      await image.decode();
-      return image.naturalWidth > 0;
-    })()`, true), id);
+    for (const suffix of id === 'edmund-vale' ? ['portrait'] : ['portrait', 'empty-portrait']) {
+      assert.ok(await evaluate(`(async () => {
+        const image = new Image();
+        image.src = new URL('./assets/waiters/${id}-${suffix}.webp', location.href);
+        await image.decode();
+        return image.naturalWidth > 0;
+      })()`, true), id + ' ' + suffix);
+    }
   }
 
   const waiterUrl = new URL(site);
@@ -675,8 +672,8 @@ try {
   await hold('ArrowUp', 20);
   await activate('Waiter Feta');
   assert.equal(await evaluate('document.getElementById("conversation-line").textContent'), 'Good evening. How may I assist you?');
-  assert.ok(await evaluate(`getComputedStyle(document.getElementById('conversation-npc'), '::before')
-    .backgroundImage.includes('/dialogue/expressions/male-waiter-welcoming.webp')`));
+  await waitFor(`getComputedStyle(document.getElementById('conversation-npc'), '::before')
+    .backgroundImage.includes('/dialogue/expressions/male-waiter-welcoming.webp')`);
   const coinsBeforeMilk = Number(await evaluate('document.getElementById("coin-count").textContent'));
   await reply('Could I have a glass of milk, please?', "Certainly, sir. That'll be ₥2.");
   await reply('Yes, please.', 'Here you are, sir. Enjoy!');
@@ -684,6 +681,8 @@ try {
   await closeConversation();
   await activate('Waiter Feta');
   assert.equal(await evaluate('document.getElementById("conversation-line").textContent'), 'Not now! Busy, busy, busy!');
+  await waitFor(`getComputedStyle(document.getElementById('conversation-npc'), '::before')
+    .backgroundImage.includes('/waiters/male-waiter-empty-portrait.webp')`);
   assert.equal(await evaluate('document.querySelectorAll("#conversation-replies button").length'), 0);
   await closeConversation();
 
@@ -693,8 +692,8 @@ try {
   await hold('ArrowUp', 20);
   await activate('Edmund Skim');
   assert.ok(await evaluate(`[...document.querySelectorAll('#conversation-replies button')].some(button => button.textContent === 'Hey, I recognise you!')`));
-  assert.ok(await evaluate(`getComputedStyle(document.getElementById('conversation-npc'), '::before')
-    .backgroundImage.includes('/waiters/edmund-vale-portrait.webp')`));
+  await waitFor(`getComputedStyle(document.getElementById('conversation-npc'), '::before')
+    .backgroundImage.includes('/waiters/edmund-vale-portrait.webp')`);
   if (process.env.SCREENSHOT_PREFIX) {
     const shot = await send('Page.captureScreenshot', {format: 'png'});
     await writeFile(`${process.env.SCREENSHOT_PREFIX}-cleaner-dialogue.png`, Buffer.from(shot.data, 'base64'));

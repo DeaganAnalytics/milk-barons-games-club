@@ -660,6 +660,18 @@ const dialogue = createDialogue(baron, {
   }
 });
 let lastFrame = 0;
+function interactionGuests() {
+  const nearbyGuests = guests.filter(guest => !(guest === brie && brieCurdActions.isUnavailable())
+    && !(guest === lin && (linConfrontation || dialogue.linRelationship() === 'departed'))
+    && !(guestEnclosure.active && insideGuestEnclosure(guest))
+    && !(guest === sleepingGamblerTarget && sleepingGambler.pose(elapsed).awake));
+  nearbyGuests.push(mystic, {id: 'pipe', title: 'Pipe', x: pipeHatch.x, y: pipeHatch.y - 29, radius: 14});
+  if (player.djAccess) nearbyGuests.push(djTarget);
+  if (!milkPool.stolenClothing) nearbyGuests.push(poolClothing);
+  return nearbyGuests;
+}
+
+let nextPortraitScan = 0;
 let elapsed = 0;
 let rangeFall = null;
 
@@ -686,13 +698,7 @@ const {readMovement, clearInput} = bindControls({
   interact: () => {
     if (dialogue.isOpen() || guestEscort || ropeWarning.scene) return;
     if (eliasApproaching || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
-    const nearbyGuests = guests.filter(guest => !(guest === brie && brieCurdActions.isUnavailable())
-      && !(guest === lin && (linConfrontation || dialogue.linRelationship() === 'departed'))
-      && !(guestEnclosure.active && insideGuestEnclosure(guest))
-      && !(guest === sleepingGamblerTarget && sleepingGambler.pose(elapsed).awake));
-    nearbyGuests.push(mystic, {id: 'pipe', title: 'Pipe', x: pipeHatch.x, y: pipeHatch.y - 29, radius: 14});
-    if (player.djAccess) nearbyGuests.push(djTarget);
-    if (!milkPool.stolenClothing) nearbyGuests.push(poolClothing);
+    const nearbyGuests = interactionGuests();
     const target = nearbyPracticeGuard(player) ?? nearestInteraction(player, baron, milo, guards, nearbyGuests);
     if (target) {
       if (target.id === pilloryAttendant.id) spokeToPilloryAttendant = true;
@@ -889,6 +895,16 @@ function frame(timestamp) {
   updateEliasFollow(elias, player, baron, cameraX, cameraY, dt);
   const inView = ({x, y}) => x >= cameraX && x <= cameraX + ROOM_WIDTH
     && y >= cameraY && y <= cameraY + ROOM_HEIGHT;
+  if (elapsed >= nextPortraitScan) {
+    nextPortraitScan = elapsed + 0.4;
+    const nearbyGuests = interactionGuests();
+    const nearest = nearbyPracticeGuard(player) ?? nearestInteraction(player, baron, milo, guards, nearbyGuests);
+    const visible = [...nearbyGuests, {...baron, id: 'baron'}, {...milo, id: 'milo'},
+      ...guards.map(guard => ({...guard, id: 'guard'}))].filter(inView);
+    const distance = target => Math.hypot(target.x - player.x, target.y - player.y);
+    visible.sort((a, b) => distance(a) - distance(b));
+    dialogue.preloadNearby(nearest, visible.slice(0, 4));
+  }
   seenDjDairy ||= inView(djTarget);
   const pilloryVisible = pilloryInView(cameraX, cameraY);
   seenPillory ||= pilloryVisible;
