@@ -104,6 +104,14 @@ try {
     linReply: ['Waitress Lin', 'Yes, sir. Can I help you?']
   });
 
+  const waitForPortrait = `async element => {
+    for (let attempt = 0; attempt < 150; attempt++) {
+      if (element.dataset.paintedPortrait && element.dataset.paintedPortrait === element.dataset.requestedPortrait) return;
+      await new Promise(resolve => setTimeout(resolve, 30));
+    }
+    throw new Error('Portrait did not paint: ' + element.dataset.requestedPortrait);
+  }`;
+
   const attribution = await evaluate(`(async () => {
     const {createDialogue} = await import('./src/dialogue.mjs');
     const {createBaron} = await import('./src/baron.mjs');
@@ -153,14 +161,18 @@ try {
     const membershipPrice = snapshot().slice(0, 2);
     dialogue.dismiss();
     const npc = document.getElementById('conversation-npc');
-    const eliasArt = () => npc.style.getPropertyValue('--portrait-image');
+    const waitForPaint = ${waitForPortrait};
+    const eliasArt = async () => {
+      await waitForPaint(npc);
+      return npc.style.getPropertyValue('--portrait-image');
+    };
     dialogue.open(elias);
-    const firstEliasArt = eliasArt();
+    const firstEliasArt = await eliasArt();
     dialogue.dismiss();
     dialogue.open(bartender);
     dialogue.dismiss();
     dialogue.open(elias);
-    const secondEliasArt = eliasArt();
+    const secondEliasArt = await eliasArt();
     const alternate = new Image();
     alternate.src = secondEliasArt.slice(4, -1);
     await alternate.decode();
@@ -186,7 +198,9 @@ try {
     const {professor} = await import('./src/professor.mjs');
     const dialogue = createDialogue();
     const portrait = document.getElementById('conversation-npc');
+    const waitForPaint = ${waitForPortrait};
     const capture = async () => {
+      await waitForPaint(portrait);
       const image = new Image();
       image.src = portrait.style.getPropertyValue('--portrait-image').slice(4, -1);
       await image.decode();
@@ -197,26 +211,54 @@ try {
     dialogue.open(professor);
     const firstThinking = await capture();
     click('My name is Pip.');
+    const originalDecode = Image.prototype.decode;
+    let releaseSmirk;
+    const smirkDelay = new Promise(resolve => { releaseSmirk = resolve; });
+    Image.prototype.decode = function () {
+      const decoded = originalDecode.call(this);
+      return this.src.endsWith('/professor/self-assured-smirk-alt.webp')
+        ? Promise.all([decoded, smirkDelay]) : decoded;
+    };
     click("And what's your name?");
     const firstSmirk = await capture();
     click("That's quite a long name.");
+    const heldSmirk = portrait.dataset.paintedPortrait.endsWith('/professor/self-assured-smirk.webp')
+      && document.getElementById('conversation-line').textContent === 'Naturally. We can afford the additional syllables.';
+    releaseSmirk();
+    Image.prototype.decode = originalDecode;
     const secondSmirk = await capture();
     click('Can I just call you Professor?');
     click('Continue →');
+    let releaseCondescending;
+    const condescendingDelay = new Promise(resolve => { releaseCondescending = resolve; });
+    let condescendingDecode;
+    Image.prototype.decode = function () {
+      const decoded = originalDecode.call(this);
+      if (this.src.endsWith('/professor/condescending-alt.webp')) {
+        condescendingDecode = Promise.all([decoded, condescendingDelay]);
+        return condescendingDecode;
+      }
+      return decoded;
+    };
     click('Can I have some money?');
     click('Continue →');
     click('Continue →');
     const secondThinking = await capture();
+    releaseCondescending();
+    await condescendingDecode;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    Image.prototype.decode = originalDecode;
+    const ignoredLatePortrait = Boolean(condescendingDecode) && portrait.dataset.paintedPortrait.endsWith('/professor/thinking-alt.webp');
     click('Continue →');
     click('I suppose that makes sense.');
     click('Well, yes.');
     const thirdThinking = await capture();
     dialogue.dismiss();
-    return [firstThinking, secondThinking, thirdThinking, firstSmirk, secondSmirk];
+    return [firstThinking, secondThinking, thirdThinking, firstSmirk, secondSmirk, heldSmirk, ignoredLatePortrait];
   })()`);
   assert.deepEqual(professorPortraits, [
     ['thinking', 'thinking.webp'], ['thinking', 'thinking-alt.webp'], ['thinking', 'thinking-alt-2.webp'],
-    ['self-assured-smirk', 'self-assured-smirk.webp'], ['self-assured-smirk', 'self-assured-smirk-alt.webp']
+    ['self-assured-smirk', 'self-assured-smirk.webp'], ['self-assured-smirk', 'self-assured-smirk-alt.webp'], true, true
   ]);
 
   for (const [choice, expected, mood, pipMood] of [

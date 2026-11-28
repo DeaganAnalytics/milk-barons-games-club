@@ -1,3 +1,4 @@
+import {createPortraitLoader} from './portrait-loader.mjs';
 import {createPipeConversation} from './pipe-dialogue.mjs';
 import {brieMysticIntervention, mysticSingleDialogue, mysticSingleQuestion} from './mystic-single-dialogue.mjs';
 import {createBrieBoyfriendTopic, createBrieCurdTopic} from './brie-curd-dialogue.mjs';
@@ -159,7 +160,8 @@ const reportPortraits = new Map(['guard-angry', 'guard-radio', 'guard-listening'
   [name, new URL('../assets/dialogue/' + name + '.webp', import.meta.url)]));
 const injuredMiloPortraits = new Map(['worried', 'sad', 'relieved', 'angry', 'defiant'].map(mood =>
   [mood, new URL('../assets/dialogue/milo-injured/' + mood + '.webp', import.meta.url)]));
-const portraitCache = new Map();
+const requestPortrait = createPortraitLoader();
+const portraitAtlas = new URL('../assets/dialogue/portraits.webp', import.meta.url);
 
 const pipePortraitMoods = [
   'attentive', 'flustered', 'apologetic', 'relieved', 'angry',
@@ -222,13 +224,13 @@ const expressionFamilies = [
 export function createPortraitRotation() {
   const lastVariants = new Map();
   return {
-    select(character, key, variantCount, advance) {
+    select(character, key, variantCount, advance, preview = false) {
       if (variantCount < 2) return 0;
       if (!lastVariants.has(character)) lastVariants.set(character, new Map());
       const variants = lastVariants.get(character);
       const previous = variants.get(key);
       const selected = advance ? ((previous ?? -1) + 1) % variantCount : previous ?? 0;
-      if (advance) variants.set(key, selected);
+      if (advance && !preview) variants.set(key, selected);
       return selected;
     }
   };
@@ -303,56 +305,8 @@ const alternateNpcPortraits = new Map([
 ]);
 const alternatePipMoods = new Set(['thinking', 'attentive', 'worried']);
 
-function warmPortraits() {
-  if (portraitCache.size) return;
-  const urls = [new URL('../assets/dialogue/portraits.webp', import.meta.url), ...reportPortraits.values(), ...injuredMiloPortraits.values(), cameraPortrait];
-  for (const portraits of alternateNpcPortraits.values()) urls.push(...[...portraits.values()].flat());
-  for (const [id, moods] of extraPortraitMoods) {
-    for (const mood of moods) urls.push(extraPortraitUrl(id, mood));
-  }
-  for (const mood of milkMysticMoods) urls.push(standalonePortraitUrl(milkMysticId, false, mood));
-  for (const mood of pipePortraitMoods) urls.push(standalonePortraitUrl('pipe', false, mood));
-  for (const mood of [...djMoods, 'microphone']) urls.push(standalonePortraitUrl(djTarget.id, false, mood));
-  for (const {id} of dancerTargets) {
-    for (const mood of dancerMoods) urls.push(standalonePortraitUrl(id, false, mood));
-  }
-  for (const id of staffIds) {
-    urls.push(standalonePortraitUrl(id));
-    if (id !== skimId) urls.push(standalonePortraitUrl(id, true));
-  }
-  urls.push(standalonePortraitUrl(poolClothing.id), standalonePortraitUrl(skimId, false, 'distressed'));
-  for (const mood of bartenderMoods) urls.push(standalonePortraitUrl(bartender.id, false, mood));
-  for (const mood of commissionerMoods) {
-    urls.push(standalonePortraitUrl(pilloryCommissioner.id, false, mood),
-      standalonePortraitUrl(pilloryCommissioner.id, false, mood, true));
-  }
-  for (const mood of attendantMoods) urls.push(standalonePortraitUrl(pilloryAttendant.id, false, mood));
-  for (const mood of eliasPortraits) urls.push(standalonePortraitUrl(elias.id, false, mood));
-  for (const mood of npcExpressions.get(professor.id)) urls.push(standalonePortraitUrl(professor.id, false, mood));
-  for (const mood of lifeguardMoods) urls.push(standalonePortraitUrl(lifeguard.id, false, mood));
-  for (const mood of gamblerPortraits) urls.push(standalonePortraitUrl(sleepingGamblerId, false, mood));
-  for (const mood of pokiePortraits) urls.push(standalonePortraitUrl(pokieId, false, mood));
-  for (const mood of executiveMoods) {
-    urls.push(standalonePortraitUrl(executiveId, false, mood));
-    if (mood !== 'tousled') urls.push(standalonePortraitUrl(executiveId, false, mood, false, true));
-  }
-  for (const mood of politicianMoods) urls.push(standalonePortraitUrl(politicianId, false, mood));
-  for (const {id} of slotPlayers.filter(player => player.id !== politicianId)) urls.push(standalonePortraitUrl(id));
-  for (const {id} of partyGuests) {
-    urls.push(standalonePortraitUrl(id), standalonePortraitUrl(id, false, 'annoyed'));
-  }
-  // Keep the decoded images alive while the conversation panel is hidden.
-  for (const url of urls) {
-    const image = new Image();
-    if (url.pathname.endsWith('-empty-portrait.webp')) image.fetchPriority = 'low';
-    image.src = url.href;
-    portraitCache.set(url.href, image);
-    image.decode().catch(() => {});
-  }
-}
-
 export function createDialogue(baron, {onAction, tallies, placePokieWager, transactMysticMoney, sleepingGambler, baronStanding, baronDiscoveries, hasSeenCowGuard, hasKarmaChanged, hasPlayedMilkBalloon, isCommissionerSplattered, getStolenClothing, canReportMilo, canReportPillory, canReportPool, canReportPoolClothes, takeMiloInjury, hasDjAccess, hasSeenDjDairy, hasSeducedExecutive, hasReceivedLinGift, hasVisitedMilkPool, hasLinLeft, canDeliverDjGift} = {}) {
-  warmPortraits();
+
   const panel = document.getElementById('conversation');
   const map = document.getElementById('game').closest('.viewport');
   const info = document.getElementById('info').closest('.panel');
@@ -468,43 +422,102 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
   const pipHistory = {};
   const artwork = createPortraitRotation();
 
-  function setPortrait(element, character, mood, withoutMilk, exact = false, speaking = true) {
+  let portraitRevision = 0;
+  let paintedCharacter;
+
+  function resolvePortrait(character, mood, withoutMilk, exact, speaking, preview = false) {
     const expressions = [
       ...(npcExpressions.get(character) ?? []),
       ...(!withoutMilk ? extraPortraitMoods.get(character) ?? [] : [])
     ];
     const special = (character === djTarget.id && mood === 'microphone') || reportPortraits.has(character + '-' + mood) || mood === 'tousled' || mood === 'asleep';
     if (expressions.length && !special && !expressions.includes(mood)) mood = expressions[0];
-    if (npcHistory.character !== character) {
-      npcHistory.character = character;
-      npcHistory.mood = null;
+    const history = preview ? {...npcHistory} : npcHistory;
+    if (history.character !== character) {
+      history.character = character;
+      history.mood = null;
     }
     const family = expressionFamilies.find(group => group.includes(mood)) ?? [];
     // Repeat an intentional expression if this character has no suitable alternate.
     const alternates = !special && !withoutMilk ? alternateNpcPortraits.get(character) : undefined;
     const alternatives = exact || special || withoutMilk || alternates?.has(mood) ? [] : family.filter(expression => expressions.includes(expression));
-    mood = chooseExpression(mood, alternatives, npcHistory);
+    mood = chooseExpression(mood, alternatives, history);
     const extraPortrait = extraPortraitUrl(character, mood, withoutMilk);
     const reportPortrait = reportPortraits.get(character + '-' + mood);
     const variants = alternates?.get(mood) ?? [];
-    const variant = artwork.select(character, mood, variants.length + 1, speaking);
+    const variant = artwork.select(character, mood, variants.length + 1, speaking, preview);
     const illustration = variants[variant - 1];
     const injuredPortrait = character === 'milo' && miloWasInjured ? injuredMiloPortraits.get(mood) : null;
-    element.dataset.injured = String(Boolean(injuredPortrait));
-    element.classList.toggle('milo-injury-portrait', Boolean(injuredPortrait));
-    element.classList.toggle('report-portrait', Boolean(reportPortrait));
-    element.dataset.portrait = character;
-    if (injuredPortrait || illustration || extraPortrait || reportPortrait || !portraits[character]) {
-      element.classList.add('standalone-portrait');
-      element.style.setProperty('--portrait-image', `url(${injuredPortrait ?? illustration ?? extraPortrait ?? reportPortrait ?? standalonePortraitUrl(character, withoutMilk, mood, isCommissionerSplattered?.(), pipLipstick)})`);
-      element.dataset.expression = mood;
-      return;
-    }
-    element.classList.remove('standalone-portrait');
-    const {row, expressions: atlasExpressions} = portraits[character];
-    element.style.setProperty('--portrait-position', `${atlasExpressions.indexOf(mood) * 50}% ${row * 100 / 3}%`);
-    element.dataset.expression = mood;
+    const standalone = injuredPortrait ?? illustration ?? extraPortrait ?? reportPortrait
+      ?? (!portraits[character] ? standalonePortraitUrl(character, withoutMilk, mood, isCommissionerSplattered?.(), pipLipstick) : null);
+    return {mood, url: (standalone ?? portraitAtlas).href, standalone, injuredPortrait, reportPortrait};
   }
+
+  function setPortrait(element, character, node, withoutMilk) {
+    const {mood, url, standalone, injuredPortrait, reportPortrait} = resolveNodePortrait(node, character, withoutMilk);
+    const revision = ++portraitRevision;
+    element.dataset.portrait = character;
+    element.dataset.expression = mood;
+    element.dataset.requestedPortrait = url;
+    element.dataset.injured = String(Boolean(injuredPortrait));
+    if (paintedCharacter !== character) {
+      paintedCharacter = undefined;
+      element.classList.add('standalone-portrait');
+      element.style.removeProperty('--portrait-image');
+      delete element.dataset.paintedPortrait;
+    }
+    requestPortrait(url, 0, () => {
+      if (revision !== portraitRevision) return;
+      paintedCharacter = character;
+      element.classList.toggle('milo-injury-portrait', Boolean(injuredPortrait));
+      element.classList.toggle('report-portrait', Boolean(reportPortrait));
+      element.classList.toggle('standalone-portrait', Boolean(standalone));
+      if (standalone) {
+        element.style.setProperty('--portrait-image', `url(${url})`);
+      } else {
+        const {row, expressions} = portraits[character];
+        element.style.setProperty('--portrait-position', `${expressions.indexOf(mood) * 50}% ${row * 100 / 3}%`);
+      }
+      element.dataset.paintedPortrait = url;
+    });
+  }
+
+  function resolveNodePortrait(node, character, withoutMilk, preview = false) {
+    const keepLinExpression = character === 'lin-waitress' && ['angry', 'hurt', 'skeptical', 'blushing'].includes(node.mood);
+    const directionOnly = Boolean(node.direction && !node.text?.trim());
+    const notebook = character === professor.id && node.mood === 'notebook' && directionOnly;
+    const speaking = notebook || (node.speaker !== 'Pip' && node.speaker !== 'Narrator' && !directionOnly && Boolean(node.text));
+    return resolvePortrait(character, node.mood, !node.exactNpcPortrait && withoutMilk && !keepLinExpression,
+      node.exactNpcPortrait, speaking, preview);
+  }
+
+  function preloadNext(node, character, withoutMilk, replies, priority = 1) {
+    const destinations = [node.advanceTo, node.fadeTo, ...replies.map(reply => reply.selectPipLine ?? reply.next)];
+    for (let next of destinations) {
+      // Preview authored destinations only. Dynamic replies can mutate dialogue or game state.
+      if (next?.speaker === 'Pip') next = next.replies?.length === 1 ? next.replies[0].next : null;
+      if (!next || typeof next !== 'object' || next.exitAction) continue;
+      const {url} = resolveNodePortrait(next, next.character ?? character, withoutMilk, true);
+      requestPortrait(url, priority);
+    }
+  }
+
+  function preloadNearby(nearest, visible) {
+    function preload(target, priority) {
+      const withoutMilk = target.withoutMilk || (target.serviceDuty && staffIds.includes(target.id) && !target.sweeps);
+      const mood = target.id === professor.id ? 'thinking'
+        : !withoutMilk && extraPortraitMoods.get(target.id)?.includes('welcoming') ? 'welcoming'
+          : npcExpressions.get(target.id)?.[0];
+      if (!mood) return;
+      const {url} = resolvePortrait(target.id, mood, withoutMilk, true, false, true);
+      requestPortrait(url, priority);
+    }
+    if (nearest) preload(nearest, 2);
+    for (const target of visible) preload(target, 3);
+  }
+
+  requestPortrait(resolveNodePortrait(eliasWelcome, elias.id, false, true).url, 0);
+  preloadNext(eliasWelcome, elias.id, false, eliasWelcome.replies, 0);
 
   function finishAction(finishedAction, target) {
     if (target?.id === 'pipe') pipeOpening.finish(finishedAction);
@@ -596,6 +609,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     panel.classList.remove('executive-fade');
     disguise = null;
     panel.hidden = true;
+    portraitRevision++;
     map.hidden = info.hidden = controls.hidden = false;
     interact.focus({preventScroll: true});
     const finishedAction = action ?? (activeTarget?.postEscort ? 'secureGuests' : null);
@@ -688,8 +702,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     title.textContent = directionOnly ? '' : pipIsSpeaking ? 'Pip' : narration ? 'Narrator' : npcName;
     speaker.textContent = npcName;
     panel.dataset.speakingSide = pipIsSpeaking ? 'player' : narration ? 'narrator' : 'npc';
-    const notebookBeat = currentSpeaker === professor.id && node.mood === 'notebook' && directionOnly;
-    setPortrait(npcPortrait, currentSpeaker, node.mood, !node.exactNpcPortrait && withoutMilk && !(currentSpeaker === 'lin-waitress' && ['angry', 'hurt', 'skeptical', 'blushing'].includes(node.mood)), node.exactNpcPortrait, notebookBeat || (!pipIsSpeaking && !narration && Boolean(node.text)));
+    setPortrait(npcPortrait, currentSpeaker, node, withoutMilk);
     const report = node === lifeguardDialogue && clothingReports[activeTarget.missingClothing];
     const options = character === lifeguard.id
       ? lifeguardReplies(node, {askedPoolEntry, admittedClothingTheft, stolenClothing: getStolenClothing?.()})
@@ -754,6 +767,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
       availableReplies.splice(0, availableReplies.length, ...regular, ...communist);
     }
     availableReplies.push(...visibleReplies.filter(isExit));
+    preloadNext(node, character, withoutMilk, availableReplies);
     const choiceButtons = [];
     const advanceButtons = [];
     for (const reply of availableReplies) {
@@ -975,7 +989,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     show(opening, target.id, (target.id === 'milo' && miloWasInjured) || target.summoned || target.guestGate || target.postEscort ? 'worried' : 'attentive', target.withoutMilk);
   }
 
-  return {open, linWillConfront: waiterOpening.willConfront, linRelationship: waiterOpening.relationship, linCanOfferKindness: waiterOpening.canOfferKindness, dismiss: () => close(false), isOpen: () => !panel.hidden};
+  return {open, preloadNearby, linWillConfront: waiterOpening.willConfront, linRelationship: waiterOpening.relationship, linCanOfferKindness: waiterOpening.canOfferKindness, dismiss: () => close(false), isOpen: () => !panel.hidden};
 }
 
 // Read-only inventory for the asset checks and creative tools.
