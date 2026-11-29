@@ -1,3 +1,4 @@
+import {divingBoard, divingBoardHint, divingBoardDeath, createDive, advanceDive} from './diving-board.mjs';
 import {pipeTipKarma} from './pipe-dialogue.mjs';
 import {createBrieCurdActions} from './brie-curd-actions.mjs';
 import {mysticMoneyOutcome} from './mystic-money-dialogue.mjs';
@@ -308,6 +309,7 @@ const dialogue = createDialogue(baron, {
     return injured;
   },
   onAction: (action, target) => {
+    if (action === 'diveIntoMilk') { clearInput(); diveScene = createDive(player); return; }
     brieCurdActions.handle(action, elapsed);
     if (pipeTipKarma.has(action)) {
       clubEvent('Pip tips Pipe.', () => {
@@ -659,12 +661,14 @@ const dialogue = createDialogue(baron, {
     }
   }
 });
+let diveScene = null;
 let lastFrame = 0;
 function interactionGuests() {
   const nearbyGuests = guests.filter(guest => !(guest === brie && brieCurdActions.isUnavailable())
     && !(guest === lin && (linConfrontation || dialogue.linRelationship() === 'departed'))
     && !(guestEnclosure.active && insideGuestEnclosure(guest))
     && !(guest === sleepingGamblerTarget && sleepingGambler.pose(elapsed).awake));
+  nearbyGuests.push(divingBoard);
   nearbyGuests.push(mystic, {id: 'pipe', title: 'Pipe', x: pipeHatch.x, y: pipeHatch.y - 29, radius: 14});
   if (player.djAccess) nearbyGuests.push(djTarget);
   if (!milkPool.stolenClothing) nearbyGuests.push(poolClothing);
@@ -685,9 +689,9 @@ function warnAtGuestGate() {
 
 
 const {readMovement, clearInput} = bindControls({
-  isPaused: () => eliasApproaching || Boolean(eliasDeparture || eliasScene) || !gameOver.hidden || dialogue.isOpen() || Boolean(guestEscort || ropeWarning.scene || rangeFall),
+  isPaused: () => Boolean(diveScene) || eliasApproaching || Boolean(eliasDeparture || eliasScene) || !gameOver.hidden || dialogue.isOpen() || Boolean(guestEscort || ropeWarning.scene || rangeFall),
   nudge: (dx, dy) => {
-    if (eliasApproaching || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
+    if (diveScene || eliasApproaching || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
     if (dx < 0 && nearGuestGate(player) && ropeWarning.talks < 2) warnAtGuestGate();
     else {
       const previous = {x: player.x, y: player.y};
@@ -697,10 +701,11 @@ const {readMovement, clearInput} = bindControls({
   },
   interact: () => {
     if (dialogue.isOpen() || guestEscort || ropeWarning.scene) return;
-    if (eliasApproaching || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
+    if (diveScene || eliasApproaching || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
     const nearbyGuests = interactionGuests();
     const target = nearbyPracticeGuard(player) ?? nearestInteraction(player, baron, milo, guards, nearbyGuests);
     if (target) {
+      if (target.id === divingBoard.id && !dialogue.hasAskedPoolEntry()) { info.textContent = divingBoardHint; return; }
       if (target.id === pilloryAttendant.id) spokeToPilloryAttendant = true;
       if (target.id === 'milo') seenMilo = true;
       if (target.practiceGuard) seenCowGuard = true;
@@ -737,6 +742,14 @@ function frame(timestamp) {
   const dt = Math.min((timestamp - lastFrame) / 1000 || 0, 0.05);
   lastFrame = timestamp;
   if (!gameOver.hidden) return;
+  if (diveScene) {
+    const finished = advanceDive(diveScene, player, dt);
+    render(player, baron, milo, guards, cameraLeft(player.x), cameraTop(player.y), elapsed,
+      staff, milkService.scene, partyChatter, guestEscort, ropeWarning, gateGuard, milkPool);
+    if (finished) endGame('Game Over', divingBoardDeath);
+    else requestAnimationFrame(frame);
+    return;
+  }
   if (rangeFall) {
     rangeFall.time += dt;
     render(player, baron, milo, guards, cameraLeft(player.x), cameraTop(player.y), elapsed,

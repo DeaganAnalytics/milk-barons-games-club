@@ -21,6 +21,33 @@ try {
   // Render the real encounter nodes through the same dialogue controller as gameplay.
   await send('Page.navigate', {url: entry.href});
   await waitFor("document.readyState === 'complete' && document.getElementById('conversation')", 'Game did not load');
+  const boardCheck = await evaluate(`(async () => {
+    const {createDialogue} = await import('./src/dialogue.mjs');
+    const dialogue = createDialogue();
+    const click = text => [...document.querySelectorAll('#conversation-replies button, #conversation-advance button')]
+      .find(button => button.textContent === text)?.click();
+    dialogue.open({id: 'lifeguard', title: 'Bull Lifeguard'});
+    const before = dialogue.hasAskedPoolEntry();
+    click('Can I go in?');
+    const after = dialogue.hasAskedPoolEntry();
+    dialogue.dismiss();
+    dialogue.open({id: 'diving-board', title: 'Diving Board'});
+    const result = {before, after,
+      text: document.getElementById('conversation-line').textContent,
+      single: getComputedStyle(document.querySelector('.conversation-portraits figure')).display === 'none',
+      choices: [...document.querySelectorAll('#conversation-replies button')].map(button => button.textContent)};
+    click('No, the lifeguard told me not to.');
+    result.closed = !dialogue.isOpen();
+    return result;
+  })()`);
+  assert.equal(boardCheck.before, false);
+  assert.equal(boardCheck.after, true);
+  assert.equal(boardCheck.text, 'Would you like to go in?');
+  assert.equal(boardCheck.single, true);
+  assert.equal(boardCheck.closed, true);
+  assert.deepEqual(new Set(boardCheck.choices), new Set([
+    'No, the lifeguard told me not to.', "You only live once, let's go!"
+  ]));
   const playerLines = await evaluate(`(async () => {
     const {createDialogue} = await import('./src/dialogue.mjs');
     const {createBaron} = await import('./src/baron.mjs');
