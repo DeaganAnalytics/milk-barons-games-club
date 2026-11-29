@@ -918,7 +918,7 @@ function frame(timestamp) {
   }
   if (!guestEscort) startEliasPassThrough(elias, previousPosition, player);
   if (!guestEscort && takeDanceExit(player)) {
-    startEliasScene({danceFee: true});
+    startEliasScene({danceFee: true, dancedWithGirls: Boolean(player.dancedWithGirls)});
     requestAnimationFrame(frame);
     return;
   }

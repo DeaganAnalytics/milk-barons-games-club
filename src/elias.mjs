@@ -559,6 +559,19 @@ export const eliasDanceConversation = {
   ]
 };
 
+export function eliasPostDanceConversation(dancedWithGirls = false) {
+  if (!dancedWithGirls) return eliasDanceConversation;
+  return {...eliasDanceConversation, replies: [...eliasDanceConversation.replies, {
+    label: 'Yes! Did you see me dance with those girls?!', playerMood: 'happy', next: {
+      text: 'Indeed, Master Pip. I vas beginning to suspect zey had mistaken you for someone vith money.',
+      mood: 'self-assured-smirk', replies: [{label: 'Continue', next: {
+        text: 'Speaking of vhich, I shall deduct ze dancing fee from your account.',
+        mood: 'devious', replies: [danceFeeReply]
+      }}]
+    }
+  }]};
+}
+
 export function eliasTaxConversation({earnings, due}) {
   const demand = {
     text: `Thirty per cent, Master Pip. Kindly hand over ₥${due}.`,

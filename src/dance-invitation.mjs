@@ -32,6 +32,8 @@ export function advanceInvitationDance(scene, dt) {
   if (scene.phase === 'dance') {
     scene.time += dt;
     if (scene.time < 5) return false;
+    scene.actors[0].dancedThisVisit = true;
+    scene.actors[0].dancedWithGirls = true;
     scene.routes = scene.saved.map(saved => scene.route(saved.actor, saved));
     scene.phase = 'return';
   }
