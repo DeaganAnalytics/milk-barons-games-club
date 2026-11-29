@@ -153,15 +153,24 @@ try {
     const firstPipOptions = pipOptions();
     const firstPipArt = pipArt();
     const membershipOpening = snapshot().slice(0, 2);
+    const npc = document.getElementById('conversation-npc');
+    const waitForPaint = ${waitForPortrait};
+    await waitForPaint(npc);
+    const membershipPortrait = npc.dataset.paintedPortrait;
+    const firstPose = getComputedStyle(npc, '::before').transform;
     click('Why?');
     const membershipReply = snapshot().slice(0, 2);
+    await waitForPaint(npc);
+    const secondPose = getComputedStyle(npc, '::before').transform;
+    const rotatesSameExpression = npc.dataset.expression === 'attentive'
+      && membershipPortrait.endsWith('/martini-waiter-portrait.webp')
+      && npc.dataset.paintedPortrait.endsWith('/martini-waiter-portrait-facial.webp')
+      && firstPose === secondPose;
     const avoidsRepeat = pipArt() !== firstPipArt;
     const secondPipOptions = pipOptions();
     click('How much does membership cost?');
     const membershipPrice = snapshot().slice(0, 2);
     dialogue.dismiss();
-    const npc = document.getElementById('conversation-npc');
-    const waitForPaint = ${waitForPortrait};
     const eliasArt = async () => {
       await waitForPaint(npc);
       return npc.style.getPropertyValue('--portrait-image');
@@ -180,7 +189,7 @@ try {
       && secondEliasArt.endsWith('/current-smile-alt.webp)')
       && npc.dataset.expression === 'current-smile';
     dialogue.dismiss();
-    return {other, guest, membershipOpening, membershipReply, membershipPrice, firstPipOptions, secondPipOptions, avoidsRepeat, eliasRotates};
+    return {other, guest, membershipOpening, membershipReply, membershipPrice, firstPipOptions, secondPipOptions, avoidsRepeat, eliasRotates, rotatesSameExpression};
   })()`);
   assert.deepEqual(attribution, {
     other: ['Pipe', "Pip?! That's the stupidest name I've ever heard.", 'npc', 'Pip', 'Pipe', 'pipe'],
@@ -190,8 +199,31 @@ try {
     membershipPrice: ['Waiter Sterling', 'Ten thousand coins, sir.'],
     firstPipOptions: [['Why?'], 0],
     secondPipOptions: [['How much does membership cost?'], 0],
-    avoidsRepeat: true, eliasRotates: true
+    avoidsRepeat: true, eliasRotates: true, rotatesSameExpression: true
   });
+
+  const atlasArtwork = await evaluate(`(async () => {
+    const {createDialogue} = await import('./src/dialogue.mjs');
+    const {createBaron} = await import('./src/baron.mjs');
+    const dialogue = createDialogue(createBaron());
+    const guard = {id: 'guard', title: 'Bull Guard', posted: true};
+    const npc = document.getElementById('conversation-npc');
+    const waitForPaint = ${waitForPortrait};
+    const capture = async () => {
+      dialogue.open(guard);
+      await waitForPaint(npc);
+      const result = [npc.dataset.expression, npc.style.getPropertyValue('--portrait-position'),
+        getComputedStyle(npc, '::before').backgroundImage];
+      dialogue.dismiss();
+      return result;
+    };
+    return [await capture(), await capture(), await capture()];
+  })()`);
+  assert.equal(atlasArtwork[0][0], 'deadpan');
+  assert.deepEqual(atlasArtwork[0].slice(0, 2), atlasArtwork[1].slice(0, 2));
+  assert.match(atlasArtwork[0][2], /portraits\.webp/);
+  assert.match(atlasArtwork[1][2], /portraits-facial\.webp/);
+  assert.deepEqual(atlasArtwork[0], atlasArtwork[2]);
 
   const professorPortraits = await evaluate(`(async () => {
     const {createDialogue} = await import('./src/dialogue.mjs');
