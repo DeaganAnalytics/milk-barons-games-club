@@ -103,7 +103,7 @@ const scenes = {
     'No.', 'Standing beside the pool?',
     'No.', 'Wearing a bikini?',
     'No.', "Then I probably haven't noticed her.",
-    "Don't you ever look anywhere other than the pool?", "Mate, I'm a highly trained professional.",
+    "Don't you ever look anywhere other than the pool?", "Listen here, runt. I'm a highly trained professional.",
     'Of course.', line('These aristocratic beauties depend upon my unwavering vigilance.', 'big-excited-smile', {enterAction: 'hearLifeguardBeauties'}),
     'And the male swimmers?', 'What about them?',
     'Never mind.'
