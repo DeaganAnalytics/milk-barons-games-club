@@ -254,7 +254,7 @@ export function createWaiterConversation(getCoins, askedAboutCowGuards = () => f
       currentMenu = say(linCold ? "Will you be ordering any milk, sir?" : greeting, [
         reply('Could I have a glass of milk, please?', milkOrder(linCold)),
         ...personal,
-        reply("I'll leave you to it.", say(isLin && linCold ? 'Very well.' : 'Enjoy your evening, sir.'))
+        {...reply("I'll leave you to it.", say(isLin && linCold ? 'Very well.' : 'Enjoy your evening, sir.')), conversationExit: true}
       ], undefined, index === 2 || index === 8 ? 'hurried' : 'welcoming');
       if (isLin) currentMenu.mysticVisibilityMenu = true;
       return currentMenu;

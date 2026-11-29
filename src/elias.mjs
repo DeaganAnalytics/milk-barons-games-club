@@ -169,7 +169,7 @@ questions.replies = [
     ...exchange(lines, questions), once: 'eliasWelcome:' + index, consumeOnSelect: true,
     ...(index >= standardQuestionCount ? {requiresDisposition: 'communist'} : {})
   })),
-  {...revolutionaryFarewell, requiresDisposition: 'communist'},
+  {...revolutionaryFarewell, requiresDisposition: 'communist', conversationExit: true},
   welcomeEnd
 ];
 

@@ -31,3 +31,26 @@ test('each server can consume the shared membership topic for the entire playthr
     assert.equal(beat.replies?.length ?? 0, 0);
   }
 });
+
+test('waiter farewell uses the standard conversation exit styling', () => {
+  const open = createWaiterConversation(() => 0);
+  const goodbye = open(false, 'lin-waitress').replies.find(reply => reply.label === "I'll leave you to it.");
+  assert.equal(goodbye.conversationExit, true);
+});
+
+test('bartender retains Curdist wording after returning through a topic', async () => {
+  const {bartenderOpening} = await import('../src/bartender-dialogue.mjs');
+  const opening = bartenderOpening(0, true);
+  const refusal = opening.replies.find(reply => reply.label === 'Do you have anything non-milk-related?').next;
+  const returned = refusal.replies[0].next;
+  assert.equal(returned.replies.find(reply => reply.label === 'Can I have some money?').next.text,
+    'Absolutely not, sir. I am not a Curdist.');
+});
+
+test('Creamery guard rifle topic consumes its shared reply key on selection', async () => {
+  const {creameryGuardDialogue} = await import('../src/creamery-guard-dialogue.mjs');
+  const choice = creameryGuardDialogue({}).replies.find(reply => reply.label === 'Why do you have an assault rifle?');
+  assert.equal(choice.consumeOnSelect, true);
+  const used = new Set([choice.once]);
+  assert.ok(!creameryGuardDialogue({}).replies.filter(reply => !used.has(reply.once)).includes(choice));
+});
