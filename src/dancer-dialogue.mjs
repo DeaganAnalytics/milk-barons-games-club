@@ -145,8 +145,7 @@ export function createDancerConversation(hasHeardJadeCowGuard = () => false, has
             ]), 'worried'),
             choice("I'M NOT CRAZY!!!!", beat('Umm... right. Could you please leave?', 'nervous'), 'exasperated')
           ]), 'alarmed')] : []),
-        invite,
-        {...choice("I'll leave you to it.", null), conversationExit: true}];
+        invite];
     }
     return menu();
   };
