@@ -21,6 +21,20 @@ try {
   // Render the real encounter nodes through the same dialogue controller as gameplay.
   await send('Page.navigate', {url: entry.href});
   await waitFor("document.readyState === 'complete' && document.getElementById('conversation')", 'Game did not load');
+  assert.equal(await evaluate(`(async () => {
+    const {createDialogue} = await import('./src/dialogue.mjs');
+    const dialogue = createDialogue();
+    for (const id of ['mascot', 'guard', 'coral', 'jade']) {
+      dialogue.open({id: 'dancer-' + id, title: id});
+      if (!document.getElementById('conversation-close').hidden) return false;
+      const farewell = [...document.querySelectorAll('#conversation-replies button')]
+        .find(button => button.textContent === "I'll leave you to it.");
+      if (!farewell?.classList.contains('conversation-exit')) return false;
+      farewell.click();
+      if (dialogue.isOpen()) return false;
+    }
+    return true;
+  })()`), true);
   const boardCheck = await evaluate(`(async () => {
     const {createDialogue} = await import('./src/dialogue.mjs');
     const dialogue = createDialogue();
