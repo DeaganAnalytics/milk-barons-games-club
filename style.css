@@ -658,3 +658,6 @@ canvas {
 .diving-board-conversation .conversation-portrait[data-portrait="diving-board"]::before {
   background-size: contain;
 }
+
+/* The dialog receives initial/touch focus without implying a selected response. */
+.conversation:focus { outline: none; }

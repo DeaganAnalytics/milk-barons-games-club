@@ -315,6 +315,10 @@ function portraitArtworkKey(base, character, mood) {
 export function createDialogue(baron, {onAction, tallies, placePokieWager, transactMysticMoney, sleepingGambler, baronStanding, baronDiscoveries, hasSeenCowGuard, hasKarmaChanged, hasPlayedMilkBalloon, isCommissionerSplattered, getStolenClothing, canReportMilo, canReportPillory, canReportPool, canReportPoolClothes, takeMiloInjury, hasDjAccess, hasSeenDjDairy, hasSeducedExecutive, hasReceivedLinGift, hasVisitedMilkPool, hasLinLeft, hasHeardJadeCowGuard, canDeliverDjGift} = {}) {
 
   const panel = document.getElementById('conversation');
+  panel.tabIndex = -1;
+  let keyboardInput = false;
+  document.addEventListener('pointerdown', () => { keyboardInput = false; });
+  document.addEventListener('keydown', () => { keyboardInput = true; }, true);
   const map = document.getElementById('game').closest('.viewport');
   const info = document.getElementById('info').closest('.panel');
   const controls = document.querySelector('.controls');
@@ -829,7 +833,10 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
       activeTarget.bartenderExitPending = false;
       closeButton.hidden = false;
     }
-    (replyList.firstElementChild ?? advance.firstElementChild ?? (closeButton.hidden ? null : closeButton))?.focus();
+    const focusTarget = keyboardInput
+      ? replyList.firstElementChild ?? advance.firstElementChild ?? (closeButton.hidden ? panel : closeButton)
+      : panel;
+    focusTarget.focus({preventScroll: true});
     if (node.enterAction) finishAction(node.enterAction, activeTarget);
     if (node.advanceTo) {
       if (node.mood === 'toward') {
