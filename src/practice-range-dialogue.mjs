@@ -41,7 +41,7 @@ const topics = [
   {back: false, lines: [
     ['How can a cow operate a gun?', 'Dunno. Never seen one try.', 'deadpan'],
     ["But you're a cow!", "I'm a highly trained security professional.", 'formal'],
-    ['You literally just mooed!', 'I said MOVE!', 'angry'],
+    ['You literally just mooed!', 'I said MOOVE!', 'angry'],
     ["You didn't!", 'MOOOOOVE IT!', 'angry', 'alarmed']
   ]},
   {back: true, lines: [

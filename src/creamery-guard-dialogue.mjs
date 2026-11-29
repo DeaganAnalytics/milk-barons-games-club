@@ -38,7 +38,7 @@ const normalDialogue = say('If you have something to report, find one of the rov
 
 const apologyDialogue = say('Come to apologise?', 'suspicious', [
   reply('Yes.', say("Great. That'll be ₥10 for wasting my time.", 'formal', [], {enterAction: 'payGuardApology'}), 'sorry'),
-  reply('Apologise? You hit me!', say('Udderly ridiculous. Now MOOVE it!', 'angry'), 'alarmed'),
+  reply('Apologise? You hit me!', say('Udderly ridicowlous. Now MOOVE it!', 'angry'), 'alarmed'),
   reply('No.', say("Then I'm not talking to you.", 'deadpan'))
 ]);
 

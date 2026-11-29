@@ -72,7 +72,7 @@ const defendDemocracy = exchange([
 
 const politicalSystem = exchange([
   ['What system do we have today?', 'Plutocratic Proportionalism, of course! Voting power proportionate to personal wealth. A far more equitable arrangement.', smirk],
-  ['How is that fairer?', "Well, if we allowed poor people an equal say, they'd simply vote themselves more milk. Utterly unacceptable. I've published several studies demonstrating this.", condescending],
+  ['How is that fairer?', "Well, if we allowed poor people an equal say, they'd simply vote themselves more milk. Udderly unacceptable. I've published several studies demonstrating this.", condescending],
   ["Don't wealthy people vote themselves more milk?", "Naturally, but that's an entirely different economic phenomenon.", deadpan],
   ['How so?', "When the poor do it, it's redistribution. When the wealthy do it, it's sound economic policy.", condescending],
   ['How many votes does the Baron get?', 'Oh, enough to ensure the correct outcome.', smirk],
