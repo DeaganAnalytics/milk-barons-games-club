@@ -240,9 +240,9 @@ function ripple(ctx, x, y, age) {
   ctx.stroke();
 }
 
-function drawSwimmer(ctx, swimmer, elapsed, head) {
+function drawSwimmer(ctx, swimmer, elapsed, head, position = null) {
   if (!head?.naturalWidth) return;
-  const {x, y, direction, bob} = swimmerPosition(swimmer, elapsed);
+  const {x, y, direction, bob} = position ?? swimmerPosition(swimmer, elapsed);
   const width = 31;
   const height = width * head.naturalHeight / head.naturalWidth;
   ripple(ctx, x - direction * 9, y + 1, (elapsed * 0.9 + swimmer.phase) % 1);
@@ -314,8 +314,8 @@ export function drawMilkPool(ctx, art, elapsed, pool, heads, clothes, lifeguardA
   ctx.beginPath();
   ctx.rect(-221, -42, 440, 93);
   ctx.clip();
-  swimmers.forEach((swimmer, index) => drawSwimmer(ctx, swimmer, elapsed, heads[index]));
-  drawSnorkel(ctx, pool.snorkel, elapsed);
+  swimmers.forEach((swimmer, index) => drawSwimmer(ctx, swimmer, elapsed, heads[index], pool.diving ? {x: 130 + index * 45, y: index ? 25 : -8, direction: -1, bob: 0} : null));
+  drawSnorkel(ctx, pool.diving ? {...pool.snorkel, x: 200, y: 40} : pool.snorkel, elapsed);
   ctx.restore();
   ctx.restore();
 }

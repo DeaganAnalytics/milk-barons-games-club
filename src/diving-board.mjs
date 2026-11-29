@@ -1,3 +1,4 @@
+import {facingIndex} from './directions.mjs';
 import {MILK_POOL} from './room.mjs';
 
 export const divingBoard = {id: 'diving-board', title: 'Diving Board',
@@ -8,7 +9,21 @@ export const divingBoardDialogue = {
   text: 'Would you like to go in?', mood: 'attentive', mustContinue: true,
   replies: [
     {label: 'No, the lifeguard told me not to.', playerMood: 'thinking', conversationExit: true, next: null},
-    {label: "You only live once, let's go!", playerMood: 'happy', next: {exitAction: 'diveIntoMilk'}}
+    {label: "You only live once, let's go!", playerMood: 'happy', next: {
+      character: 'lifeguard', text: "Don't you ploughing dare!", mood: 'frown', mustContinue: true,
+      replies: [
+        {label: 'Too late!', playerMood: 'happy', next: {exitAction: 'diveIntoMilk'}},
+        {label: 'Fine, fine. Keep your horns on.', playerMood: 'exasperated', next: {
+          character: 'lifeguard', mood: 'frown', mustContinue: true,
+          text: "I DON'T HAVE HORNS! That's a ₥25 fine for threatening to breach pool regulations and insulting an officer!",
+          replies: [{label: 'Continue', next: {
+            character: 'lifeguard', mood: 'frown', mustContinue: true,
+            text: 'And another ₥25 for threatening to contaminate the delicate aristocratic skin of these fine ladies with your peasant stench!',
+            replies: [{label: 'Continue', next: {exitAction: 'divingBoardFine'}}]
+          }}]
+        }}
+      ]
+    }}
   ]
 };
 
@@ -21,7 +36,7 @@ export function advanceDive(scene, player, dt) {
   const t = scene.time;
   const lerp = (a, b, p) => a + (b - a) * Math.min(1, Math.max(0, p));
   player.walking = t < 2.4;
-  player.facing = 6;
+  const previous = {x: player.x, y: player.y};
   player.stride += dt * 12;
   player.diveRotation = 0;
   player.diveOpacity = 1;
@@ -37,9 +52,12 @@ export function advanceDive(scene, player, dt) {
   } else {
     const p = Math.min(1, (t - 2.4) / .9);
     player.x = lerp(MILK_POOL.x - 213, MILK_POOL.x - 145, p);
-    player.y = MILK_POOL.y - 28 + p * 70 - Math.sin(p * Math.PI) * 45;
+    player.y = MILK_POOL.y - 28 + p * 38 - Math.sin(p * Math.PI) * 30;
     player.diveRotation = p * Math.PI;
     player.diveOpacity = p >= .999 ? 0 : Math.max(0, 1 - Math.max(0, p - .65) / .35);
   }
+  if (player.walking) player.facing = facingIndex(player.x - previous.x, player.y - previous.y);
+  else player.facing = 2;
+  player.diving = true;
   return t >= 4.5;
 }

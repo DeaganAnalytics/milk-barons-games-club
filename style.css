@@ -655,16 +655,6 @@ canvas {
   to { transform: rotate(-75deg); }
 }
 
-.diving-board-conversation .conversation-portraits {
-  grid-template-columns: 1fr;
-}
-.diving-board-conversation .conversation-portraits figure:first-child {
-  display: none;
-}
-/* Reuse the actual board artwork from the pool sprite for its single portrait. */
-.diving-board-conversation .conversation-portrait::before {
-  width: 100%;
-  height: 100%;
-  background-size: 420% auto;
-  background-position: left 85%;
+.diving-board-conversation .conversation-portrait[data-portrait="diving-board"]::before {
+  background-size: contain;
 }
