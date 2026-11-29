@@ -285,7 +285,7 @@ function drawBartender(ctx, sprite, elapsed) {
   ctx.drawImage(sprite, x, sill - bustHeight, width * 82 / 384, bustHeight);
 }
 
-export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, hasLinLeft = () => false) {
+export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, hasLinLeft = () => false, onJadeCowGuardHeard = () => {}) {
   let seenCowGuard = false;
   const danceGuardIndex = dancers.findIndex(dancer => dancer.id === 'guard');
   const ctx = canvas.getContext('2d');
@@ -349,6 +349,7 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
   const professorSpeech = createProfessorSpeech();
   let world;
   return (player, baron, milo, guards, cameraX, cameraY, elapsed, staff = [], milkScene = null, chatter = null, guestEscort = null, ropeWarning = null, gateGuard = null, milkPool = idlePool, milkBalloon = null, attendantMilk = null, rangeFall = null) => {
+    if (!isOnscreen(dancers.find(dancer => dancer.id === 'jade'), cameraX, cameraY)) onJadeCowGuardHeard(false);
     ctx.clearRect(0, 0, ROOM_WIDTH, ROOM_HEIGHT);
     if (world || hallImages.every(isReady)) {
       world ??= composeHall(hallArt);
@@ -562,6 +563,7 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
     if (milkPoseAttendant) drawAttendantMilk(ctx, attendantMilk, milkPoseAttendant);
     if (milkScene) drawMilkAction(ctx, milkScene, baron, animateBaronArm);
     if (pouring) drawGuestRefill(ctx, partyGuests[refill.guest], partySprites[refill.guest], refill.server, progress);
+    if (player.invitationDance) { ctx.restore(); return; }
     if (player.diving) {
       drawSpeech(ctx, "Don't let that peasant lay a finger on my bare aristocratic body!", 1,
         MILK_POOL.x + 130, MILK_POOL.y - 35, MILK_POOL.y - 8, cameraX, cameraY);
@@ -580,6 +582,7 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
       if (speech && (!speech.dancer || isReady(dancerSprites[dancers.indexOf(speech.dancer)]))
           && speech.x >= cameraX && speech.x <= cameraX + ROOM_WIDTH
           && speech.feetY >= cameraY && speech.headY <= cameraY + ROOM_HEIGHT) {
+        if (speech.dancer?.id === 'jade' && speech.text === 'That cow guard is kind of cute!!') onJadeCowGuardHeard(true);
         drawSpeech(ctx, speech.text, speech.opacity, speech.x, speech.headY, speech.feetY, cameraX, cameraY);
       }
     }

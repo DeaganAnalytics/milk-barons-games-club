@@ -312,7 +312,7 @@ function portraitArtworkKey(base, character, mood) {
   return base ? base.pathname.split('/assets/').at(-1) : 'atlas:' + character + '/' + mood;
 }
 
-export function createDialogue(baron, {onAction, tallies, placePokieWager, transactMysticMoney, sleepingGambler, baronStanding, baronDiscoveries, hasSeenCowGuard, hasKarmaChanged, hasPlayedMilkBalloon, isCommissionerSplattered, getStolenClothing, canReportMilo, canReportPillory, canReportPool, canReportPoolClothes, takeMiloInjury, hasDjAccess, hasSeenDjDairy, hasSeducedExecutive, hasReceivedLinGift, hasVisitedMilkPool, hasLinLeft, canDeliverDjGift} = {}) {
+export function createDialogue(baron, {onAction, tallies, placePokieWager, transactMysticMoney, sleepingGambler, baronStanding, baronDiscoveries, hasSeenCowGuard, hasKarmaChanged, hasPlayedMilkBalloon, isCommissionerSplattered, getStolenClothing, canReportMilo, canReportPillory, canReportPool, canReportPoolClothes, takeMiloInjury, hasDjAccess, hasSeenDjDairy, hasSeducedExecutive, hasReceivedLinGift, hasVisitedMilkPool, hasLinLeft, hasHeardJadeCowGuard, canDeliverDjGift} = {}) {
 
   const panel = document.getElementById('conversation');
   const map = document.getElementById('game').closest('.viewport');
@@ -391,7 +391,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
   }), undefined, transactMysticMoney);
   const djOpening = createDjConversation(() => hasSeducedExecutive?.(),
     () => (baronStanding?.()?.coins ?? 0) >= 5, canDeliverDjGift);
-  const dancerOpening = createDancerConversation();
+  const dancerOpening = createDancerConversation(hasHeardJadeCowGuard, () => askedAboutCowGuards.size > 0);
   let heardLifeguardBunnies = false;
   let heardLifeguardBeauties = false;
   const waiterOpening = createWaiterConversation(() => baronStanding?.()?.coins ?? 0, () => askedAboutCowGuards.size > 0, () => hasSeducedExecutive?.(), () => ({
