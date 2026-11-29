@@ -1,10 +1,10 @@
-import {HALL_CENTER, isNpcBlocked, ROOM_HEIGHT, ROOM_WIDTH, routeAroundBaron} from './room.mjs';
+import {HALL_CENTER, isNpcBlocked, ROOM_HEIGHT, ROOM_WIDTH, routeAroundBaron, shouldPauseNpc } from './room.mjs';
 
 export const eliasPost = {x: HALL_CENTER.x + 145, y: HALL_CENTER.y + 130};
 
 export const elias = {
   id: 'elias', title: 'Elias', ...eliasPost, radius: 22,
-  message: "Elias. The Baron's right-hand man and accountant."
+  message: "Elias. The Baron's right-hand 'man' and accountant."
 };
 
 export const eliasPortraits = [
@@ -14,7 +14,7 @@ export const eliasPortraits = [
 
 const continueTo = next => ({label: 'Continue', playerMood: 'attentive', next});
 const welcomeEnd = {
-  label: 'I have no more questions.', playerMood: 'attentive', next: {
+  label: 'I have no more questions.', playerMood: 'attentive', conversationExit: true, next: {
     text: 'Vonderful. I vish you a most profitable evening, Master Pip.',
     mood: 'current-smile', action: 'finishEliasWelcome'
   }
@@ -26,8 +26,18 @@ const questionLines = [
   [
     ['What is this place?', 'Ah! I am delighted you asked.', 'laugh'],
     ['Continue', "It is ze Baron's pride and joy. A place vere ze finest members of ze Milk Aristocracy come to mingle, to vheel and deal.", 'current-smile'],
-    ['Continue', 'A house of amusement, of profligate pleasure, of economic efficiency and, above all... profitability.', 'self-assured-smirk'],
-    ['I thought the Milk Baron made his money from milk?', 'Da! But he keeps his fortune by selling pleasure and amusement!', 'laugh']
+    ['Continue', 'A house of amusement, of profligate pleasure, of economic efficiency and, above all... profitability.',
+      'self-assured-smirk', 'thinking', menu => ({replies: [
+        exchange([['I thought the Milk Baron made his money from milk?', 'Da! But he keeps his fortune by selling pleasure and amusement!', 'laugh']], menu),
+        exchange([['Pleasure, amusement and an abundance of milk? I like the sound of this place.',
+          'Excellent! Ze Baron takes great pride in separating his guests from their financial burdens.', 'devious', 'happy']], menu),
+        exchange([['All this extravagance while millions are left with empty milk bottles?',
+          'Da! An unfortunate consequence of insufficient purchasing power.', 'current-smile', 'worried']], menu),
+        {...exchange([
+          ['Pleasure for the bourgeoisie, misery for the working cow!', 'Ah, a communist! How delightful.', 'laugh', 'exasperated'],
+          ['Continue', 'Ze Baron is always happy to redistribute your wealth into his own pockets.', 'devious']
+        ], menu), requiresDisposition: 'communist'}
+      ]})]
   ],
   [['How do I double my money?', 'As an aspiring capitalist, I am sure you vill figure it out. Zis establishment offers many delightful games through vich you may multiply your fortune.', 'self-assured-smirk']],
   [
@@ -159,7 +169,7 @@ questions.replies = [
     ...exchange(lines, questions), once: 'eliasWelcome:' + index, consumeOnSelect: true,
     ...(index >= standardQuestionCount ? {requiresDisposition: 'communist'} : {})
   })),
-  {...revolutionaryFarewell, requiresDisposition: 'communist'},
+  {...revolutionaryFarewell, requiresDisposition: 'communist', conversationExit: true},
   welcomeEnd
 ];
 
@@ -169,7 +179,13 @@ const welcomeSections = [
     mood: 'current-smile', playerMood: 'attentive', choices: [
       [['Where am I?', "Ze Milk Baron's Games Club. I believe I just established zis.", 'self-assured-smirk']],
       [['How do you know my name?', 'Ve make it our business to know such things.', 'devious', 'worried']],
-      [['BAH! A VAMPIRE!', 'Accountant, Master Pip. Accountant.', 'insulted', 'alarmed']],
+      [['BAH! A VAMPIRE!', 'Accountant, Master Pip. Accountant.', 'insulted', 'alarmed', menu => ({replies: [
+        exchange([['Even worse!', 'Only to those in debt, Master Pip.', 'self-assured-smirk', 'alarmed']], menu),
+        exchange([['Oh, phew.', 'Your relief may be premature.', 'devious', 'happy']], menu),
+        exchange([['Why do you dress like that?',
+          'I find that a suitably ominous appearance encourages prompt repayment of outstanding debts, Master Pip.',
+          'self-assured-smirk']], menu)
+      ]})]],
       [['Lovely establishment.', 'Ah! A young man of discerning taste!', 'laugh']],
       [['I refuse to recognise the legitimacy of this bourgeois establishment!',
         'Fortunately, Master Pip, ze legitimacy of zis establishment is not dependent upon your recognition.', 'self-assured-smirk', 'exasperated']]
@@ -181,7 +197,7 @@ const welcomeSections = [
       [['Someone has to stand up for the working class!', 'Ah, ze enthusiasm of youth.', 'self-assured-smirk']],
       [['I was exercising my democratic rights!', 'Da. Rather expensively, as it turns out.', 'devious']],
       [['Has he? Is there a job opportunity?', 'In a manner of speaking.', 'self-assured-smirk']],
-      [['Oh God. Am I in trouble?', 'Let us not get ahead of ourselves.', 'current-smile', 'worried']],
+      [['Oh milk. Am I in trouble?', 'Let us not get ahead of ourselves.', 'current-smile', 'worried']],
       [['The means of milk production belong to the workers!', 'An interesting theory. Ze ownership documents suggest otherwise.', 'reading-figures', 'exasperated']]
     ]
   },
@@ -225,8 +241,14 @@ const welcomeSections = [
     mood: 'demonic-angry', playerMood: 'alarmed', choices: [
       [["THAT'S SLAVERY!", 'Indentured servitude, Master Pip. Ze distinction is important to our legal department.', 'insulted', 'alarmed']],
       [
-        ['What happens at the dairy?', 'Vork.', 'current-smile'],
-        ['What sort of work?', 'Considerable quantities of it.', 'self-assured-smirk']
+        ['What happens at the dairy?', 'Vork.', 'current-smile', 'thinking', menu => ({replies: [
+          exchange([['What sort of work?', 'Considerable quantities of it.', 'self-assured-smirk']], menu),
+          exchange([
+            ['Vork?', 'Yes. Vork.', 'current-smile'],
+            ['You mean work?', 'Yes. Dat is what I said.', 'insulted'],
+            ['No, you said vork. With a V.', 'Yes. Vork. With a double-you.', 'insulted', 'exasperated']
+          ], menu)
+        ]})]
       ],
       [["Surely that's illegal?", 'His Excellency maintains an excellent relationship vith ze legislature.', 'devious']],
       [['I suppose there are worse things.', 'Da. Although relatively few.', 'self-assured-smirk', 'worried']],
@@ -238,6 +260,7 @@ const welcomeSections = [
 ];
 
 export const eliasWelcome = welcomeSections.reduceRight((next, {choices, ...line}, section) => ({
+  randomizeWelcomeChoices: Boolean(choices),
   ...line, replies: choices ? choices.map((lines, index) => {
     const option = exchange(lines, next);
     if (index !== choices.length - 1) return option;
@@ -249,9 +272,74 @@ export const eliasWelcome = welcomeSections.reduceRight((next, {choices, ...line
 function exchange(lines, menu) {
   let replies = [continueTo(menu)];
   for (const [label, text, mood, playerMood = 'thinking', extras] of [...lines].reverse()) {
-    replies = [{label, playerMood, next: {text, mood, replies, ...extras}}];
+    const details = typeof extras === 'function' ? extras(menu) : extras;
+    replies = [{label, playerMood, next: {text, mood, replies, ...details}}];
   }
   return replies[0];
+}
+
+export function startEliasPassThrough(actor, from, to, now = performance.now()) {
+  if (actor.passThroughStarted) return false;
+  // Player movement resolves horizontally first and then vertically.
+  const crosses = (start, end, center) => (start < center && end >= center)
+    || (start > center && end <= center);
+  const throughBody = (Math.abs(from.y - actor.y) <= 8 && crosses(from.x, to.x, actor.x))
+    || (Math.abs(to.x - actor.x) <= 8 && crosses(from.y, to.y, actor.y));
+  if (!throughBody) return false;
+  actor.passThroughAt = now;
+  return true;
+}
+
+export function eliasPassThroughAvailable(actor, now = performance.now()) {
+  return !actor.passThroughStarted && now - actor.passThroughAt < 10_000;
+}
+
+export function resolveEliasPassThroughAction(action, actor, health, announce) {
+  if (actor.passThroughCompleted) return;
+  if (action === 'eliasPassThroughDamage' && !actor.passThroughDamaged) {
+    actor.passThroughDamaged = true;
+    if (health.hearts <= 2) actor.passThroughCompleted = true;
+    health.change(-2, 'You should have kept your hands to yourself.');
+  }
+  if (action === 'finishEliasPassThrough' || action === 'finishEliasPassThroughCold') {
+    actor.passThroughCompleted = true;
+    if (action === 'finishEliasPassThroughCold') announce('Your arm is cold. Unnaturally cold. (−2 hearts)');
+  }
+}
+
+export function eliasPassThroughDialogue(metMystic, random = Math.random) {
+  const ending = action => ({mustContinue: true, replies: [continueTo({exitAction: action})]});
+  const complete = ending('finishEliasPassThrough');
+  const harmless = exchange([
+    ["MY ARM! IT'S INSIDE YOU!", 'An optical illusion, Master Pip.', 'current-smile', 'alarmed', {mustContinue: true}],
+    ['I CAN SEE MY HAND COMING OUT OF YOUR BACK!', 'A particularly convincing optical illusion.', 'self-assured-smirk', 'exasperated', complete]
+  ]);
+  const damage = exchange([
+    ["That's strange. I can't feel my fingers...", 'I did varn you.', 'evil-laugh', 'worried',
+      {enterAction: 'eliasPassThroughDamage', mustContinue: true}],
+    ['AARGH! WHAT ARE YOU?!', 'A chartered accountant, Master Pip.', 'current-smile', 'alarmed', ending('finishEliasPassThroughCold')]
+  ]);
+  const replies = [exchange([
+    ["You're right. I must be imagining things.", 'A perfectly reasonable conclusion.', 'self-assured-smirk', 'thinking', {mustContinue: true}],
+    ['Perhaps I need more sleep.', 'Or more milk, Master Pip. Preferably purchased on ze premises.', 'current-smile', 'worried', complete]
+  ]), {
+    label: '<Attempt to put your arm through Elias>', next: () => ({
+      text: 'I vould strongly advise against zat.', mood: 'devious', mustContinue: true,
+      replies: [continueTo({
+        direction: "Ignoring Elias's warning, you slowly extend your arm towards his chest. To your astonishment, it passes straight through him.",
+        mood: 'devious', mustContinue: true, replies: [random() < 0.5 ? harmless : damage]
+      })]
+    })
+  }];
+  if (metMystic) replies.push(exchange([
+    ["I'm going to ask the Milk Mystic about this!", 'Ah, yes. An excellent source of thoroughly unsubstantiated information.', 'laugh', 'exasperated', {mustContinue: true, enterAction: 'queueMysticEliasFollowup'}],
+    ['She might know what you are!', 'I can save you ze journey. I am an accountant.', 'self-assured-smirk', 'worried', complete]
+  ]));
+  return {
+    text: 'Did I just... walk through you?', speaker: 'Pip', playerMood: 'thinking', mood: 'insulted', mustContinue: true,
+    replies: [continueTo({text: 'Vhat are you talking about, Master Pip? Zat is physically impossible.',
+      mood: 'insulted', mustContinue: true, replies})]
+  };
 }
 
 export const eliasPokieBan = {
@@ -301,6 +389,67 @@ const followingExchange = [
   ['Wait, what?!', 'Naturally, Master Pip. I must account for every single coin you earn or lose. I am an accountant, after all.', 'self-assured-smirk', 'alarmed']
 ];
 
+export const eliasFollowingTransactions = {
+  eliasFollowingTenReward: [10, 'A rare accounting error in your favour.'],
+  eliasFollowingOneReward: [1, 'Elias has deemed your observation worth precisely one coin.'],
+  eliasFollowingFine: [-1, 'Curiosity comes at a price.'],
+  eliasFollowingTax: [-10, 'Ignorance would have been considerably cheaper.']
+};
+
+export function resolveEliasFollowingAction(action, coins, health, announce) {
+  if (Object.hasOwn(eliasFollowingTransactions, action)) {
+    const [amount, message] = eliasFollowingTransactions[action];
+    const before = coins.count;
+    coins.change(amount);
+    const actual = coins.count - before;
+    const sign = actual < 0 ? '−' : actual > 0 ? '+' : '';
+    announce(`${message} (${sign}₥${Math.abs(actual)})`);
+  }
+  if (action === 'eliasFollowingHypnosis') {
+    health.change(-0.5, 'Your suspicions were correct. Unfortunately, you cannot remember what they were.');
+  }
+  if (action === 'eliasFollowingGarlic' && health.hearts > 0) {
+    announce('You have an inexplicable craving for garlic. (−½ heart)');
+  }
+}
+
+function followingOutcome(menu, roll = Math.random()) {
+  const explanation = exchange(followingExchange.slice(1), menu);
+  const end = (text, mood, action) => ({text, mood, action});
+  const thanks = (label, playerMood, action) => ({
+    label, playerMood, next: end('Think nothing of it, Master Pip.', 'current-smile', action)
+  });
+  const outcomes = [
+    [2075, 'Da.', 'current-smile'],
+    [2075, 'Da!', 'laugh'],
+    [2075, 'Yes!', 'evil-laugh'],
+    [2075, 'Of course, Master Pip!', 'self-assured-smirk'],
+    [100, 'Very astute. Have ten coins.', 'self-assured-smirk', {
+      replies: [thanks('Thanks!', 'happy', 'eliasFollowingTenReward')]
+    }],
+    [500, 'Very astute. Have a coin.', 'current-smile', {
+      replies: [thanks('Thanks, I guess.', 'thinking', 'eliasFollowingOneReward')]
+    }],
+    [500, 'No.', 'current-smile', {replies: [
+      {label: 'No?', playerMood: 'thinking', next: end('No!', 'insulted')},
+      {label: 'Yes you are!', playerMood: 'exasperated', next: {
+        text: "No. I'm not.", mood: 'demonic-angry', enterAction: 'eliasFollowingHypnosis',
+        mustContinue: true, replies: [{
+          label: "No... you're... not... Where am I?", playerMood: 'worried',
+          next: end('At ze Milk Baron\'s Games Club, of course!', 'current-smile', 'eliasFollowingGarlic')
+        }]
+      }}
+    ]}],
+    [500, 'No silly questions! A one-coin fine!', 'insulted', {action: 'eliasFollowingFine'}],
+    [100, 'Silly question tax. Ten coins!', 'devious', {action: 'eliasFollowingTax'}]
+  ];
+  let upperBound = 0;
+  for (const [weight, text, mood, details = {replies: [explanation]}] of outcomes) {
+    upperBound += weight;
+    if (roll < upperBound / 10000) return {text, mood, ...details};
+  }
+}
+
 const healthExchange = [
   ['Can I die?', 'Da, of course. Everyone can die.', 'current-smile'],
   ['Continue', 'Ahem... almost everyone.', 'worried'],
@@ -332,17 +481,46 @@ function milkTokenExchange(menu) {
   ];
 }
 
-function buildConversation(exchanges) {
+function buildConversation(exchanges, curdistEncounters = false) {
   const menu = {text: elias.message, mood: 'current-smile', replies: []};
-  menu.replies = [...exchanges, milkTokenExchange(menu)].map(lines => {
-    const option = exchange(lines, menu);
-    return {...option, once: 'Elias: ' + option.label, consumeOnSelect: true, requiresKarmaChange: lines === karmaExchange};
-  });
+  const encounterReplies = curdistEncounters ? [
+    {
+      label: 'What do you think of Karl Curd?', playerMood: 'thinking',
+      requiresDisposition: 'communist', once: 'eliasKarlCurd',
+      next: {text: "I don't.", mood: 'reading-figures', mustContinue: true, replies: [{label: 'Continue', next: {exitAction: 'finishEliasKarlCurd'}}]}
+    },
+    {
+      label: 'Hey! I was talking to you, you bloodsucking leech!', playerMood: 'exasperated',
+      requiresDisposition: 'communist', requiresUsedReplies: ['eliasKarlCurd'],
+      once: 'eliasBloodsuckingLeech',
+      next: {text: 'Leech?', mood: 'insulted', mustContinue: true, replies: [{
+        label: 'Continue', playerMood: 'attentive', next: {
+          text: 'LEECH?!', mood: 'demonic-angry', mustContinue: true, replies: [{
+            label: 'Continue', playerMood: 'attentive', next: {
+              text: "You'll regret ze day you vere born!", mood: 'evil-laugh',
+              mustContinue: true, replies: [{label: 'Continue', next: {exitAction: 'finishEliasBloodsuckingLeech'}}]
+            }
+          }]
+        }
+      }]}
+    }
+  ] : [];
+  menu.replies = [
+    ...exchanges.map(lines => {
+      const option = exchange(lines, menu);
+      if (lines === followingExchange) option.next = roll => followingOutcome(menu, roll);
+      return {...option, once: 'Elias: ' + option.label, consumeOnSelect: true, requiresKarmaChange: lines === karmaExchange};
+    }),
+    ...encounterReplies,
+    ...[exchange(milkTokenExchange(menu), menu)].map(option => ({
+      ...option, once: 'Elias: ' + option.label, consumeOnSelect: true
+    }))
+  ];
   return menu;
 }
 
-export const eliasConversation = buildConversation([...regularExchanges, healthExchange, karmaExchange]);
-export const eliasFollowingConversation = buildConversation([...regularExchanges, followingExchange, healthExchange, karmaExchange]);
+export const eliasConversation = buildConversation([...regularExchanges, healthExchange, karmaExchange], true);
+export const eliasFollowingConversation = buildConversation([...regularExchanges, followingExchange, healthExchange, karmaExchange], true);
 
 export function vampireFollowup(menu, stage) {
   if (stage === 1) return {
@@ -428,6 +606,44 @@ export function advanceEliasRun(actor, destination, dt, stop, speed = 230) {
   return !actor.running;
 }
 
+const farewellLines = [
+  'Good luck, Master Pip!', 'Remember, ze dairy awaits!', 'Make us proud, Master Pip!',
+  'Fortune favours ze bold!', 'Every coin counts!', 'Do try to remain solvent!',
+  'Happy gambling, Master Pip!', 'Ze milk awaits!', 'Spend wisely! Or unwisely!',
+  'Do make yourself profitable!', 'Ve have high hopes for you!', "Don't disappoint ze Baron!",
+  'Your success is our success!', "I'll be vatching, Master Pip!", 'Remember your debts!',
+  'Ve shall meet again!'
+];
+
+export function createEliasDeparture(actor, baron, cameraX, cameraY, nearbyActors) {
+  const radius = 11;
+  const obstacles = nearbyActors.filter(other => other !== actor
+    && Math.hypot(other.x - actor.x, other.y - actor.y) < ROOM_WIDTH + ROOM_HEIGHT)
+    .map(({x, y}) => ({x, y, halfWidth: 12, halfHeight: 12}));
+  const sides = [
+    offset => ({x: cameraX + 24, y: actor.y + offset}),
+    offset => ({x: cameraX + ROOM_WIDTH - 24, y: actor.y + offset}),
+    offset => ({x: actor.x + offset, y: cameraY + 66}),
+    offset => ({x: actor.x + offset, y: cameraY + ROOM_HEIGHT - 28})
+  ];
+  const firstSide = Math.floor(Math.random() * sides.length);
+  const text = farewellLines[Math.floor(Math.random() * farewellLines.length)];
+  for (let side = 0; side < sides.length; side++) {
+    const edge = sides[(firstSide + side) % sides.length];
+    for (const offset of [0, -60, 60, -120, 120, -180, 180]) {
+      const target = edge(offset);
+      if (target.x < cameraX + 24 || target.x > cameraX + ROOM_WIDTH - 24
+          || target.y < cameraY + 66 || target.y > cameraY + ROOM_HEIGHT - 28
+          || isNpcBlocked(target.x, target.y, radius, baron)) continue;
+      const route = routeAroundBaron({...actor, radius}, target, baron, obstacles);
+      if (route.length) return {route, text};
+    }
+  }
+  return {route: [], text};
+}
+
+const followingDialogueDistance = 2 * ROOM_WIDTH;
+
 export function updateEliasFollow(actor, player, baron, cameraX, cameraY, dt) {
   const left = cameraX + 24;
   const right = cameraX + ROOM_WIDTH - 24;
@@ -435,20 +651,13 @@ export function updateEliasFollow(actor, player, baron, cameraX, cameraY, dt) {
   const bottom = cameraY + ROOM_HEIGHT - 28;
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
   const outside = actor.x < left || actor.x > right || actor.y < top || actor.y > bottom;
-  const close = Math.hypot(player.x - actor.x, player.y - actor.y) < 60;
-  // Once Pip approaches, hold position until the scrolling camera pushes Elias to an edge.
-  const distanceToPip = Math.hypot(player.x - actor.x, player.y - actor.y);
-  const approached = actor.lastPipPosition && distanceToPip
-    < Math.hypot(actor.lastPipPosition.x - actor.x, actor.lastPipPosition.y - actor.y);
-  actor.lastPipPosition = {x: player.x, y: player.y};
-  if (close && approached) actor.findingEdge = false;
-  if (!outside && !actor.findingEdge) {
+  if (shouldPauseNpc(actor, player) || !outside) {
     actor.running = false;
     actor.followRoute = null;
     return;
   }
 
-  const x = actor.findingEdge ? right : clamp(actor.x, left, right);
+  const x = clamp(actor.x, left, right);
   const y = clamp(actor.y, top, bottom);
   const radius = 11;
   const clear = point => !isNpcBlocked(point.x, point.y, radius, baron, actor);
@@ -470,12 +679,16 @@ export function updateEliasFollow(actor, player, baron, cameraX, cameraY, dt) {
     actor.running = false;
     return;
   }
+  const startX = actor.x;
+  const startY = actor.y;
   const arrived = advanceEliasRun(actor, waypoint, dt, 0, 144);
   actor.running = step > 0;
-  if (outside && !actor.findingEdge && step > 0) actor.hasFollowedPip = true;
+  if (outside && step > 0 && !actor.hasFollowedPip) {
+    actor.followDistance = (actor.followDistance ?? 0) + Math.hypot(actor.x - startX, actor.y - startY);
+    if (actor.followDistance >= followingDialogueDistance) actor.hasFollowedPip = true;
+  }
   if (arrived) {
     actor.followRoute?.shift();
-    if (!actor.followRoute?.length && Math.hypot(target.x - actor.x, target.y - actor.y) < 1) actor.findingEdge = false;
   }
 }
 

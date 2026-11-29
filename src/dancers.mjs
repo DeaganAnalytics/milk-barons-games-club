@@ -25,7 +25,7 @@ const remarks = {
   ],
   mascot: [
     'I LOVE milk!',
-    "I'll need more milk if I want the courage to dance with the girls",
+    "I'll need more milk if I want the courage to dance with the bunnies!",
     'When I grow up I want to be as fat as the Baron!',
     'Milk my cow! Milk her now!'
   ],
@@ -46,7 +46,17 @@ const remarks = {
     'Moooooo!',
     "There's too much red around. I'm gonna lose it!",
     "I'm gonna be milking multiple cows tonight! Mooooo!",
-    'God bless the Baron!'
+    'The Great Cow bless the Baron!',
+    'Look at these mooves! Light on my hooves!',
+    'Finest specimen on the dance floor!',
+    'The ladies love a bloke with horns!',
+    'Not bad for a big fella, eh?',
+    "I've been practising these mooves in the paddock!",
+    "MOOOOOO! That's my singing voice!",
+    'Nothing like a few gallons to loosen the joints!',
+    'Built like a bull, mooves like a butterfly!',
+    'You should see me during mating season!',
+    "Careful, little fella. Don't get trampled!"
   ]
 };
 

@@ -23,7 +23,7 @@ const drinks = say("What'll it be, sir?", 'polite', [
 
 const offerDrink = reply('You look parched. Can I buy you a drink?', say('Oi! Wait, for real?', 'suspicious', [
   reply('Yes, you look like you could use one.', say('Thanks, appreciate it. Not bad for a peasant.', 'speaking', more(drinks))),
-  reply('Psych! Just kidding!', say('Piss off.', 'angry', [], {
+  reply('Psych! Just kidding!', say('Plough off.', 'angry', [], {
     enterAction: 'guardRifleStrike', playerMood: 'alarmed', direction: 'The guard strikes Pip with the butt of his rifle.'
   }))
 ]));
@@ -32,13 +32,14 @@ const normalDialogue = say('If you have something to report, find one of the rov
   {...reply('Are you a cow?', say('I am a guard.', 'suspicious', [
     reply('But you have horns.', say('I am a guard.', 'angry'), 'thinking')
   ]), 'thinking'), once: 'guardCowQuestion', consumeOnSelect: true},
-  reply('Why do you have an assault rifle?', say('To guard the milk.', 'speaking'), 'thinking'),
+  {...reply('Why do you have an assault rifle?', say('To guard the milk.', 'speaking'), 'thinking'),
+    once: 'creameryGuardRifleQuestion', consumeOnSelect: true},
   offerDrink
 ]);
 
 const apologyDialogue = say('Come to apologise?', 'suspicious', [
   reply('Yes.', say("Great. That'll be ₥10 for wasting my time.", 'formal', [], {enterAction: 'payGuardApology'}), 'sorry'),
-  reply('Apologise? You hit me!', say('Udderly ridiculous. Now MOOVE it!', 'angry'), 'alarmed'),
+  reply('Apologise? You hit me!', say('Udderly ridicowlous. Now MOOVE it!', 'angry'), 'alarmed'),
   reply('No.', say("Then I'm not talking to you.", 'deadpan'))
 ]);
 

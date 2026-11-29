@@ -4,7 +4,6 @@ const say = (text, mood = deadpan, replies = [], extras = {}) => ({text, mood, r
 const reply = (label, next, playerMood = 'thinking') => ({label, next, playerMood});
 const once = (key, label, next) => ({...reply(label, next), once: key, consumeOnSelect: true});
 const guardSecurityTopics = ['bartenderGuardProtection', 'bartenderGuardTheft'];
-const guardTopics = ['bartenderGuardRifle', 'bartenderGuardCow', ...guardSecurityTopics];
 const next = node => [reply('Continue', node, 'attentive')];
 const menu = say('');
 const back = next(menu);
@@ -21,7 +20,12 @@ const greetings = [
   ["Double milk? You look like you've had a rough day.", skeptical],
   ["We've got milk on tap, if you're interested.", polite]
 ];
-export const bartenderOpening = index => ({...menu, text: greetings[index % greetings.length][0], mood: greetings[index % greetings.length][1]});
+export const bartenderOpening = (index, communist = false) => {
+  menu.replies.find(option => option.once === 'bartenderMoneyRequest').next.text = communist
+    ? 'Absolutely not, sir. I am not a Curdist.'
+    : 'Absolutely not, sir. I am not a communist.';
+  return {...menu, text: greetings[index % greetings.length][0], mood: greetings[index % greetings.length][1]};
+};
 
 const sequence = (lines, finish = back) => lines.reduceRight((replies, [text, mood]) => next(say(text, mood, replies)), finish)[0].next;
 const elias = (text, replies) => say(text, 'insulted', replies, {character: 'elias'});
@@ -47,7 +51,7 @@ const orderDrink = say('Certainly, sir. What will it be?', polite, [
   reply('A glass of whole milk, please.', drink('An excellent choice, sir. A timeless classic.', 'Pip drinks the milk.', 'whole')),
   reply("I'll try a Piña Cow-lada.", drink('A splendid choice, sir. Rather potent, I must warn you.', 'Pip drinks the cocktail.', 'cocktail')),
   reply("I'll have a glass of ocean milk.", say('An economical choice, sir. Particularly popular among the financially disadvantaged.', polite, next(
-    say('', skeptical, [reply("Good heavens! That's disgusting!", say('An acquired taste, sir.', deadpan, back,
+    say('', skeptical, [reply("Good meadows! That's disgusting!", say('An acquired taste, sir.', deadpan, back,
       {enterAction: 'bartenderDrink', order: 'ocean'}), 'alarmed')], {direction: 'Pip drinks the milk.', mustContinue: true})
   ), {mustContinue: true}))
 ]);
@@ -88,7 +92,7 @@ menu.replies.push(
       reply('The guard. Is a cow. Or a bull, or whatever.', say('The guard is a guard, sir.', deadpan, [
         reply("You can't be serious. How could you give a cow a gun?", guard('Oi! Buy some milk or MOOVE it!', [
           reply('See?!', say('See what, sir?', skeptical, [
-            reply('He said MOOVE it!', say("Sounds like perfectly good English to me, sir. A cow couldn't talk.", deadpan, back))
+            reply('He said MOOVE it!', say("Sounds like perfectly good Sticklish to me, sir. A cow couldn't talk.", deadpan, back))
           ]), 'alarmed')
         ]))
       ]))
@@ -99,7 +103,7 @@ menu.replies.push(
         reply('Wow...', say('Seems entirely reasonable to me, sir.', 'amused', back), 'alarmed')
       ]))
     ])), requiresUnusedReplies: guardSecurityTopics}
-  ])), requiresUnusedReplies: guardTopics},
+  ])), once: 'bartenderArmedGuard', consumeOnSelect: true},
   {...reply('Can I have some money?', say('Absolutely not, sir. I am not a communist.', skeptical, back)), once: 'bartenderMoneyRequest'}
 );
 

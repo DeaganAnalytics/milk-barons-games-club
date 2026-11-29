@@ -23,7 +23,7 @@ export function createCreameryGuard() {
 }
 
 const drunkGuardLines = [
-  'Moooooo... I mean, move.',
+  'Moooooo... I mean, moove.',
   "Who's guarding the milk? Oh. That's me.",
   "I'm not drunk. I'm professionally relaxed.",
   "Why's the floor doing that?",
@@ -38,9 +38,17 @@ const drunkGuardLines = [
   "One more drink and I'll be sober again.",
   "I love you, milk. Don't ever change.",
   "Don't tell the Baron. He's a bit of a control freak.",
-  'MOOVE IT! Actually... could you help me move?',
+  'MOOVE IT! Actually... could you help me moove?',
   "I swear this rifle wasn't this heavy earlier.",
-  'Am I being paid for this? I bloody hope so.'
+  'Am I being paid for this? I milkin hope so.',
+  'My horns feel heavier than usual.',
+  'I could go for a nice lie down in a paddock.',
+  'Anyone else feel like chewing something?',
+  "I reckon I've had a few too many gallons.",
+  "I'm a milkin good guard, you know.",
+  "Don't worry. I've only got double vision in one eye.",
+  "I'd charge at you, but I can't be bothered.",
+  'Lovely bloke, the Baron. Terrible temper, though.'
 ];
 
 export function drunkGuardSpeech(guard, elapsed) {

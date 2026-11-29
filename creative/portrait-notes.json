@@ -350,5 +350,97 @@
   "assets/dialogue/security-camera.webp": [
     "Blue lens and red light on a swivelling bracket.",
     "Surveillance beat. No facial emotion."
+  ],
+  "assets/dialogue/expressions/blonde-waitress-shocked.webp": [
+    "Wide eyes, raised brows and a round open mouth.",
+    "Strong surprise. Use for an unexpected revelation. Avoid routine greetings."
+  ],
+  "assets/dialogue/expressions/blonde-waitress-angry.webp": [
+    "Brows angle sharply inward over a tight frown.",
+    "Strong anger. Use for accusations or indignation. Avoid friendly banter."
+  ],
+  "assets/dialogue/expressions/blonde-waitress-worried.webp": [
+    "Raised inner brows, a wavering mouth and a sweat drop.",
+    "Visible anxiety. Use for concern or fear of bad news. Avoid confident replies."
+  ],
+  "assets/dialogue/expressions/blonde-waitress-gossiping.webp": [
+    "Sideways glance, lowered lids and a broad grin.",
+    "Playful confidence. Use for gossip and discreet advice. Avoid sincere apologies."
+  ],
+  "assets/dialogue/expressions/blonde-waitress-lovestruck.webp": [
+    "Heart-shaped eyes, pink cheeks and an open smile.",
+    "Exaggerated infatuation. Use for romantic enthusiasm. Avoid routine service."
+  ],
+  "assets/dialogue/expressions/blonde-waitress-confused.webp": [
+    "Uneven brows, a small open mouth and a question mark.",
+    "Puzzlement. Use for misunderstandings. Avoid certainty."
+  ],
+  "assets/dialogue/expressions/blonde-waitress-sulking.webp": [
+    "Lowered lids and a pinched pout.",
+    "Petulant disappointment. Use for complaints or jealousy. Avoid open delight."
+  ],
+  "assets/dialogue/expressions/blonde-waitress-thinking.webp": [
+    "Uneven brows, a sideways gaze and pursed lips.",
+    "Reflection. Use when trying to remember something. Avoid an immediate outburst."
+  ],
+  "assets/dialogue/pipe/attentive.webp": [
+    "Level gaze and a small flat mouth.",
+    "Neutral attention; low. Use for listening or routine service."
+  ],
+  "assets/dialogue/pipe/flustered.webp": [
+    "Raised inner brows, sweat drop and open mouth.",
+    "Nervous haste; high. Use when overwhelmed or caught off guard."
+  ],
+  "assets/dialogue/pipe/apologetic.webp": [
+    "Lowered eyes, upturned inner brows and downturned mouth.",
+    "Regret; medium. Use for apologies or a small service mistake."
+  ],
+  "assets/dialogue/pipe/relieved.webp": [
+    "Closed smiling eyes, open smile and a puff of breath.",
+    "Relief; medium. Use after a problem passes."
+  ],
+  "assets/dialogue/pipe/angry.webp": [
+    "Pinched brows, open frown and a stress mark.",
+    "Anger; high. Use for a sharp protest."
+  ],
+  "assets/dialogue/pipe/smug.webp": [
+    "Raised eyebrow and one corner of the mouth lifted.",
+    "Condescending amusement; medium. Use for sarcasm or teasing. Avoid sincere pride."
+  ],
+  "assets/dialogue/pipe/unimpressed.webp": [
+    "Half-closed eyes and a flat mouth.",
+    "Bored contempt; low. Use when dismissing an excuse."
+  ],
+  "assets/dialogue/pipe/proud.webp": [
+    "Broad smile, lifted chest and shoulders back.",
+    "Sincere pride; medium. Use when Pipe takes credit for his work. Avoid mockery."
+  ],
+  "assets/dialogue/pipe/disgusted.webp": [
+    "Furrowed brows, wrinkled nose and a curled upper lip.",
+    "Disgust; high. Use when recoiling from something unpleasant."
+  ],
+  "assets/dialogue/expressions/edmund-vale-conspiratorial.webp": [
+    "Guarded sideways glance and a tight mouth; both hands stay on the mop.",
+    "Wary discretion; medium. A quiet warning or confidential aside. Avoid cheerful exchanges."
+  ],
+  "assets/dialogue/milo-injured/worried.webp": [
+    "Raised inner brows, a frown, facial bruises and scratches.",
+    "Worry; medium. Anxious dialogue after the Baron has injured Milo."
+  ],
+  "assets/dialogue/milo-injured/sad.webp": [
+    "Closed eyes, a lowered mouth, facial bruises and scratches.",
+    "Sadness; medium. Defeat or grief after the Baron has injured Milo."
+  ],
+  "assets/dialogue/milo-injured/relieved.webp": [
+    "Lifted brows and a small smile despite facial bruises and scratches.",
+    "Relief; low. Reassurance after the Baron has injured Milo."
+  ],
+  "assets/dialogue/milo-injured/angry.webp": [
+    "Furrowed brows, open mouth, facial bruises and scratches.",
+    "Anger; high. A sharp outburst after the Baron has injured Milo."
+  ],
+  "assets/dialogue/milo-injured/defiant.webp": [
+    "Inward-slanting brows and a tight frown, with facial bruises and scratches.",
+    "Defiance; medium. Refusal or resistance after the Baron has injured Milo."
   ]
 }

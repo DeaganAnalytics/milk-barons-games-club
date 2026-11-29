@@ -1,5 +1,6 @@
+import {pipePourDuration} from './staff.mjs';
 import {attendantMilkProgress} from './attendant-milk.mjs';
-import {PILLORY_ATTENDANT} from './room.mjs';
+import {PILLORY_ATTENDANT, pipeHatch} from './room.mjs';
 import {TURN} from './directions.mjs';
 import {milkProgress} from './milk-service.mjs';
 
@@ -11,6 +12,58 @@ const glassGrips = {
   'blonde-waitress': [86, 78],
   'lin-waitress': [86, 77]
 };
+// Measured from the full-glass sprite cells at their 128×160 reference size.
+const staffGlassProfiles = {
+  'male-waiter': {width: 14, bowl: 15, stem: 5, foot: 11},
+  'female-waiter': {width: 13, bowl: 13, stem: 5, foot: 9},
+  'handlebar-waiter': {width: 14, bowl: 15, stem: 5, foot: 11},
+  'martini-waiter': {width: 20, bowl: 11, stem: 9, foot: 11, martini: true},
+  'blonde-waitress': {width: 14, bowl: 13, stem: 5, foot: 9},
+  'lin-waitress': {width: 15, bowl: 14, stem: 5, foot: 10}
+};
+
+function drawStaffGlass(ctx, server, x, y, angle, milk) {
+  const profile = staffGlassProfiles[server.id];
+  if (!profile) return;
+  const {width, bowl, stem, foot, martini} = profile;
+  const rim = width * 0.3;
+  const footWidth = foot * 0.3;
+  const bottom = -3;
+  const top = bottom - bowl * 0.6;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.lineWidth = 1.15;
+  ctx.strokeStyle = '#201a16';
+  ctx.fillStyle = '#c4d0cf';
+  ctx.beginPath();
+  ctx.moveTo(-rim, top);
+  ctx.lineTo(rim, top);
+  if (martini) ctx.lineTo(0, bottom);
+  else {
+    ctx.bezierCurveTo(rim + 1, top + 3, rim, bottom, 0, bottom);
+    ctx.bezierCurveTo(-rim, bottom, -rim - 1, top + 3, -rim, top);
+  }
+  ctx.closePath();
+  ctx.fill();
+  if (milk > 0) {
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = '#fff4d8';
+    const level = mix(bottom, top + 2, milk);
+    ctx.fillRect(-rim - 1, level, rim * 2 + 2, bottom - level);
+    ctx.restore();
+  }
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, bottom);
+  ctx.lineTo(0, bottom + stem * 0.6);
+  ctx.moveTo(-footWidth, bottom + stem * 0.6);
+  ctx.lineTo(footWidth, bottom + stem * 0.6);
+  ctx.stroke();
+  ctx.restore();
+}
+
 const mix = (a, b, t) => a + (b - a) * t;
 const ease = t => t * t * (3 - 2 * t);
 
@@ -107,7 +160,6 @@ export function drawMilkAction(ctx, scene, baron, animateBaronArm) {
   if (!['handoff', 'drink', 'windup', 'toss'].includes(scene.phase)) return;
   const t = milkProgress(scene);
   const {server, side} = scene;
-  const martini = server.id === 'martini-waiter';
   const restingX = baron.x + side * 22;
   const restingY = baron.y + 3;
   const shoulderX = baron.x + side * 16;
@@ -163,7 +215,7 @@ export function drawMilkAction(ctx, scene, baron, animateBaronArm) {
     }
     reach(ctx, shoulderX, shoulderY, armX, armY, '#302119', '#201814');
   }
-  drawMilkGlass(ctx, x, y, angle, milk, martini);
+  drawStaffGlass(ctx, server, x, y, angle, milk);
 }
 
 function serverGlassPosition(server) {
@@ -173,7 +225,70 @@ function serverGlassPosition(server) {
 
 export function drawEmptyServiceGlass(ctx, server) {
   const {x, y} = serverGlassPosition(server);
-  drawMilkGlass(ctx, x, y, 0, 0, server.id === 'martini-waiter');
+  drawStaffGlass(ctx, server, x, y, 0, 0);
+}
+
+export function drawPipePour(ctx, server) {
+  const progress = server.pipePour / pipePourDuration;
+  const clamp = value => Math.max(0, Math.min(1, value));
+  const pickUp = 0.64;
+  const setDown = 0.94;
+  const returnToTray = 1 - ease(clamp((progress - pickUp) / (setDown - pickUp)));
+  const liftToCounter = server.emptyServiceGlass ? ease(clamp(progress / 0.22)) : 1;
+  const handoff = liftToCounter * returnToTray;
+  const tilt = ease(clamp(Math.min((progress - 0.18) / 0.10, (0.66 - progress) / 0.10)));
+  const fill = clamp((progress - 0.28) / 0.28);
+  const grip = serverGlassPosition(server);
+  const glassX = mix(grip.x, pipeHatch.x + 13, handoff);
+  const glassY = mix(grip.y, pipeHatch.sill + 6, handoff);
+  const jugX = pipeHatch.x - 4;
+  const jugY = pipeHatch.sill - 3;
+  const angle = 1.3 * tilt;
+  const lipX = jugX + Math.sin(angle) * 11;
+  const lipY = jugY - Math.cos(angle) * 11;
+
+  if (progress > 0.28 && progress < 0.56) {
+    ctx.save();
+    ctx.strokeStyle = '#fff3d8';
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(lipX, lipY);
+    ctx.quadraticCurveTo(lipX + 2, glassY - 15, glassX, glassY - 7);
+    ctx.stroke();
+    ctx.restore();
+  }
+  // Keep the returning glass visibly in the server's hand until it meets the tray.
+  if (progress >= pickUp && progress < setDown) {
+    const reachProgress = clamp((progress - pickUp) / 0.035);
+    ctx.save();
+    ctx.globalAlpha = ease(reachProgress);
+    reach(ctx, grip.x - server.facing * 6, grip.y - 5,
+      glassX, glassY + 2, '#f5e2c2', '#dfbd96');
+    ctx.restore();
+  }
+  drawStaffGlass(ctx, server, glassX, glassY, 0, fill);
+
+  if (!tilt) return;
+  ctx.save();
+  ctx.translate(jugX, jugY);
+  ctx.rotate(angle);
+  ctx.fillStyle = '#fff3d8';
+  ctx.strokeStyle = '#594329';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-3, -11);
+  ctx.lineTo(3, -11);
+  ctx.lineTo(3, -7);
+  ctx.quadraticCurveTo(6, -5, 6, -1);
+  ctx.lineTo(6, 5);
+  ctx.lineTo(-6, 5);
+  ctx.lineTo(-6, -1);
+  ctx.quadraticCurveTo(-6, -5, -3, -7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
 }
 
 export function attendantGlassPose(scene) {
@@ -211,5 +326,5 @@ export function drawAttendantMilk(ctx, scene, pose) {
   const {x, y} = PILLORY_ATTENDANT;
   if (!arm) reach(ctx, grip.x, grip.y, glassX, glassY, '#f5e2c2', '#dfbd96');
   if (arm) reach(ctx, x + side * 7, y - 34, glassX, glassY - 1, '#31272c', '#f3d5b0');
-  drawMilkGlass(ctx, glassX, glassY, angle, milk, scene.server.id === 'martini-waiter');
+  drawStaffGlass(ctx, scene.server, glassX, glassY, angle, milk);
 }

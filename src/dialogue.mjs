@@ -1,8 +1,14 @@
+import {divingBoardDialogue} from './diving-board.mjs';
+import {createPortraitLoader} from './portrait-loader.mjs';
+import {facialPortraitAlternates} from './portrait-alternates.mjs';
+import {createPipeConversation} from './pipe-dialogue.mjs';
+import {brieMysticIntervention, mysticSingleDialogue, mysticSingleQuestion} from './mystic-single-dialogue.mjs';
+import {createBrieBoyfriendTopic, createBrieCurdTopic} from './brie-curd-dialogue.mjs';
 import {createProfessorInterview} from './professor-interview.mjs';
 import {baronCurdReply} from './baron-curd-dialogue.mjs';
 import {createMysticVisibilityDialogue} from './mystic-visibility-dialogue.mjs';
 import {createLinDepartureReactions} from './lin-departure-dialogue.mjs';
-import {createMilkMysticConversation, milkMysticId, milkMysticMoods} from './milk-mystic.mjs';
+import {createMilkMysticConversation, createMysticEliasFollowup, milkMysticId, milkMysticMoods} from './milk-mystic.mjs';
 import {createDjConversation, djMoods, djTarget} from './dj-dialogue.mjs';
 import {miloIntroduction, miloMenu} from './milo-dialogue.mjs';
 import {createMiloGreeting} from './milo.mjs';
@@ -19,7 +25,7 @@ import {creameryGuardDialogue} from './creamery-guard-dialogue.mjs';
 import {bartenderExit, bartenderMoods, bartenderOpening} from './bartender-dialogue.mjs';
 import {additionalBaronReplies, baronCowGuardReply, baronDanceDialogue, baronGreetings, baronKarmaDialogue, DJ_ADMISSION_PRICE} from './baron-dialogue.mjs';
 import {isBaronDancing} from './baron.mjs';
-import {elias, eliasConversation, eliasDanceConversation, eliasFollowingConversation, eliasPortraits, eliasPokieBan, eliasPokieRefusal, eliasTaxConversation, eliasWelcome, vampireFollowup} from './elias.mjs';
+import {elias, eliasConversation, eliasDanceConversation, eliasFollowingConversation, eliasPassThroughAvailable, eliasPassThroughDialogue, eliasPortraits, eliasPokieBan, eliasPokieRefusal, eliasTaxConversation, eliasWelcome, vampireFollowup} from './elias.mjs';
 import {commissionerMoods, createCommissionerConversation} from './commissioner-dialogue.mjs';
 import {attendantMoods, createAttendantConversation} from './attendant-dialogue.mjs';
 import {pilloryAttendant, pilloryCommissioner} from './pillory.mjs';
@@ -99,7 +105,8 @@ const postedGuardReplies = [
   cowReply,
   {
     label: 'Why do you have an assault rifle?', playerMood: 'thinking',
-    next: {text: 'To guard the milk.', mood: 'deadpan'}
+    next: {text: 'To guard the milk.', mood: 'deadpan'},
+    once: 'postedGuardRifleQuestion', consumeOnSelect: true
   }
 ];
 
@@ -154,12 +161,21 @@ const portraits = {
 
 const reportPortraits = new Map(['guard-angry', 'guard-radio', 'guard-listening', 'guard-formal', 'milo-angry'].map(name =>
   [name, new URL('../assets/dialogue/' + name + '.webp', import.meta.url)]));
-const portraitCache = new Map();
+const injuredMiloPortraits = new Map(['worried', 'sad', 'relieved', 'angry', 'defiant'].map(mood =>
+  [mood, new URL('../assets/dialogue/milo-injured/' + mood + '.webp', import.meta.url)]));
+const requestPortrait = createPortraitLoader();
+const portraitAtlas = new URL('../assets/dialogue/portraits.webp', import.meta.url);
+
+const pipePortraitMoods = [
+  'attentive', 'flustered', 'apologetic', 'relieved', 'angry',
+  'smug', 'unimpressed', 'proud', 'disgusted'
+];
 
 const npcExpressions = new Map([
   ...Object.entries(portraits).map(([id, portrait]) => [id, portrait.expressions]),
   [djTarget.id, djMoods],
   [milkMysticId, milkMysticMoods],
+  ['pipe', pipePortraitMoods],
   ...dancerTargets.map(({id}) => [id, dancerMoods]),
   ...partyGuests.map(({id}) => [id, ['attentive', 'annoyed']]),
   [skimId, ['attentive', 'distressed']],
@@ -184,7 +200,9 @@ const extraPortraitMoods = new Map([
   ['plum', ['delighted', 'smug', 'shocked']],
   ['emerald', ['amused', 'skeptical', 'appalled']],
   [sleepingGamblerId, ['drowsy', 'protective', 'dismayed']],
-  ...staffIds.filter(id => id !== skimId && id !== 'lin-waitress' && id !== 'handlebar-waiter').map(id => [id, ['welcoming', 'apologetic', 'hurried', 'pleased']]),
+  ...staffIds.filter(id => id !== skimId && id !== 'lin-waitress' && id !== 'handlebar-waiter' && id !== 'blonde-waitress').map(id => [id, ['welcoming', 'apologetic', 'hurried', 'pleased']]),
+  ['blonde-waitress', ['welcoming', 'apologetic', 'hurried', 'pleased',
+    'shocked', 'angry', 'worried', 'gossiping', 'lovestruck', 'confused', 'sulking', 'thinking']],
   ['handlebar-waiter', ['welcoming', 'apologetic', 'hurried', 'pleased', 'offended']],
   ['lin-waitress', ['welcoming', 'apologetic', 'hurried', 'pleased', 'angry', 'hurt', 'skeptical', 'blushing']]
 ]);
@@ -205,6 +223,21 @@ const expressionFamilies = [
   ['angry', 'demonic-angry', 'frown', 'frowning', 'displeased', 'irritated', 'annoyed', 'offended', 'insulted', 'defiant', 'appalled'],
   ['smug', 'self-assured', 'self-assured-smirk', 'condescending', 'devious', 'conspiratorial', 'evil-laugh']
 ];
+
+export function createPortraitRotation() {
+  const lastVariants = new Map();
+  return {
+    select(character, key, variantCount, advance, preview = false) {
+      if (variantCount < 2) return 0;
+      if (!lastVariants.has(character)) lastVariants.set(character, new Map());
+      const variants = lastVariants.get(character);
+      const previous = variants.get(key);
+      const selected = advance ? ((previous ?? -1) + 1) % variantCount : previous ?? 0;
+      if (advance && !preview) variants.set(key, selected);
+      return selected;
+    }
+  };
+}
 
 function chooseExpression(mood, alternatives, history) {
   let selected = mood;
@@ -233,6 +266,8 @@ const pipReactions = {
 const cameraPortrait = new URL('../assets/dialogue/security-camera.webp', import.meta.url);
 
 function standalonePortraitUrl(id, withoutMilk = false, mood, splattered = false, tousled = false) {
+  if (id === 'diving-board') return new URL('../assets/dialogue/diving-board.webp', import.meta.url);
+  if (id === 'pipe') return new URL('../assets/dialogue/pipe/' + (mood ?? 'attentive') + '.webp', import.meta.url);
   if (id === milkMysticId) return new URL('../assets/dialogue/milk-mystic/' + mood + '.webp', import.meta.url);
   if (id === djTarget.id) return new URL('../assets/dance/portraits/dj-' + mood + '.webp', import.meta.url);
   if (id === 'security-camera') return cameraPortrait;
@@ -264,54 +299,21 @@ function standalonePortraitUrl(id, withoutMilk = false, mood, splattered = false
   return new URL('../assets/waiters/' + filename, import.meta.url);
 }
 
-function warmPortraits() {
-  if (portraitCache.size) return;
-  const urls = [new URL('../assets/dialogue/portraits.webp', import.meta.url), ...reportPortraits.values(), cameraPortrait];
-  for (const [id, moods] of extraPortraitMoods) {
-    for (const mood of moods) urls.push(extraPortraitUrl(id, mood));
-  }
-  for (const mood of milkMysticMoods) urls.push(standalonePortraitUrl(milkMysticId, false, mood));
-  for (const mood of [...djMoods, 'microphone']) urls.push(standalonePortraitUrl(djTarget.id, false, mood));
-  for (const {id} of dancerTargets) {
-    for (const mood of dancerMoods) urls.push(standalonePortraitUrl(id, false, mood));
-  }
-  for (const id of staffIds) {
-    urls.push(standalonePortraitUrl(id));
-    if (id !== skimId) urls.push(standalonePortraitUrl(id, true));
-  }
-  urls.push(standalonePortraitUrl(poolClothing.id), standalonePortraitUrl(skimId, false, 'distressed'));
-  for (const mood of bartenderMoods) urls.push(standalonePortraitUrl(bartender.id, false, mood));
-  for (const mood of commissionerMoods) {
-    urls.push(standalonePortraitUrl(pilloryCommissioner.id, false, mood),
-      standalonePortraitUrl(pilloryCommissioner.id, false, mood, true));
-  }
-  for (const mood of attendantMoods) urls.push(standalonePortraitUrl(pilloryAttendant.id, false, mood));
-  for (const mood of eliasPortraits) urls.push(standalonePortraitUrl(elias.id, false, mood));
-  for (const mood of npcExpressions.get(professor.id)) urls.push(standalonePortraitUrl(professor.id, false, mood));
-  for (const mood of lifeguardMoods) urls.push(standalonePortraitUrl(lifeguard.id, false, mood));
-  for (const mood of gamblerPortraits) urls.push(standalonePortraitUrl(sleepingGamblerId, false, mood));
-  for (const mood of pokiePortraits) urls.push(standalonePortraitUrl(pokieId, false, mood));
-  for (const mood of executiveMoods) {
-    urls.push(standalonePortraitUrl(executiveId, false, mood));
-    if (mood !== 'tousled') urls.push(standalonePortraitUrl(executiveId, false, mood, false, true));
-  }
-  for (const mood of politicianMoods) urls.push(standalonePortraitUrl(politicianId, false, mood));
-  for (const {id} of slotPlayers.filter(player => player.id !== politicianId)) urls.push(standalonePortraitUrl(id));
-  for (const {id} of partyGuests) {
-    urls.push(standalonePortraitUrl(id), standalonePortraitUrl(id, false, 'annoyed'));
-  }
-  // Keep the decoded images alive while the conversation panel is hidden.
-  for (const url of urls) {
-    const image = new Image();
-    if (url.pathname.endsWith('-empty-portrait.webp')) image.fetchPriority = 'low';
-    image.src = url.href;
-    portraitCache.set(url.href, image);
-    image.decode().catch(() => {});
-  }
+const alternateNpcPortraits = new Map([
+  [professor.id, new Map([...professorMoods, 'notebook'].map(mood => {
+    const suffixes = mood === 'thinking' ? ['-alt', '-alt-2'] : ['-alt'];
+    return [mood, suffixes.map(suffix => standalonePortraitUrl(professor.id, false, mood + suffix))];
+  }))],
+  [elias.id, new Map([['current-smile', [new URL('../assets/dialogue/elias/current-smile-alt.webp', import.meta.url)]]])],
+  [skimId, new Map([['attentive', [new URL('../assets/waiters/edmund-vale-attentive-alt-portrait.webp', import.meta.url)]]])]
+]);
+
+function portraitArtworkKey(base, character, mood) {
+  return base ? base.pathname.split('/assets/').at(-1) : 'atlas:' + character + '/' + mood;
 }
 
-export function createDialogue(baron, {onAction, tallies, placePokieWager, transactMysticMoney, sleepingGambler, baronStanding, baronDiscoveries, hasSeenCowGuard, hasKarmaChanged, hasPlayedMilkBalloon, isCommissionerSplattered, getStolenClothing, canReportMilo, canReportPillory, canReportPool, canReportPoolClothes, takeMiloInjury, hasDjAccess, hasSeenDjDairy, hasSeducedExecutive, hasReceivedLinGift, hasVisitedMilkPool, hasLinLeft, canDeliverDjGift} = {}) {
-  warmPortraits();
+export function createDialogue(baron, {onAction, tallies, placePokieWager, transactMysticMoney, sleepingGambler, baronStanding, baronDiscoveries, hasSeenCowGuard, hasKarmaChanged, hasPlayedMilkBalloon, isCommissionerSplattered, getStolenClothing, canReportMilo, canReportPillory, canReportPool, canReportPoolClothes, takeMiloInjury, hasDjAccess, hasSeenDjDairy, hasSeducedExecutive, hasReceivedLinGift, hasVisitedMilkPool, hasLinLeft, hasHeardJadeCowGuard, canDeliverDjGift} = {}) {
+
   const panel = document.getElementById('conversation');
   const map = document.getElementById('game').closest('.viewport');
   const info = document.getElementById('info').closest('.panel');
@@ -332,6 +334,12 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
   let completedBaronCowEncounters = 0;
   let slappedByBaron = false;
   let askedEliasAboutVampires = false;
+  let spokeToCreamery = false;
+  const pipeOpening = createPipeConversation(() => ({
+    coins: 100, karma: 0, ...baronStanding?.(),
+    communist: politicalDispositions.communist, spokeToCreamery, askedEliasAboutVampires,
+    seenCowGuard: hasSeenCowGuard?.(), metMystic: mysticVisibility.hasMetMystic()
+  }));
   let vampireStage = 0;
   let askedBaronForMoney = false;
   const usedReplies = new Set();
@@ -339,10 +347,12 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
   let reportedBaronFollowing = false;
   let heardLifeguardCannotSwim = false;
   let askedPoolEntry = false;
+  let askedClothesQuestion = false;
   let admittedClothingTheft = false;
   const closeButton = document.getElementById('conversation-close');
   let action = null;
   let activeTarget;
+  let passThroughAvailableAtOpen = false;
   let autoClose;
   let disguise;
   let pipLipstick = false;
@@ -350,12 +360,21 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     () => hasLinLeft?.() && hasSeducedExecutive?.());
   const linDepartureReaction = createLinDepartureReactions();
   let departureMenu;
+  let brieMenu;
+  const spokenToMysticStaff = new Set();
+  let finishedBrieBoyfriend = false;
+  let finishedGenevieveSingle = false;
+  let usedMysticSingle = false;
+  let returningToBrie = false;
+  const brieBoyfriendTopic = createBrieBoyfriendTopic();
+  const brieCurdTopic = createBrieCurdTopic();
   const mysticVisibility = createMysticVisibilityDialogue();
   const pokieOpening = createPokieConversation(placePokieWager);
   const practiceGuardOpening = createPracticeGuardConversation();
   let skimSpillFollowupPending = false;
   const skimOpening = createSkimConversation(() => metMilo, () => baronStanding?.() ?? {});
   const askedAboutCowGuards = new Set();
+  const mysticEliasFollowup = createMysticEliasFollowup();
   const mysticOpening = createMilkMysticConversation(() => ({
     lin: {
       relationship: waiterOpening.relationship(),
@@ -372,7 +391,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
   }), undefined, transactMysticMoney);
   const djOpening = createDjConversation(() => hasSeducedExecutive?.(),
     () => (baronStanding?.()?.coins ?? 0) >= 5, canDeliverDjGift);
-  const dancerOpening = createDancerConversation();
+  const dancerOpening = createDancerConversation(hasHeardJadeCowGuard, () => askedAboutCowGuards.size > 0);
   let heardLifeguardBunnies = false;
   let heardLifeguardBeauties = false;
   const waiterOpening = createWaiterConversation(() => baronStanding?.()?.coins ?? 0, () => askedAboutCowGuards.size > 0, () => hasSeducedExecutive?.(), () => ({
@@ -407,45 +426,134 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     return miloMenu(miloGreeting(miloWasInjured), slappedByBaron, injuryReply, miloWasInjured, hasSeenCowGuard?.());
   }
 
-  const npcHistory = {};
   const pipHistory = {};
+  const artwork = createPortraitRotation();
 
-  function setPortrait(element, character, mood, withoutMilk) {
+  let portraitRevision = 0;
+  let paintedCharacter;
+
+  function resolvePortrait(character, mood, withoutMilk, speaking, preview = false) {
     const expressions = [
       ...(npcExpressions.get(character) ?? []),
       ...(!withoutMilk ? extraPortraitMoods.get(character) ?? [] : [])
     ];
     const special = (character === djTarget.id && mood === 'microphone') || reportPortraits.has(character + '-' + mood) || mood === 'tousled' || mood === 'asleep';
     if (expressions.length && !special && !expressions.includes(mood)) mood = expressions[0];
-    if (npcHistory.character !== character) {
-      npcHistory.character = character;
-      npcHistory.mood = null;
-    }
-    const family = expressionFamilies.find(group => group.includes(mood)) ?? [];
-    // Repeat an intentional expression if this character has no suitable alternate.
-    const alternatives = special || withoutMilk ? [] : family.filter(expression => expressions.includes(expression));
-    mood = chooseExpression(mood, alternatives, npcHistory);
     const extraPortrait = extraPortraitUrl(character, mood, withoutMilk);
     const reportPortrait = reportPortraits.get(character + '-' + mood);
-    element.dataset.injured = String(character === 'milo' && miloWasInjured && !reportPortrait);
-    element.classList.toggle('report-portrait', Boolean(reportPortrait));
-    element.dataset.portrait = character;
-    if (extraPortrait || reportPortrait || !portraits[character]) {
-      element.classList.add('standalone-portrait');
-      element.style.setProperty('--portrait-image', `url(${extraPortrait ?? reportPortrait ?? standalonePortraitUrl(character, withoutMilk, mood, isCommissionerSplattered?.(), pipLipstick)})`);
-      element.dataset.expression = mood;
-      return;
-    }
-    element.classList.remove('standalone-portrait');
-    const {row, expressions: atlasExpressions} = portraits[character];
-    element.style.setProperty('--portrait-position', `${atlasExpressions.indexOf(mood) * 50}% ${row * 100 / 3}%`);
-    element.dataset.expression = mood;
+    const injuredPortrait = character === 'milo' && miloWasInjured ? injuredMiloPortraits.get(mood) : null;
+    const base = injuredPortrait ?? extraPortrait ?? reportPortrait
+      ?? (!portraits[character] ? standalonePortraitUrl(character, withoutMilk, mood, isCommissionerSplattered?.(), pipLipstick) : null);
+    const existing = !special && !withoutMilk && !injuredPortrait
+      ? alternateNpcPortraits.get(character)?.get(mood) : undefined;
+    const key = portraitArtworkKey(base, character, mood);
+    const facial = facialPortraitAlternates.get(key);
+    const variants = existing ?? (facial ? [new URL('../' + facial, import.meta.url)] : []);
+    const variant = artwork.select(character, key, variants.length + 1, speaking, preview);
+    const selected = variants[variant - 1] ?? base ?? portraitAtlas;
+    return {mood, url: selected.href, standalone: Boolean(base), injuredPortrait, reportPortrait};
   }
 
+  function setPortrait(element, character, node, withoutMilk) {
+    const {mood, url, standalone, injuredPortrait, reportPortrait} = resolveNodePortrait(node, character, withoutMilk);
+    const revision = ++portraitRevision;
+    element.dataset.portrait = character;
+    element.dataset.expression = mood;
+    element.dataset.requestedPortrait = url;
+    element.dataset.injured = String(Boolean(injuredPortrait));
+    if (paintedCharacter !== character) {
+      paintedCharacter = undefined;
+      element.classList.add('standalone-portrait');
+      element.style.removeProperty('--portrait-image');
+      delete element.dataset.paintedPortrait;
+    }
+    requestPortrait(url, 0, () => {
+      if (revision !== portraitRevision) return;
+      paintedCharacter = character;
+      element.classList.toggle('milo-injury-portrait', Boolean(injuredPortrait));
+      element.classList.toggle('report-portrait', Boolean(reportPortrait));
+      element.classList.toggle('standalone-portrait', Boolean(standalone));
+      if (standalone) {
+        element.style.setProperty('--portrait-image', `url(${url})`);
+      } else {
+        element.style.setProperty('--portrait-atlas', `url(${url})`);
+        const {row, expressions} = portraits[character];
+        element.style.setProperty('--portrait-position', `${expressions.indexOf(mood) * 50}% ${row * 100 / 3}%`);
+      }
+      element.dataset.paintedPortrait = url;
+    });
+  }
+
+  function resolveNodePortrait(node, character, withoutMilk, preview = false) {
+    const keepLinExpression = character === 'lin-waitress' && ['angry', 'hurt', 'skeptical', 'blushing'].includes(node.mood);
+    const directionOnly = Boolean(node.direction && !node.text?.trim());
+    const notebook = character === professor.id && node.mood === 'notebook' && directionOnly;
+    const speaking = notebook || (node.speaker !== 'Pip' && node.speaker !== 'Narrator' && !directionOnly && Boolean(node.text));
+    return resolvePortrait(character, node.mood, !node.exactNpcPortrait && withoutMilk && !keepLinExpression,
+      speaking, preview);
+  }
+
+  function preloadNext(node, character, withoutMilk, replies, priority = 1) {
+    const destinations = [node.advanceTo, node.fadeTo, ...replies.map(reply => reply.selectPipLine ?? reply.next)];
+    for (let next of destinations) {
+      // Preview authored destinations only. Dynamic replies can mutate dialogue or game state.
+      if (next?.speaker === 'Pip') next = next.replies?.length === 1 ? next.replies[0].next : null;
+      if (!next || typeof next !== 'object' || next.exitAction) continue;
+      const {url} = resolveNodePortrait(next, next.character ?? character, withoutMilk, true);
+      requestPortrait(url, priority);
+    }
+  }
+
+  function preloadNearby(nearest, visible) {
+    function preload(target, priority) {
+      const withoutMilk = target.withoutMilk || (target.serviceDuty && staffIds.includes(target.id) && !target.sweeps);
+      const mood = target.id === professor.id ? 'thinking'
+        : !withoutMilk && extraPortraitMoods.get(target.id)?.includes('welcoming') ? 'welcoming'
+          : npcExpressions.get(target.id)?.[0];
+      if (!mood) return;
+      const {url} = resolvePortrait(target.id, mood, withoutMilk, false, true);
+      requestPortrait(url, priority);
+    }
+    if (nearest) preload(nearest, 2);
+    for (const target of visible) preload(target, 3);
+  }
+
+  requestPortrait(resolveNodePortrait(eliasWelcome, elias.id, false, true).url, 0);
+  preloadNext(eliasWelcome, elias.id, false, eliasWelcome.replies, 0);
+
   function finishAction(finishedAction, target) {
+    if (target?.id === 'pipe') pipeOpening.finish(finishedAction);
+    if (finishedAction === 'finishBrieBoyfriend') finishedBrieBoyfriend = true;
+    if (finishedAction === 'finishGenevieveSingle') finishedGenevieveSingle = true;
+    if (finishedAction === 'finishMysticSingle' && !waiterOpening.hasStartedLinFlirting()) return;
+    if (finishedAction === 'queueLinBrieReferral') {
+      waiterOpening.queueBrieReferral();
+      return;
+    }
+    if (finishedAction === 'finishLinBrieReferral') {
+      waiterOpening.finishBrieReferral();
+      return;
+    }
+    if (finishedAction === 'queueMysticEliasFollowup') {
+      mysticEliasFollowup.queue();
+      return;
+    }
+    if (finishedAction === 'finishMysticEliasFollowup') {
+      mysticEliasFollowup.complete();
+      return;
+    }
     if (finishedAction === 'completeCurdistInterview') professorInterview.complete();
     if (['curdistCompensation', 'curdistCoercedCompensation', 'curdistWorkerReward', 'curdistMilk'].includes(finishedAction)
         && !professorInterview.applyEffect(finishedAction)) return;
+    if (finishedAction === 'finishEliasKarlCurd') {
+      usedReplies.add('eliasKarlCurd');
+      return;
+    }
+    if (finishedAction === 'finishEliasBloodsuckingLeech') {
+      usedReplies.add('eliasBloodsuckingLeech');
+      onAction?.('eliasBloodsuckingLeech', target);
+      return;
+    }
     if (finishedAction === 'finishBaronKarlCurd') {
       usedReplies.add('baronKarlCurd');
       return;
@@ -503,6 +611,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     panel.classList.remove('executive-fade');
     disguise = null;
     panel.hidden = true;
+    portraitRevision++;
     map.hidden = info.hidden = controls.hidden = false;
     interact.focus({preventScroll: true});
     const finishedAction = action ?? (activeTarget?.postEscort ? 'secureGuests' : null);
@@ -519,7 +628,30 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     } else close();
   }
 
-  function show(node, character, playerMood, withoutMilk) {
+  function selectPipLine(node, character, withoutMilk) {
+    const silent = {...node, text: '', speaker: node.direction ? 'Narrator' : undefined};
+    const next = node.replies?.length === 1 && node.replies[0].label === 'Continue'
+      ? node.replies[0] : null;
+    if (next && !node.direction && !node.action && !node.enterAction) {
+      const destination = typeof next.next === 'function' ? next.next() : next.next;
+      if (destination?.exitAction) {
+        action = destination.exitAction;
+        close();
+      } else if (destination) show(destination, character, node.playerMood, withoutMilk, true);
+      else close();
+      return;
+    }
+    show(silent, character, node.playerMood, withoutMilk, true);
+    if (activeTarget && !node.replies?.length && !node.direction
+        && !node.advanceTo && !node.fadeTo && !node.autoCloseMs) close();
+  }
+
+  function show(node, character, playerMood, withoutMilk, pipSelected = false) {
+    if (node.speaker === 'Pip' && node.text) {
+      const line = node;
+      node = {text: '', mood: line.mood, playerMood: line.playerMood, mustContinue: true,
+        replies: [{label: line.text, playerMood: line.playerMood, selectPipLine: line}]};
+    }
     clearTimeout(autoClose);
     panel.classList.toggle('executive-fade', Boolean(node.fadeTo));
     if (node.disguise !== undefined) disguise = node.disguise;
@@ -533,7 +665,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
       || node === lifeguardDialogue || node.mustContinue
       || ((activeTarget.welcome || activeTarget.danceFee || activeTarget.tax || activeTarget.pokieBan || activeTarget.baronKarma) && !action));
     slappedByBaron ||= node.enterAction === 'baronSlap';
-    panel.classList.toggle('baron-slap', node.enterAction === 'baronSlap' || ['linSlap', 'linPrivateSlap', 'linAlienatingSlap', 'linBunniesSlap'].includes(node.enterAction) || node.action === 'politicianHit');
+    panel.classList.toggle('baron-slap', node.enterAction === 'baronSlap' || ['linSlap', 'linPrivateSlap', 'linAlienatingSlap', 'linBunniesSlap', 'brieCurdSlap'].includes(node.enterAction) || node.action === 'politicianHit');
     panel.classList.toggle('mystic-collapse', Boolean(node.pipCollapsed));
     panel.classList.toggle('lin-milk-throw', node.enterAction === 'linThrowMilk');
     panel.classList.toggle('guard-strike', node.enterAction === 'guardRifleStrike');
@@ -542,7 +674,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
       : action === 'attendantMilkBalloon' ? 'Exit dialogue' : 'End conversation';
     closeButton.classList.toggle('conversation-exit', closeButton.textContent === 'End conversation');
     const pipIsSpeaking = node.speaker === 'Pip';
-    line.textContent = pipIsSpeaking && node.text ? 'Pip: ' + node.text : node.text;
+    line.textContent = node.text;
     line.hidden = !node.text && !node.direction;
     if (node.direction) {
       const direction = document.createElement('em');
@@ -551,27 +683,42 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     }
     const reactions = pipReactions[node.mood] ?? ['attentive', 'thinking'];
     const preferred = node.playerMood ?? playerMood ?? reactions[0];
-    const playerExpression = chooseExpression(preferred, [...reactions, 'thinking', 'attentive'], pipHistory);
+    const playerExpression = chooseExpression(preferred, node.exactPlayerPortrait ? [] : [...reactions, 'thinking', 'attentive'], pipHistory);
     const milkMoustache = Boolean(node.milkMoustache);
     const portraitKey = playerExpression + ':' + (disguise ?? '') + ':' + pipLipstick + (milkMoustache ? ':milk' : '');
-    if (playerPortrait.dataset.expression !== portraitKey) {
-      drawPipPortrait(playerArt, playerExpression, disguise, pipLipstick, milkMoustache);
+    const alternate = artwork.select('pip', portraitKey, 2, pipSelected) === 1;
+    if (playerPortrait.dataset.expression !== portraitKey || playerPortrait.dataset.alternate !== String(alternate)) {
+      drawPipPortrait(playerArt, playerExpression, disguise, pipLipstick, milkMoustache, alternate);
+      playerPortrait.dataset.alternate = String(alternate);
       playerPortrait.dataset.expression = portraitKey;
     }
     const currentSpeaker = node.character ?? character;
-    speaker.textContent = (currentSpeaker === milkMysticId ? 'Milk Mystic' : pipIsSpeaking ? null : node.speaker)
-      ?? (currentSpeaker === elias.id ? elias.title
-      : currentSpeaker === bartender.id ? bartender.title
-      : currentSpeaker === 'guard' ? 'Bull Guard'
-      : currentSpeaker === pilloryAttendant.id ? pilloryAttendant.title : activeTarget.title);
-    setPortrait(npcPortrait, currentSpeaker, node.mood, withoutMilk && !(currentSpeaker === 'lin-waitress' && ['angry', 'hurt', 'skeptical', 'blushing'].includes(node.mood)));
+    const directionOnly = Boolean(node.direction && !node.text?.trim());
+    const narration = directionOnly || node.speaker === 'Narrator';
+    const npcName = currentSpeaker === milkMysticId ? 'Milk Mystic'
+      : (!pipIsSpeaking && !narration && node.speaker) || (currentSpeaker === elias.id ? elias.title
+        : currentSpeaker === bartender.id ? bartender.title
+        : currentSpeaker === 'guard' ? 'Bull Guard'
+        : currentSpeaker === pilloryAttendant.id ? pilloryAttendant.title : activeTarget.title);
+    title.hidden = directionOnly;
+    title.textContent = directionOnly ? '' : pipIsSpeaking ? 'Pip' : narration ? 'Narrator' : npcName;
+    speaker.textContent = npcName;
+    panel.dataset.speakingSide = pipIsSpeaking ? 'player' : narration ? 'narrator' : 'npc';
+    setPortrait(npcPortrait, currentSpeaker, node, withoutMilk);
     const report = node === lifeguardDialogue && clothingReports[activeTarget.missingClothing];
     const options = character === lifeguard.id
-      ? lifeguardReplies(node, {askedPoolEntry, admittedClothingTheft, stolenClothing: getStolenClothing?.()})
+      ? lifeguardReplies(node, {askedPoolEntry, askedClothesQuestion, admittedClothingTheft,
+        stolenClothing: getStolenClothing?.(), usedReplies})
       : node.replies ?? [];
     const eliasMenu = node === eliasConversation || node === eliasFollowingConversation;
     const vampire = eliasMenu ? vampireFollowup(node, vampireStage) : null;
-    const replies = eliasMenu ? [...options, ...(vampire ? [vampire] : []), ...accountingReplies(tallies, node)]
+    const passThrough = eliasMenu && passThroughAvailableAtOpen && !elias.passThroughStarted ? [{
+      label: 'Did I just... walk through you?', playerMood: 'thinking', next: () => {
+        elias.passThroughStarted = true;
+        return eliasPassThroughDialogue(mysticVisibility.hasMetMystic());
+      }
+    }] : [];
+    const replies = eliasMenu ? [...passThrough, ...options, ...(vampire ? [vampire] : []), ...accountingReplies(tallies, node)]
       : report ? [report, ...options] : options;
     const seenCowGuard = hasSeenCowGuard?.();
     const reaction = hasLinLeft?.() && (node === departureMenu || node.linDepartureMenu)
@@ -586,22 +733,54 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
         curdist: politicalDispositions.communist, seducedExecutive: hasSeducedExecutive?.(),
         seenDj: hasSeenDjDairy?.() || spokeToDjDairy, spokeToMilo: metMilo
       }) : null;
-    const extraReplies = [reaction, visibility, interview].filter(Boolean);
-    const exitIndex = replies.findIndex(reply => reply.conversationExit);
-    const insertAt = exitIndex < 0 ? replies.length : exitIndex;
-    const availableReplies = [...replies.slice(0, insertAt), ...extraReplies, ...replies.slice(insertAt)].filter(reply => !usedReplies.has(reply.once)
+    let brieTopic = null;
+    if (node === brieMenu && !activeTarget.serviceDuty) {
+      const state = {
+        seduced: hasSeducedExecutive?.(), relationship: waiterOpening.relationship(), flirts: waiterOpening.completedLinChats()
+      };
+      brieTopic = politicalDispositions.communist ? brieCurdTopic(true, node, state)
+        : brieBoyfriendTopic.option(false, returningToBrie, state);
+    }
+    const mysticSingle = character === milkMysticId && node.linDepartureMenu
+      && !usedMysticSingle && finishedBrieBoyfriend && finishedGenevieveSingle
+      && spokenToMysticStaff.size === 3 && waiterOpening.relationship() === 'normal'
+      ? {label: mysticSingleQuestion, playerMood: 'thinking', next: () => {
+        usedMysticSingle = true;
+        return mysticSingleDialogue();
+      }} : null;
+    const extraReplies = [reaction, visibility, interview, brieTopic, mysticSingle].filter(Boolean);
+    // Older menus use the standard farewell without explicit exit metadata.
+    const isExit = reply => reply.conversationExit || reply.label === "I'll leave you to it."
+      || reply.label === "I'll leave you to it, then.";
+    const visibleReplies = [...replies, ...extraReplies].filter(reply => !usedReplies.has(reply.once)
       && (!reply.requiresDisposition || politicalDispositions[reply.requiresDisposition])
+      && (!reply.requiresUsedReplies || reply.requiresUsedReplies.every(key => usedReplies.has(key)))
       && (!reply.requiresUnusedReplies || reply.requiresUnusedReplies.some(key => !usedReplies.has(key)))
       && (seenCowGuard || !cowGuardQuestions.has(reply.label))
       && (!reply.requiresKarmaChange || hasKarmaChanged?.())
       && (askedEliasAboutVampires || reply.label !== 'Do you have any garlic-flavoured milk?'));
+    const availableReplies = visibleReplies.filter(reply => !isExit(reply));
+    if (node.randomizeWelcomeChoices) {
+      const communist = availableReplies.filter(reply => reply.requiresDisposition === 'communist' || reply.expressesDisposition === 'communist');
+      const regular = availableReplies.filter(reply => !communist.includes(reply));
+      for (let index = regular.length - 1; index > 0; index--) {
+        const other = Math.floor(Math.random() * (index + 1));
+        [regular[index], regular[other]] = [regular[other], regular[index]];
+      }
+      availableReplies.splice(0, availableReplies.length, ...regular, ...communist);
+    }
+    availableReplies.push(...visibleReplies.filter(isExit));
+    preloadNext(node, character, withoutMilk, availableReplies);
     const choiceButtons = [];
     const advanceButtons = [];
     for (const reply of availableReplies) {
-      const isContinue = reply.label === 'Continue';
+      const pipLine = reply.selectPipLine ?? (reply.next?.speaker === 'Pip' && reply.next.text
+        && (reply.label === 'Continue' || reply.label.replace(/^\[Lie\] /, '') === reply.next.text)
+        ? reply.next : null);
+      const isContinue = reply.label === 'Continue' && !pipLine;
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = isContinue ? 'Continue →' : reply.label;
+      button.textContent = isContinue ? 'Continue →' : pipLine && reply.label === 'Continue' ? pipLine.text : reply.label;
       if (reply.conversationExit) button.classList.add('conversation-exit');
       button.addEventListener('click', () => {
         if (cowGuardQuestions.has(reply.label)) {
@@ -613,8 +792,13 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
         if (reply.curdistChoice) professorInterview.score(reply.curdistChoice);
         if (reply.expressesDisposition) politicalDispositions[reply.expressesDisposition] = true;
         if (reply.consumeOnSelect || reply.once === 'bartenderMoneyRequest') usedReplies.add(reply.once);
+        if (reply.remembersClothesQuestion) askedClothesQuestion = true;
         const next = typeof reply.next === 'function' ? reply.next() : reply.next;
-        if (next?.exitAction) {
+        const selectedLine = pipLine ?? (next?.speaker === 'Pip' && next.text
+          && reply.label.replace(/^\[Lie\] /, '') === next.text ? next : null);
+        if (selectedLine) {
+          selectPipLine(selectedLine, character, withoutMilk);
+        } else if (next?.exitAction) {
           action = next.exitAction;
           close();
         } else if (next?.action === 'stealPoolClothing') {
@@ -628,7 +812,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
             finishAction(node.action, activeTarget);
             if (!activeTarget) return; // The fee may end the game.
           }
-          show(next, character, reply.playerMood, withoutMilk);
+          show(next, character, reply.playerMood, withoutMilk, !isContinue && !reply.conversationExit);
         }
       });
       (isContinue ? advanceButtons : choiceButtons).push(button);
@@ -725,17 +909,22 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
   }
 
   function open(target) {
+    spokeToCreamery ||= target.id === bartender.id || Boolean(target.guard?.creamery);
     if (target.id === milkMysticId) mysticVisibility.meetMystic();
     spokeToDjDairy ||= target.id === djTarget.id;
-    npcHistory.mood = pipHistory.mood = null;
+    pipHistory.mood = null;
     activeTarget = target;
+    passThroughAvailableAtOpen = target.id === elias.id && eliasPassThroughAvailable(elias);
     spokeToProfessor ||= target.id === professor.id;
     pokieCounter.hidden = target.id !== pokieId;
     disguise = target.executiveFraud ? 'woman' : null;
     const firstGuestGreeting = !guestGreetingSeen.has(target.id);
     if (partyGuests.some(guest => guest.id === target.id)) guestGreetingSeen.add(target.id);
-    const opening = target.waiterTipBan ? waiterTippingIntervention() : target.linDepartureRegret ? {
-      text: 'Oh, bloody hell.', speaker: 'Pip', mood: 'hurt', playerMood: 'exasperated'
+    if (['lin-waitress', 'blonde-waitress', 'female-waiter'].includes(target.id)
+        && !target.slotReaction && !target.brieMysticIntervention) spokenToMysticStaff.add(target.id);
+    panel.classList.toggle('diving-board-conversation', target.id === 'diving-board');
+    const opening = target.id === 'diving-board' ? divingBoardDialogue : target.brieMysticIntervention ? brieMysticIntervention() : target.waiterTipBan ? waiterTippingIntervention() : target.linDepartureRegret ? {
+      text: 'Oh, milkin hell.', speaker: 'Pip', mood: 'hurt', playerMood: 'exasperated'
     } : target.linKindness ? linKindnessDialogue() : target.linAftermath ? {
       text: "Oh, I've really messed this up.", speaker: 'Pip', mood: 'attentive', playerMood: 'sad', mustContinue: true,
       replies: [{label: 'Continue', next: {
@@ -755,7 +944,8 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
       : target.id === elias.id && target.danceFee ? eliasDanceConversation
       : target.id === elias.id ? (target.welcome ? eliasWelcome : elias.hasFollowedPip ? eliasFollowingConversation : eliasConversation)
       : target.id === 'baron' && target.baronKarma ? (target.baronKarma === 'reward' ? baronKarmaDialogue.reward(metMilo, completedBaronCowEncounters > 0) : baronKarmaDialogue.fine(spokeToProfessor))
-      : target.id === bartender.id ? bartenderOpening(bartenderGreetingIndex++)
+      : target.id === 'pipe' ? pipeOpening()
+      : target.id === bartender.id ? bartenderOpening(bartenderGreetingIndex++, politicalDispositions.communist)
       : target.id === professor.id ? professorOpening()
       : target.id === sleepingGamblerId ? sleepingGamblerDialogue(sleepingGambler)
       : target.id === pokieId ? pokieOpening()
@@ -777,7 +967,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
           mood: target.repeat ? 'formal' : 'speaking', action: 'escortGuest'
         }
       : target.id === skimId ? skimOpening(skimSpillFollowupPending)
-      : target.id === milkMysticId ? mysticOpening()
+      : target.id === milkMysticId ? (mysticEliasFollowup.open() ?? mysticOpening())
       : target.id === djTarget.id ? djOpening()
       : target.id.startsWith('dancer-') ? dancerOpening(target.id)
       : staffIds.includes(target.id) ? waiterOpening(target.withoutMilk, target.id, target.linConfrontation)
@@ -790,20 +980,21 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
         }
       : target.id === 'milo' ? openMilo()
         : baronConversation();
-    const scripted = target.waiterTipBan || target.slotReaction || target.linDepartureRegret || target.linKindness || target.linAftermath || target.linConfrontation
+    const scripted = target.brieMysticIntervention || target.waiterTipBan || target.slotReaction || target.linDepartureRegret || target.linKindness || target.linAftermath || target.linConfrontation
       || target.welcome || target.pokieBan || target.pokieRefusal || target.tax || target.danceFee
       || target.baronKarma || target.executiveFraud || target.poolClothesThanks || target.pilloryThanks
       || target.postEscort || target.guestGate || target.summoned || target.withoutMilk;
-    departureMenu = !scripted && target.id !== skimId && target.id !== milkMysticId
+    brieMenu = target.id === 'blonde-waitress' && !target.withoutMilk && !target.slotReaction && !target.brieMysticIntervention ? opening : null;
+    returningToBrie = Boolean(brieMenu) && brieBoyfriendTopic.meet();
+    departureMenu = !scripted && !opening.linBrieReferral && target.id !== skimId && target.id !== milkMysticId && target.id !== 'pipe'
       && !(target.id === 'baron' && isBaronDancing(baron)) ? opening : null;
     if (target.id === skimId) skimSpillFollowupPending = false;
-    speaker.textContent = title.textContent = target.title;
     map.hidden = info.hidden = controls.hidden = true;
     panel.hidden = false;
     show(opening, target.id, (target.id === 'milo' && miloWasInjured) || target.summoned || target.guestGate || target.postEscort ? 'worried' : 'attentive', target.withoutMilk);
   }
 
-  return {open, linWillConfront: waiterOpening.willConfront, linRelationship: waiterOpening.relationship, linCanOfferKindness: waiterOpening.canOfferKindness, dismiss: () => close(false), isOpen: () => !panel.hidden};
+  return {open, preloadNearby, hasAskedPoolEntry: () => askedPoolEntry, linWillConfront: waiterOpening.willConfront, linRelationship: waiterOpening.relationship, linCanOfferKindness: waiterOpening.canOfferKindness, dismiss: () => close(false), isOpen: () => !panel.hidden};
 }
 
 // Read-only inventory for the asset checks and creative tools.
@@ -820,6 +1011,12 @@ export function dialoguePortraitInventory() {
   for (const [id, moods] of extraPortraitMoods) {
     for (const mood of moods) add(id, mood, extraPortraitUrl(id, mood));
   }
+  for (const [id, moods] of alternateNpcPortraits) {
+    for (const [mood, variants] of moods) {
+      variants.forEach((asset, index) => add(id, mood, asset, index ? 'alternate artwork ' + (index + 1) : 'alternate artwork'));
+    }
+  }
+  for (const [mood, asset] of injuredMiloPortraits) add('milo', mood, asset, 'injured');
   for (const [id, asset] of reportPortraits.entries()) {
     const separator = id.indexOf('-');
     add(id.slice(0, separator), id.slice(separator + 1), asset);
@@ -838,5 +1035,13 @@ export function dialoguePortraitInventory() {
   }
   add('security-camera', null, cameraPortrait);
   add(poolClothing.id, null, standalonePortraitUrl(poolClothing.id));
+  for (const {character, mood, asset, variant, cell} of [...catalogue]) {
+    if (variant.startsWith('alternate artwork')) continue;
+    const alternate = facialPortraitAlternates.get(portraitArtworkKey(cell ? null : new URL(asset), character, mood));
+    if (alternate) {
+      add(character, mood, new URL('../' + alternate, import.meta.url),
+        variant ? variant + ' / alternate facial artwork' : 'alternate facial artwork', cell);
+    }
+  }
   return {catalogue, expressionFamilies, pipReactions};
 }

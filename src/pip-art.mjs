@@ -149,7 +149,7 @@ function drawFrontIdle(ctx, x, y, elapsed, dancing, lipstick) {
   ctx.restore();
 }
 
-function drawPipHead(ctx, x, y, angle, mood, portrait = false, lipstick = false) {
+function drawPipHead(ctx, x, y, angle, mood, portrait = false, lipstick = false, alternate = false) {
   ctx.save();
   ctx.translate(x, y);
   const side = Math.sin(angle);
@@ -166,28 +166,29 @@ function drawPipHead(ctx, x, y, angle, mood, portrait = false, lipstick = false)
     return;
   }
 
-  const face = portrait ? 4 : side * (front < 0 ? 7 : 5.4);
+  const face = portrait ? (alternate ? 3.1 : 4) : side * (front < 0 ? 7 : 5.4);
   if (lipstick) {
     const cheek = side < -0.3 ? 3.8 : -3.8;
     drawLipstickMark(ctx, cheek, 3.5, -0.48, 0.94);
     if (front > 0.4) drawLipstickMark(ctx, side * 3 - 2, -6.4, 0.29, 0.8);
   }
-  const eyes = portrait ? [2, 8.2] : Math.abs(side) < 0.8 ? [face - 3.55, face + 3.55] : [face];
+  const eyes = portrait ? [face - 2, face + 4.2] : Math.abs(side) < 0.8 ? [face - 3.55, face + 3.55] : [face];
   for (const eye of eyes) {
     if (mood === 'happy') {
       stroke(ctx, 1.35, ink, c => {
         c.moveTo(eye - 1.6, -0.7);
-        c.quadraticCurveTo(eye, -3.2, eye + 1.6, -0.7);
+        c.quadraticCurveTo(eye, alternate ? -3.75 : -3.2, eye + 1.6, -0.7);
       });
     } else {
-      ellipse(ctx, eye, -1.25, 1.3, 2, ink);
+      ellipse(ctx, eye, alternate ? -1.65 : -1.25, 1.3, 2, ink);
     }
   }
   if (mood === 'worried' || mood === 'alarmed' || mood === 'sorry' || mood === 'exasperated') {
     for (const eye of eyes) {
       stroke(ctx, 1.1, ink, c => {
         c.moveTo(eye - 1.8, mood === 'exasperated' ? -6.4 : -4.4);
-        c.quadraticCurveTo(eye, -5.5, eye + 1.5, mood === 'exasperated' ? -4.4 : mood === 'sorry' ? -5.9 : -6.4);
+        const browHeight = alternate && mood !== 'worried' ? -6.1 : -5.5;
+        c.quadraticCurveTo(eye, browHeight, eye + 1.5, mood === 'exasperated' ? -4.4 : mood === 'sorry' ? -5.9 : -6.4);
       });
     }
     if (mood === 'alarmed' || mood === 'exasperated') ellipse(ctx, face + 0.7, 4.7, mood === 'exasperated' ? 3.1 : 2, 2.35, ink);
@@ -205,7 +206,7 @@ function drawPipHead(ctx, x, y, angle, mood, portrait = false, lipstick = false)
   } else {
     stroke(ctx, 1.16, ink, c => {
       c.moveTo(face - 3.1, 3.5);
-      c.quadraticCurveTo(face, 6.9, face + 3.15, 3.1);
+      c.quadraticCurveTo(face, alternate && mood === 'happy' ? 7.65 : 6.9, face + 3.15, 3.1);
     });
   }
   ctx.restore();
@@ -229,7 +230,7 @@ function drawLipstickMark(ctx, x, y, angle, scale) {
   ctx.restore();
 }
 
-export function drawPipPortrait(canvas, expression, disguise, lipstick = false, milkMoustache = false) {
+export function drawPipPortrait(canvas, expression, disguise, lipstick = false, milkMoustache = false, alternate = false) {
   const ctx = canvas.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -298,7 +299,7 @@ export function drawPipPortrait(canvas, expression, disguise, lipstick = false, 
   ctx.save();
   ctx.translate(114, 83);
   ctx.scale(4.25, 4.25);
-  drawPipHead(ctx, 0, 0, 0, expression, true);
+  drawPipHead(ctx, 0, 0, 0, expression, true, false, alternate);
   if (lipstick) {
     drawLipstickMark(ctx, -5, 3, -0.48, 1);
     drawLipstickMark(ctx, -2, -6.4, 0.29, 0.8);

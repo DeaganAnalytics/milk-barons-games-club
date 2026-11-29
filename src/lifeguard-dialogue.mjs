@@ -24,7 +24,7 @@ const implicated = say("There's a considerable difference between hoping for som
 ]);
 
 const clothesTheft = reply('What if someone steals their clothes?', 'thinking', say(
-  'God, I hope someone does! Just imagine the view! Although, preferably, the gentleman stays in the pool.', grin, [
+  'By the horns, I hope someone does! Just imagine the view! Although, preferably, the gentleman stays in the pool.', grin, [
     reply("Aren't you supposed to be watching their clothes?", 'thinking', say(
       'No, no. I have far more important things to keep an eye on.', deadpan, [
         reply('Such as?', 'thinking', poolSafety)
@@ -40,7 +40,7 @@ const clothesTheft = reply('What if someone steals their clothes?', 'thinking', 
 
 function moneyOutcome(roll = Math.random()) {
   if (roll < 0.5) return {
-    ...say("Heh, I'm enjoying the view today. Here, have ₥3. Now MOOOVE your scrawny arse out of the way!", grin),
+    ...say("Heh, I'm enjoying the view today. Here, have ₥3. Now MOOOVE your scrawny rump out of the way!", grin),
     action: 'lifeguardMoneyGift'
   };
   if (roll < 0.75) return say("Do I look like a charity? I don't care! Now MOOOVE IT!", frown);
@@ -62,22 +62,34 @@ const poolEntry = reply('Can I go in?', 'thinking', {...say('Are you a beautiful
   reply('[Lie] Yes.', 'attentive', {...say("And I'm a qualified lifeguard. Get out of here!", frown), enterAction: 'lifeguardEntryLie'}),
   reply('Well... no.', 'sorry', say("Well, there's your answer.", deadpan, back))
 ]), remembersPoolEntry: true});
-const repeatPoolEntry = reply('Can I go in?', 'thinking', say("We've already discussed this. No!", frown, back));
-const clothesQuestion = reply('I see piles of clothes everywhere.', 'attentive', say('And?', deadpan, [
-  reply('Are they skinny dipping?', 'thinking', say("No, they're skimmy dipping. It's skim milk, you see!", grin, [
+const repeatPoolEntry = {
+  ...reply('Can I go in?', 'thinking', say("We've already discussed this. No!", frown, back)),
+  once: 'lifeguardRepeatPoolEntry', consumeOnSelect: true
+};
+const skinnyDipping = {
+  ...reply('Are they skinny dipping?', 'thinking', say("No, they're skimmy dipping. It's skim milk, you see!", grin, [
     reply('Oh... okay.', 'attentive', lifeguardDialogue),
     reply('Is that allowed in here?', 'thinking', say(
       "Don't question the Dairy Aristocracy. Their customs may seem profligate to your peasant mind, but it's all perfectly above board... almost.",
       frown, [reply('Almost?', 'worried', say("As long as you don't go in.", deadpan, back))]
     ))
   ])),
-  clothesTheft
-]));
+  once: 'lifeguardSkinnyDippingQuestion', consumeOnSelect: true
+};
+const clothesTheftOnce = {
+  ...clothesTheft,
+  once: 'lifeguardClothesTheftQuestion', consumeOnSelect: true
+};
+const clothesQuestionNode = alreadyAsked => ({
+  ...say(alreadyAsked ? "Yes, you've already mentioned that." : 'And?', deadpan, [skinnyDipping, clothesTheftOnce]),
+  lifeguardClothesQuestion: true
+});
+const clothesQuestion = reply('I see piles of clothes everywhere.', 'attentive', clothesQuestionNode(false));
 
 const theftReactions = {
   women: [
     say("Somebody already did! There used to be women's clothes here. This is the best day of my career!", grin, back),
-    say('You already did, you bloody legend!', grin, back)
+    say('You already did, you magnificent beast!', grin, back)
   ],
   man: [
     say("Unfortunately, someone stole the man's clothing. Why the man's? WHY?!", frown, back),
@@ -85,15 +97,30 @@ const theftReactions = {
   ]
 };
 
-export function lifeguardReplies(node, {askedPoolEntry, stolenClothing, admittedClothingTheft}) {
+export function lifeguardReplies(node, {
+  askedPoolEntry, askedClothesQuestion = false, stolenClothing, admittedClothingTheft, usedReplies = new Set()
+} = {}) {
   if (node === lifeguardDialogue) {
-    return node.replies.filter(option => stolenClothing !== 'all' || option !== clothesQuestion)
-      .map(option => askedPoolEntry && option === poolEntry ? repeatPoolEntry : option);
+    const allClothingQuestionsAsked = usedReplies.has('lifeguardSkinnyDippingQuestion')
+      && usedReplies.has('lifeguardClothesTheftQuestion');
+    return node.replies.filter(option => (stolenClothing !== 'all' || option !== clothesQuestion)
+      && (option !== clothesQuestion || !allClothingQuestionsAsked))
+      .map(option => {
+        if (askedPoolEntry && option === poolEntry) return repeatPoolEntry;
+        if (option === clothesQuestion) return {
+          ...option,
+          next: clothesQuestionNode(askedClothesQuestion),
+          remembersClothesQuestion: true
+        };
+        return option;
+      }).filter(option => !usedReplies.has(option.once));
   }
   const reaction = theftReactions[stolenClothing];
-  if (node === clothesQuestion.next && reaction) {
-    return node.replies.map(option => option === clothesTheft
+  if (node.lifeguardClothesQuestion) {
+    const available = node.replies.filter(option => !usedReplies.has(option.once));
+    if (reaction) return available.map(option => option === clothesTheftOnce
       ? {...option, next: reaction[Number(Boolean(admittedClothingTheft))]} : option);
+    return available;
   }
   return node.replies ?? [];
 }
@@ -122,10 +149,10 @@ lifeguardDialogue.replies.push(
       "I wouldn't order the complimentary milkshake if I were you.", thinking, back
     ))
   ]))),
-  once(reply("What's it like working here?", 'thinking', say('Best job in the club, mate!', grin, [
+  once(reply("What's it like working here?", 'thinking', say('Best ploughing job in the club!', grin, [
     reply('Really?', 'curious', {
       ...say('I get paid to keep my eyes on these aristocratic beauties all day!', grin, [
-        reply("Isn't your job to prevent people from drowning?", 'thinking', say("That's what I said, mate.", deadpan, [
+        reply("Isn't your job to prevent people from drowning?", 'thinking', say("Got milk in your ears, boy?", deadpan, [
           reply('Right...', 'attentive', lifeguardDialogue)
         ]))
       ]),
@@ -142,8 +169,8 @@ const reportMissingDresses = reply("Hey, the women's clothing is gone.", 'attent
     'Oh, yes. Yes, yes, YES! Thank the Baron! Here, have ₥15.', grin, [
       reply('Continue', 'attentive', {
         ...say("I'm gonna see some aristocratic bunnies tonight!", grin, [
-          reply("I didn't do it.", 'thinking', say("Then consider it a reward for bringing me news that's made my bloody day!", grin)),
-          reply('I did it.', 'attentive', {...say("Don't tell me that! Of course you bloody did! Now get out of here before someone sees us talking. Take the money and keep your mouth shut!", frown), admitsClothingTheft: true})
+          reply("I didn't do it.", 'thinking', say("Then consider it a reward for bringing me news that's made my milkin day!", grin)),
+          reply('I did it.', 'attentive', {...say("Don't tell me that! Of course you milkin did, you little animal! Now get out of here before someone sees us talking. Take the money and keep your mouth shut!", frown), admitsClothingTheft: true})
         ]),
         enterAction: 'rewardMissingDresses'
       })
@@ -153,12 +180,12 @@ const reportMissingDresses = reply("Hey, the women's clothing is gone.", 'attent
 const reportMissingSuit = reply("Hey, the man's clothing is gone.", 'attentive', {
   enterAction: 'tellLifeguardAboutClothing',
   ...say(
-    "Oh, shit. What the fuck?! I don't wanna see him getting out of that pool! Did you take it?", frown, [
+    "Oh, curds. What the plough?! I don't wanna see him getting out of that pool! Did you take it?", frown, [
       reply('Yes.', 'sorry', {
-        ...say("Give it here! And I'm fining you ₥10 for pissing me off.", frown), action: 'fineMissingSuit', admitsClothingTheft: true
+        ...say("Give it here! And I'm fining you ₥10 for churning me up.", frown), action: 'fineMissingSuit', admitsClothingTheft: true
       }),
       reply('No.', 'worried', {
-        ...say("God damn it. Now I've gotta deal with this. MOOOVE IT!", frown), action: 'dismissMissingSuit'
+        ...say("MILK AND MANURE! Now I've gotta deal with this. MOOOVE IT!", frown), action: 'dismissMissingSuit'
       })
     ])
 });

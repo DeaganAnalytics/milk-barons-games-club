@@ -1,6 +1,6 @@
 import {PRACTICE_RANGE} from './room.mjs';
 
-const practiceGuardTargets = PRACTICE_RANGE.lanes.map(y => ({
+export const practiceGuardTargets = PRACTICE_RANGE.lanes.map(y => ({
   id: 'guard', title: 'Target Practice Guard', practiceGuard: true,
   x: PRACTICE_RANGE.guardX, y
 }));
@@ -24,7 +24,7 @@ const greetings = [
 
 const topics = [
   {back: true, lines: [
-    ['What are you doing?', 'Target practice. What does it bloody look like?', 'suspicious'],
+    ['What are you doing?', 'Target practice. What does it ploughing look like?', 'suspicious'],
     ['Those targets look like peasants.', 'Well spotted.', 'deadpan'],
     ['Why are you practising shooting peasants?', 'Because practising on aristocrats would be highly inappropriate.', 'formal']
   ]},
@@ -41,11 +41,11 @@ const topics = [
   {back: false, lines: [
     ['How can a cow operate a gun?', 'Dunno. Never seen one try.', 'deadpan'],
     ["But you're a cow!", "I'm a highly trained security professional.", 'formal'],
-    ['You literally just mooed!', 'I said MOVE!', 'angry'],
+    ['You literally just mooed!', 'I said MOOVE!', 'angry'],
     ["You didn't!", 'MOOOOOVE IT!', 'angry', 'alarmed']
   ]},
   {back: true, lines: [
-    ['Do you get milk breaks?', "Of course. We're not bloody peasants.", 'speaking'],
+    ['Do you get milk breaks?', "Of course. We're not ploughing peasants.", 'speaking'],
     ['How much milk do you get?', 'As much as we can drink.', 'speaking'],
     ['My family barely gets enough to survive.', "Should've become guards, then.", 'deadpan', 'sorry']
   ]},

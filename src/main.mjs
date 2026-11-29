@@ -1,3 +1,8 @@
+import {dancers} from './dancers.mjs';
+import {createInvitationDance, advanceInvitationDance} from './dance-invitation.mjs';
+import {divingBoard, divingBoardHint, divingBoardDeath, createDive, advanceDive} from './diving-board.mjs';
+import {pipeTipKarma} from './pipe-dialogue.mjs';
+import {createBrieCurdActions} from './brie-curd-actions.mjs';
 import {mysticMoneyOutcome} from './mystic-money-dialogue.mjs';
 import {createMilkMystic, updateMilkMystic} from './milk-mystic.mjs';
 import {DJ_ADMISSION_PRICE} from './baron-dialogue.mjs';
@@ -5,7 +10,7 @@ import {djTarget} from './dj-dialogue.mjs';
 import {dancerTargets} from './dancer-dialogue.mjs';
 import {createTally} from './elias-accounting.mjs';
 import {linWaitressId, TIPPED_MILK_PRICE, WAITER_MILK_PRICE} from './waiter-dialogue.mjs';
-import {nearbyPracticeGuard} from './practice-range-dialogue.mjs';
+import {nearbyPracticeGuard, practiceGuardTargets} from './practice-range-dialogue.mjs';
 import {practiceRangeHit} from './practice-range.mjs';
 import {createPokieProfit} from './pokie-dialogue.mjs';
 import {createSleepingGambler} from './sleeping-gambler.mjs';
@@ -13,7 +18,7 @@ import {approachPatron, createSlotReactions} from './slot-reactions.mjs';
 import {openSlot, sleepingGamblerTarget, slotPlayers} from './slot-machines.mjs';
 import {clubSightLines} from './club-sight-lines.mjs';
 import {facingIndex} from './directions.mjs';
-import {advanceEliasRun, elias, routeEliasToPip, updateEliasFollow} from './elias.mjs';
+import {advanceEliasRun, createEliasDeparture, elias, resolveEliasFollowingAction, resolveEliasPassThroughAction, routeEliasToPip, startEliasPassThrough, updateEliasFollow} from './elias.mjs';
 import {createCoinBalance, STARTING_COINS} from './coins.mjs';
 import {createHealth, MAX_HEARTS} from './health.mjs';
 import {createKarma} from './karma.mjs';
@@ -35,13 +40,13 @@ import {createPartyChatter, updatePartyChatter} from './party-chatter.mjs';
 import {partyGuests} from './party-guests.mjs';
 import {createPlayer, movePlayer, takeDanceExit, updatePlayer} from './player.mjs';
 import {createRenderer} from './render.mjs';
-import {cameraLeft, cameraTop, DANCE_FLOOR, guestEnclosure, insideGuestEnclosure, PRACTICE_RANGE, MILK_FOUNTAIN, MILK_POOL, nearGuestGate, nearestInteraction, onDanceFloor, routeAroundBaron, ROOM_HEIGHT, ROOM_WIDTH} from './room.mjs';
-import {createStaff, updateStaff} from './staff.mjs';
+import {cameraLeft, cameraTop, DANCE_FLOOR, guestEnclosure, insideGuestEnclosure, PRACTICE_RANGE, MILK_FOUNTAIN, MILK_POOL, isBlocked, nearGuestGate, nearestInteraction, onDanceFloor, pipeHatch, routeAroundBaron, ROOM_HEIGHT, ROOM_WIDTH} from './room.mjs';
+import {emptyStaffGlass, createStaff, updateStaff} from './staff.mjs';
 
 const player = createPlayer();
 const baron = createBaron();
 const milo = createMilo();
-const mystic = createMilkMystic();
+const mystic = createMilkMystic(baron);
 const guards = createGuards(player, baron, milo);
 const creameryGuard = createCreameryGuard();
 guards.push(creameryGuard);
@@ -51,13 +56,20 @@ const sleepingGambler = createSleepingGambler();
 const guests = [...staff, ...dancerTargets, ...slotPlayers, openSlot, sleepingGamblerTarget, bartender, lifeguard, professor, elias, pilloryAttendant, pilloryCommissioner, ...partyGuests.map(guest => ({
   ...guest, y: guest.y - 19 // Interaction coordinates are above the feet, like Pip's.
 }))];
+function playerCollisionNpcs() {
+  return [milo, mystic, djTarget, ...practiceGuardTargets, ...guests.filter(guest =>
+    guest !== openSlot && (guest !== lin || staff.includes(lin)))];
+}
+
 const milkService = createMilkService();
 const attendantMilk = createAttendantMilk();
 const partyChatter = createPartyChatter();
 const milkPool = createMilkPool();
 let seenCowGuard = false;
-const render = createRenderer(document.getElementById('game'), () => { seenCowGuard = true; }, sleepingGambler, mystic, () => !staff.includes(lin));
+let heardJadeCowGuard = false;
+const render = createRenderer(document.getElementById('game'), () => { seenCowGuard = true; }, sleepingGambler, mystic, () => !staff.includes(lin), (visible) => { heardJadeCowGuard = visible; });
 let eliasApproaching = true;
+let eliasDeparture = null;
 let eliasScene = null;
 let seenMilo = false;
 let reportedMilo = false;
@@ -225,6 +237,8 @@ const clothingEvents = {
 let djGiftPending = false;
 const canDeliverDjGift = () => djGiftPending && coinBalance.count >= 60;
 
+const brie = staff.find(member => member.id === 'blonde-waitress');
+const brieCurdActions = createBrieCurdActions(brie, staff, guests, baron, player, guards, clubEvent, karma);
 const lin = staff.find(member => member.id === linWaitressId);
 let linConfrontation = null;
 let linDepartureRegret = false;
@@ -282,6 +296,7 @@ const dialogue = createDialogue(baron, {
   hasSeducedExecutive: () => player.lipstick,
   baronStanding: () => ({karma: karma.score, coins: coinBalance.count}),
   hasLinLeft: () => !staff.includes(lin),
+  hasHeardJadeCowGuard: () => heardJadeCowGuard,
   hasReceivedLinGift: () => receivedLinGift,
   hasVisitedMilkPool: () => visitedMilkPool,
   getStolenClothing: () => milkPool.stolenClothing,
@@ -298,6 +313,24 @@ const dialogue = createDialogue(baron, {
     return injured;
   },
   onAction: (action, target) => {
+    if (action === 'danceWithCoral' || action === 'danceWithJade') {
+      clearInput();
+      invitationDance = createInvitationDance(player, dancers, action === 'danceWithJade',
+        (x, y, actor) => isBlocked(x, y, 14, baron, actor)
+          || [...guards, ...staff, ...dancers.filter(d => d.id !== 'coral' && !(action === 'danceWithJade' && d.id === 'jade'))].some(npc => Math.hypot(x - npc.x, y - npc.y) < 30));
+      invitationElapsed = elapsed;
+      return;
+    }
+    if (action === 'diveIntoMilk') { clearInput(); diveScene = createDive(player); milkPool.diving = true; return; }
+    if (action === 'divingBoardFine') { clubEvent('The lifeguard fines you for breaching pool regulations and insulting an officer.', () => coinBalance.change(-50)); return; }
+    brieCurdActions.handle(action, elapsed);
+    if (pipeTipKarma.has(action)) {
+      clubEvent('Pip tips Pipe.', () => {
+        karma.change(pipeTipKarma.get(action));
+        coinBalance.change(-1);
+      });
+    }
+    if (action === 'pipeHeritageLie') clubEvent("Pip lies about being the Baron's nephew.", () => karma.change(-0.5));
     if (action === 'linReassuranceLie') clubEvent('Pip lies about why he visited the pool.', () => karma.change(-0.5));
     if (action === 'linClothingLie') clubEvent('Pip lies to Lin about the clothing theft.', () => karma.change(-1));
     if (action === 'linApologyKarma') clubEvent('Pip apologises to Lin.', () => karma.change(0.5));
@@ -353,6 +386,9 @@ const dialogue = createDialogue(baron, {
       health.change(-0.5, 'Lin’s slap was the last straw.');
     }
     if (action === 'buyWaiterMilk' || action === 'buyTippedWaiterMilk') {
+      const server = staff.find(member => member.id === target.id);
+      if (!server || server.withoutMilk || server.serviceDuty) return;
+      emptyStaffGlass(server);
       const tipped = action === 'buyTippedWaiterMilk';
       const healed = health.hearts < MAX_HEARTS;
       clubEvent(healed ? 'Pip drinks a glass of milk and regains half a heart.' : 'Pip drinks a glass of milk.', () => {
@@ -530,11 +566,21 @@ const dialogue = createDialogue(baron, {
       clubEvent('The Baron charges a behavioural compliance levy.', () => coinBalance.change(-15));
       compassionFineCollected = before - coinBalance.count;
     }
+    if (action === 'eliasBloodsuckingLeech') {
+      const remainingHealth = Math.floor(health.hearts) / 2;
+      health.change(remainingHealth - health.hearts,
+        'You discovered that Elias takes certain accusations rather personally.');
+    }
+    resolveEliasPassThroughAction(action, elias, health, clubEvent);
+    resolveEliasFollowingAction(action, coinBalance, health, clubEvent);
     if (action === 'eliasVampireFine') clubEvent('Elias charges you for bringing up vampires again.', () => coinBalance.change(-1));
     if (action === 'collectTax') clubEvent('Elias takes the Baron’s cut.', () => coinBalance.collectTax());
     if (action === 'finishEliasWelcome') {
       document.getElementById('coin-counter').hidden = false;
-      elias.findingEdge = true;
+      clearInput();
+      player.walking = false;
+      eliasDeparture = createEliasDeparture(elias, baron, cameraLeft(player.x), cameraTop(player.y),
+        [player, ...guards, ...playerCollisionNpcs()]);
       clubEvent('Elias opens your account. The Baron expects you to double it.');
     }
     if (action === 'executivePrivateNetworking') {
@@ -628,7 +674,23 @@ const dialogue = createDialogue(baron, {
     }
   }
 });
+let invitationDance = null;
+let invitationElapsed = 0;
+let diveScene = null;
 let lastFrame = 0;
+function interactionGuests() {
+  const nearbyGuests = guests.filter(guest => !(guest === brie && brieCurdActions.isUnavailable())
+    && !(guest === lin && (linConfrontation || dialogue.linRelationship() === 'departed'))
+    && !(guestEnclosure.active && insideGuestEnclosure(guest))
+    && !(guest === sleepingGamblerTarget && sleepingGambler.pose(elapsed).awake));
+  nearbyGuests.push(divingBoard);
+  nearbyGuests.push(mystic, {id: 'pipe', title: 'Pipe', x: pipeHatch.x, y: pipeHatch.y - 29, radius: 14});
+  if (player.djAccess) nearbyGuests.push(djTarget);
+  if (!milkPool.stolenClothing) nearbyGuests.push(poolClothing);
+  return nearbyGuests;
+}
+
+let nextPortraitScan = 0;
 let elapsed = 0;
 let rangeFall = null;
 
@@ -640,29 +702,25 @@ function warnAtGuestGate() {
   dialogue.open({id: 'guard', title: 'Bull Guard', guestGate: true});
 }
 
+
 const {readMovement, clearInput} = bindControls({
-  isPaused: () => eliasApproaching || Boolean(eliasScene) || !gameOver.hidden || dialogue.isOpen() || Boolean(guestEscort || ropeWarning.scene || rangeFall),
+  isPaused: () => Boolean(invitationDance || diveScene) || eliasApproaching || Boolean(eliasDeparture || eliasScene) || !gameOver.hidden || dialogue.isOpen() || Boolean(guestEscort || ropeWarning.scene || rangeFall),
   nudge: (dx, dy) => {
-    if (eliasApproaching || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
+    if (invitationDance || diveScene || eliasApproaching || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
     if (dx < 0 && nearGuestGate(player) && ropeWarning.talks < 2) warnAtGuestGate();
     else {
       const previous = {x: player.x, y: player.y};
-      movePlayer(player, baron, dx, dy, guards);
-      checkPracticeRange(previous, elapsed);
+      movePlayer(player, baron, dx, dy, guards, playerCollisionNpcs());
+      if (!checkPracticeRange(previous, elapsed)) startEliasPassThrough(elias, previous, player);
     }
   },
   interact: () => {
     if (dialogue.isOpen() || guestEscort || ropeWarning.scene) return;
-    if (eliasApproaching || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
-    const nearbyGuests = guests.filter(guest => !(elias.findingEdge && guest === elias)
-      && !(guest === lin && (linConfrontation || dialogue.linRelationship() === 'departed'))
-      && !(guestEnclosure.active && insideGuestEnclosure(guest))
-      && !(guest === sleepingGamblerTarget && sleepingGambler.pose(elapsed).awake));
-    nearbyGuests.push(mystic);
-    if (player.djAccess) nearbyGuests.push(djTarget);
-    if (!milkPool.stolenClothing) nearbyGuests.push(poolClothing);
+    if (invitationDance || diveScene || eliasApproaching || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
+    const nearbyGuests = interactionGuests();
     const target = nearbyPracticeGuard(player) ?? nearestInteraction(player, baron, milo, guards, nearbyGuests);
     if (target) {
+      if (target.id === divingBoard.id && !dialogue.hasAskedPoolEntry()) { info.textContent = divingBoardHint; return; }
       if (target.id === pilloryAttendant.id) spokeToPilloryAttendant = true;
       if (target.id === 'milo') seenMilo = true;
       if (target.practiceGuard) seenCowGuard = true;
@@ -674,7 +732,9 @@ const {readMovement, clearInput} = bindControls({
         target.poolClothesThanks = true;
       }
       clearInput();
-      dialogue.open(target.id === openSlot.id && pokieProfit.banned ? {...elias, pokieRefusal: true} : target);
+      dialogue.open(target.id === openSlot.id && pokieProfit.banned ? {...elias, pokieRefusal: true}
+        : target.serviceDuty && staff.some(member => member.id === target.id && !member.sweeps)
+          ? {...target, withoutMilk: true} : target);
     } else info.textContent = 'Nobody is close enough to talk to.';
   }
 });
@@ -697,6 +757,24 @@ function frame(timestamp) {
   const dt = Math.min((timestamp - lastFrame) / 1000 || 0, 0.05);
   lastFrame = timestamp;
   if (!gameOver.hidden) return;
+  if (invitationDance) {
+    invitationElapsed += dt;
+    const finished = advanceInvitationDance(invitationDance, dt);
+    player.invitationDance = true;
+    render(player, baron, milo, guards, cameraLeft(player.x), cameraTop(player.y), invitationElapsed,
+      staff, milkService.scene, partyChatter, guestEscort, ropeWarning, gateGuard, milkPool);
+    if (finished) { invitationDance = null; player.invitationDance = false; }
+    requestAnimationFrame(frame);
+    return;
+  }
+  if (diveScene) {
+    const finished = advanceDive(diveScene, player, dt);
+    render(player, baron, milo, guards, cameraLeft(player.x), cameraTop(player.y), elapsed,
+      staff, milkService.scene, partyChatter, guestEscort, ropeWarning, gateGuard, milkPool);
+    if (finished) endGame('Game Over', divingBoardDeath);
+    else requestAnimationFrame(frame);
+    return;
+  }
   if (rangeFall) {
     rangeFall.time += dt;
     render(player, baron, milo, guards, cameraLeft(player.x), cameraTop(player.y), elapsed,
@@ -716,6 +794,23 @@ function frame(timestamp) {
       eliasApproaching = false;
       clearInput();
       dialogue.open({...elias, welcome: true});
+    }
+    requestAnimationFrame(frame);
+    return;
+  }
+  if (eliasDeparture) {
+    const {route, text} = eliasDeparture;
+    if (route.length && advanceEliasRun(elias, route[0], dt, 0)) {
+      route.shift();
+      elias.running = route.length > 0;
+    }
+    elias.departureSpeech = text;
+    render(player, baron, milo, guards, cameraLeft(player.x), cameraTop(player.y), elapsed,
+      staff, milkService.scene, partyChatter, null, ropeWarning, gateGuard, milkPool, null, attendantMilk.scene);
+    if (!route.length) {
+      eliasDeparture = null;
+      elias.departureSpeech = null;
+      clearInput();
     }
     requestAnimationFrame(frame);
     return;
@@ -815,12 +910,13 @@ function frame(timestamp) {
       requestAnimationFrame(frame);
       return;
     }
-    updatePlayer(player, baron, movement, dt, guards);
+    updatePlayer(player, baron, movement, dt, guards, playerCollisionNpcs());
   }
   if (checkPracticeRange(previousPosition, previousTime)) {
     requestAnimationFrame(frame);
     return;
   }
+  if (!guestEscort) startEliasPassThrough(elias, previousPosition, player);
   if (!guestEscort && takeDanceExit(player)) {
     startEliasScene({danceFee: true});
     requestAnimationFrame(frame);
@@ -837,6 +933,16 @@ function frame(timestamp) {
   updateEliasFollow(elias, player, baron, cameraX, cameraY, dt);
   const inView = ({x, y}) => x >= cameraX && x <= cameraX + ROOM_WIDTH
     && y >= cameraY && y <= cameraY + ROOM_HEIGHT;
+  if (elapsed >= nextPortraitScan) {
+    nextPortraitScan = elapsed + 0.4;
+    const nearbyGuests = interactionGuests();
+    const nearest = nearbyPracticeGuard(player) ?? nearestInteraction(player, baron, milo, guards, nearbyGuests);
+    const visible = [...nearbyGuests, {...baron, id: 'baron'}, {...milo, id: 'milo'},
+      ...guards.map(guard => ({...guard, id: 'guard'}))].filter(inView);
+    const distance = target => Math.hypot(target.x - player.x, target.y - player.y);
+    visible.sort((a, b) => distance(a) - distance(b));
+    dialogue.preloadNearby(nearest, visible.slice(0, 4));
+  }
   seenDjDairy ||= inView(djTarget);
   const pilloryVisible = pilloryInView(cameraX, cameraY);
   seenPillory ||= pilloryVisible;
@@ -860,8 +966,8 @@ function frame(timestamp) {
   }
   const baronLocked = serviceWasActive || Boolean(milkService.scene);
   if (!baronLocked) updateBaronAttention(baron, player, elapsed, dt);
-  updateMilkMystic(mystic, baron, dt);
-  if (updateMilo(milo, baron, elapsed, dt, guards) && !baronLocked) callOutMilo(baron, milo, elapsed);
+  updateMilkMystic(mystic, baron, dt, player);
+  if (updateMilo(milo, baron, elapsed, dt, guards, player) && !baronLocked) callOutMilo(baron, milo, elapsed);
   if (!baronLocked) updateBaronIdleSpeech(baron, cameraX, cameraY, elapsed);
   if (guestEscort?.executive && !guestEscort.guard) {
     guestEscort.guard = summonGuardFromOffscreen(guards, player, baron);
@@ -948,6 +1054,12 @@ function frame(timestamp) {
   updateAttendantMilk(attendantMilk, baron, staff, guards, {x: cameraX, y: cameraY}, dt);
   updateMilkPool(milkPool, elapsed, dt);
   updateStaff(staff, player, baron, guards, elapsed, dt);
+  if (brieCurdActions.update(elapsed, dt, !guestEscort && !linConfrontation)) {
+    clearInput();
+    dialogue.open({...brie, brieMysticIntervention: true});
+    requestAnimationFrame(frame);
+    return;
+  }
   if (dialogue.linRelationship() === 'departed' && !lin.rushingOffscreen) {
     const staffIndex = staff.indexOf(lin);
     if (staffIndex >= 0) staff.splice(staffIndex, 1);

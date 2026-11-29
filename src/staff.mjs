@@ -1,5 +1,5 @@
 import {guardBlocks} from './guards.mjs';
-import {cameraLeft, cameraTop, ROOM_HEIGHT, ROOM_WIDTH, crossesScenery, EAST_EDGE, guestEnclosure, guestGateInside, guestGateOutside, insideGuestEnclosure, routeAroundBaron, isNpcBlocked, NORTH_EDGE, RUGS, SOUTH_TRIM_Y, WEST_EDGE} from './room.mjs';
+import {cameraLeft, cameraTop, ROOM_HEIGHT, ROOM_WIDTH, crossesScenery, EAST_EDGE, guestEnclosure, guestGateInside, guestGateOutside, insideGuestEnclosure, routeAroundBaron, isNpcBlocked, NORTH_EDGE, RUGS, SOUTH_TRIM_Y, WEST_EDGE, pipeHatch, shouldPauseNpc } from './room.mjs';
 
 const uniforms = [
   {id: 'male-waiter', title: 'Waiter Feta'},
@@ -51,7 +51,7 @@ export function faceStaffMovement(member, dx, dy) {
   if (Math.abs(dx) > 0.1) member.facing = Math.sign(dx);
 }
 
-function offscreenRoute(member, player, baron) {
+function offscreenRoute(member, player, baron, crowd) {
   const left = cameraLeft(player.x);
   const top = cameraTop(player.y);
   const margin = 80;
@@ -62,26 +62,74 @@ function offscreenRoute(member, player, baron) {
     {x: member.x, y: top + ROOM_HEIGHT + margin}
   ];
   const distance = point => Math.hypot(point.x - member.x, point.y - member.y);
+  if (member.departureOrigin) {
+    for (const offset of [-60, 60, -120, 120, -180, 180]) {
+      exits.push({x: left - margin, y: member.y + offset}, {x: left + ROOM_WIDTH + margin, y: member.y + offset},
+        {x: member.x + offset, y: top - margin}, {x: member.x + offset, y: top + ROOM_HEIGHT + margin});
+    }
+  }
+  const obstacles = member.departureOrigin ? crowd.filter(other => other !== member
+    && distance(other) < ROOM_WIDTH + ROOM_HEIGHT
+    && distance(other) > other.radius + member.radius)
+    .map(({x, y, radius}) => ({x, y, halfWidth: radius, halfHeight: radius})) : null;
   for (const exit of exits.sort((a, b) => distance(a) - distance(b))) {
     if (isNpcBlocked(exit.x, exit.y, member.radius, baron)) continue;
-    const route = routeAroundBaron(member, exit, baron);
+    const route = routeAroundBaron(member, exit, baron, obstacles);
     if (route.length) return {target: exit, route};
   }
   return {target: null, route: []};
 }
 
+export function emptyStaffGlass(member, hasGlass = true) {
+  member.withoutMilk = true;
+  member.emptyServiceGlass = hasGlass;
+  member.pauseUntil = 0;
+  member.target = null;
+  member.route = [];
+}
+
+function routeToPipe(member, baron, crowd) {
+  const obstacles = crowd.filter(other => other !== member
+    && Math.hypot(other.x - member.x, other.y - member.y) > other.radius + member.radius)
+    .map(({x, y, radius}) => ({x, y, halfWidth: radius, halfHeight: radius}));
+  for (const offset of [0, -34, 34]) {
+    const target = {x: pipeHatch.x + offset, y: pipeHatch.y};
+    const route = routeAroundBaron(member, target, baron, obstacles);
+    if (route.length) return {target, route};
+  }
+  return {target: null, route: []};
+}
+
+export const pipePourDuration = 2.1;
+
 export function updateStaff(staff, player, baron, guards, elapsed, dt, random = Math.random) {
+  let activePour = staff.find(member => member.pipePour != null && !member.departing && !member.serviceDuty);
   for (const member of staff) {
+    if (member.serviceDuty || member.departing) delete member.pipePour;
     if (member.serviceDuty) continue;
     member.walking = false;
-    if (dt <= 0 || elapsed < member.pauseUntil || (!member.rushingOffscreen && Math.hypot(member.x - player.x, member.y - player.y) < 44)) continue;
+    if (member.pipePour != null) {
+      member.pipePour = Math.min(pipePourDuration, member.pipePour + dt);
+      if (member.pipePour >= pipePourDuration) {
+        delete member.pipePour;
+        member.withoutMilk = false;
+        member.emptyServiceGlass = false;
+        member.pauseUntil = elapsed + 0.25;
+        activePour = null;
+      }
+      continue;
+    }
+    const refilling = member.withoutMilk && !member.departing;
+    if (dt <= 0 || elapsed < member.pauseUntil || (!refilling && !member.rushingOffscreen && shouldPauseNpc(member, player))) continue;
     if (guestEnclosure.active && !member.guestAccess && insideGuestEnclosure(member)) {
       member.guestAccess = true;
       member.target = guestGateOutside;
       member.route = [guestGateInside, guestGateOutside];
     }
     if (!member.target && member.rushingOffscreen) {
-      Object.assign(member, offscreenRoute(member, player, baron));
+      Object.assign(member, offscreenRoute(member, member.departureOrigin ?? player, baron, [...guards, ...staff]));
+    } else if (!member.target && refilling) {
+      Object.assign(member, routeToPipe(member, baron, [player, ...guards, ...staff]));
     } else if (!member.target) {
       member.target = chooseTarget(member, baron, random);
       member.route = member.target && crossesScenery(member, member.target)
@@ -95,13 +143,13 @@ export function updateStaff(staff, player, baron, guards, elapsed, dt, random = 
     const dx = targetX - member.x;
     const dy = targetY - member.y;
     const distance = Math.hypot(dx, dy);
-    const speed = member.rushingOffscreen ? 180 : SPEED;
+    const speed = member.rushingOffscreen ? 180 : refilling ? 96 : SPEED;
     const step = Math.min(speed * dt, distance);
     const arrived = step === distance;
     const x = arrived ? targetX : member.x + dx * step / distance;
     const y = arrived ? targetY : member.y + dy * step / distance;
     if (isNpcBlocked(x, y, RADIUS, baron, member) || guardBlocks(x, y, member, guards)
-        || guardBlocks(x, y, member, staff)) {
+        || guardBlocks(x, y, member, staff) || (refilling && guardBlocks(x, y, member, [player]))) {
       if (!member.guestAccess) member.target = null;
       member.pauseUntil = elapsed + 0.5 + random();
       continue;
@@ -114,9 +162,17 @@ export function updateStaff(staff, player, baron, guards, elapsed, dt, random = 
     if (arrived) {
       member.route?.shift();
       if (member.route?.length) continue;
+      if (refilling && Math.abs(member.x - pipeHatch.x) <= 34 && member.y === pipeHatch.y) {
+        if (!activePour) {
+          activePour = member;
+          member.pipePour = 0;
+          member.walking = false;
+        }
+      }
       if (member.rushingOffscreen) {
-        const left = cameraLeft(player.x);
-        const top = cameraTop(player.y);
+        const origin = member.departureOrigin ?? player;
+        const left = cameraLeft(origin.x);
+        const top = cameraTop(origin.y);
         member.rushingOffscreen = member.x >= left - 35 && member.x <= left + ROOM_WIDTH + 35
           && member.y >= top - 35 && member.y <= top + ROOM_HEIGHT + 70;
       }

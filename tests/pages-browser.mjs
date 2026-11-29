@@ -1,3 +1,4 @@
+import {installPipDialogueCheck} from './pip-dialogue-check.mjs';
 import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
 import {connectChrome} from '../scripts/chrome-session.mjs';
@@ -15,9 +16,359 @@ async function waitFor(expression, message) {
 try {
   await send('Page.enable');
   await send('Runtime.enable');
+  await installPipDialogueCheck(send);
   await send('Network.enable');
+  // Render the real encounter nodes through the same dialogue controller as gameplay.
+  await send('Page.navigate', {url: entry.href});
+  await waitFor("document.readyState === 'complete' && document.getElementById('conversation')", 'Game did not load');
+  assert.equal(await evaluate(`(async () => {
+    const {createDialogue} = await import('./src/dialogue.mjs');
+    const dialogue = createDialogue();
+    for (const id of ['mascot', 'guard', 'coral', 'jade']) {
+      dialogue.open({id: 'dancer-' + id, title: id});
+      if (!document.getElementById('conversation-close').hidden) return false;
+      const farewell = [...document.querySelectorAll('#conversation-replies button')]
+        .find(button => button.textContent === "I'll leave you to it.");
+      if (!farewell?.classList.contains('conversation-exit')) return false;
+      farewell.click();
+      if (dialogue.isOpen()) return false;
+    }
+    return true;
+  })()`), true);
+  const boardCheck = await evaluate(`(async () => {
+    const {createDialogue} = await import('./src/dialogue.mjs');
+    const dialogue = createDialogue();
+    const click = text => [...document.querySelectorAll('#conversation-replies button, #conversation-advance button')]
+      .find(button => button.textContent === text)?.click();
+    dialogue.open({id: 'lifeguard', title: 'Bull Lifeguard'});
+    const before = dialogue.hasAskedPoolEntry();
+    click('Can I go in?');
+    const after = dialogue.hasAskedPoolEntry();
+    dialogue.dismiss();
+    dialogue.open({id: 'diving-board', title: 'Diving Board'});
+    const result = {before, after,
+      text: document.getElementById('conversation-line').textContent,
+      single: getComputedStyle(document.querySelector('.conversation-portraits figure')).display === 'none',
+      choices: [...document.querySelectorAll('#conversation-replies button')].map(button => button.textContent)};
+    click('No, the lifeguard told me not to.');
+    result.closed = !dialogue.isOpen();
+    return result;
+  })()`);
+  assert.equal(boardCheck.before, false);
+  assert.equal(boardCheck.after, true);
+  assert.equal(boardCheck.text, 'Would you like to go in?');
+  assert.equal(boardCheck.single, false);
+  assert.equal(boardCheck.closed, true);
+  assert.deepEqual(new Set(boardCheck.choices), new Set([
+    'No, the lifeguard told me not to.', "You only live once, let's go!"
+  ]));
+  const playerLines = await evaluate(`(async () => {
+    const {createDialogue} = await import('./src/dialogue.mjs');
+    const {createBaron} = await import('./src/baron.mjs');
+    const {elias} = await import('./src/elias.mjs');
+    const {milkMysticId} = await import('./src/milk-mystic.mjs');
+    const dialogue = createDialogue(createBaron());
+    const snapshot = () => [
+      document.getElementById('conversation-title').textContent,
+      document.getElementById('conversation-line').textContent,
+      document.getElementById('conversation-player').dataset.expression.split(':')[0]
+    ];
+    const click = label => [...document.querySelectorAll('#conversation-replies button, #conversation-advance button')]
+      .find(button => button.textContent === label).click();
+    dialogue.open({id: milkMysticId, title: 'Milk Mystic'});
+    elias.passThroughAt = performance.now();
+    dialogue.open(elias);
+    click('Did I just... walk through you?');
+    const eliasResponse = snapshot();
+    click("I'm going to ask the Milk Mystic about this!");
+    click('She might know what you are!');
+    click('Continue →');
+    dialogue.open({id: milkMysticId, title: 'Milk Mystic'});
+    click('The Great Cow, maybe she can read the future.');
+    click('Oh. Sorry.');
+    click('Can you explain to me what happened?');
+    const mysticResponse = snapshot();
+    dialogue.dismiss();
+    return {eliasResponse, mysticResponse};
+  })()`);
+  assert.equal(playerLines.eliasResponse[0], 'Elias');
+  assert.equal(playerLines.eliasResponse[1], 'Vhat are you talking about, Master Pip? Zat is physically impossible.');
+  assert.equal(playerLines.mysticResponse[0], 'Milk Mystic');
+
+  const brieLines = await evaluate(`(async () => {
+    const {createDialogue} = await import('./src/dialogue.mjs');
+    const {createBaron} = await import('./src/baron.mjs');
+    const {elias} = await import('./src/elias.mjs');
+    const dialogue = createDialogue(createBaron());
+    const brie = {id: 'blonde-waitress', title: 'Waitress Brie'};
+    const topic = 'What do you think of Karl Curd?';
+    const find = label => [...document.querySelectorAll('#conversation-replies button, #conversation-advance button')]
+      .find(button => button.textContent === label);
+    const snapshot = () => [
+      document.getElementById('conversation-title').textContent,
+      document.getElementById('conversation-line').textContent
+    ];
+    dialogue.open(brie);
+    const boyfriendTopic = 'So, do you have a boyfriend?';
+    const locked = !find(topic) && !find(boyfriendTopic);
+    dialogue.open(brie);
+    const unlocked = Boolean(find(boyfriendTopic)) && !find(topic);
+    dialogue.open({...elias, welcome: true});
+    find('I refuse to recognise the legitimacy of this bourgeois establishment!').click();
+    dialogue.open(brie);
+    const exclusive = !find(boyfriendTopic);
+    const exitLast = document.querySelector('#conversation-replies').lastElementChild
+      ?.textContent === "I'll leave you to it.";
+    find(topic).click();
+    const portrait = document.getElementById('conversation-npc');
+    const brieReply = [...snapshot(), portrait.dataset.portrait, portrait.dataset.expression];
+    find('I love him too!').click();
+    find('Continue →').click();
+    find("No! I don't love him romantically. I just admire him.").click();
+    find('Continue →').click();
+    find('Continue →').click();
+    find("He's my hero!").click();
+    find('No, not really.').click();
+    const referralLine = snapshot();
+    dialogue.open({id: 'lin-waitress', title: 'Waitress Lin'});
+    find('Excuse me, are you Lin?').click();
+    const linReply = snapshot();
+    dialogue.open(brie);
+    const consumed = !find(topic);
+    dialogue.dismiss();
+    return {locked, unlocked, exclusive, exitLast, brieReply, consumed, referralLine, linReply};
+  })()`);
+  assert.deepEqual(brieLines, {
+    locked: true, unlocked: true, exclusive: true, exitLast: true,
+    brieReply: ['Waitress Brie', 'Oh, I love him!', 'blonde-waitress', 'lovestruck'], consumed: true,
+    referralLine: ['Waitress Brie', "Have you spoken to Lin? She's single, you know!"],
+    linReply: ['Waitress Lin', 'Yes, sir. Can I help you?']
+  });
+
+  const waitForPortrait = `async element => {
+    for (let attempt = 0; attempt < 150; attempt++) {
+      if (element.dataset.paintedPortrait && element.dataset.paintedPortrait === element.dataset.requestedPortrait) return;
+      await new Promise(resolve => setTimeout(resolve, 30));
+    }
+    throw new Error('Portrait did not paint: ' + element.dataset.requestedPortrait);
+  }`;
+
+  const attribution = await evaluate(`(async () => {
+    const {createDialogue} = await import('./src/dialogue.mjs');
+    const {createBaron} = await import('./src/baron.mjs');
+    const {elias} = await import('./src/elias.mjs');
+    const {bartender} = await import('./src/creamery.mjs');
+    const dialogue = createDialogue(createBaron());
+    const snapshot = () => [
+      document.getElementById('conversation-title').textContent,
+      document.getElementById('conversation-line').textContent,
+      document.getElementById('conversation').dataset.speakingSide,
+      document.getElementById('conversation-player').nextElementSibling.textContent,
+      document.getElementById('conversation-speaker').textContent,
+      document.getElementById('conversation-npc').dataset.portrait
+    ];
+    const click = label => [...document.querySelectorAll('#conversation-replies button, #conversation-advance button')]
+      .find(button => button.textContent === label).click();
+    const pipe = {id: 'pipe', title: 'Pipe'};
+    dialogue.open(pipe);
+    click("Sorry! I didn't notice the sign.");
+    document.getElementById('conversation-close').click();
+    dialogue.open(pipe);
+    click("My name's Pip. What's yours?");
+    const other = snapshot();
+    dialogue.dismiss();
+
+    dialogue.open(bartender);
+    document.getElementById('conversation-close').click();
+    click('What?');
+    click('Continue →');
+    const guest = snapshot();
+    dialogue.dismiss();
+    dialogue.open({id: 'martini-waiter', title: 'Waiter Sterling'});
+    const pipOptions = () => [
+      [...document.querySelectorAll('#conversation-replies button')].map(button => button.textContent),
+      document.querySelectorAll('#conversation-advance button').length
+    ];
+    const pipArt = () => document.querySelector('#conversation-player canvas').toDataURL();
+    click('Do all guests pay for milk?');
+    const firstPipOptions = pipOptions();
+    const firstPipArt = pipArt();
+    const membershipOpening = snapshot().slice(0, 2);
+    const npc = document.getElementById('conversation-npc');
+    const waitForPaint = ${waitForPortrait};
+    await waitForPaint(npc);
+    const membershipPortrait = npc.dataset.paintedPortrait;
+    const firstPose = getComputedStyle(npc, '::before').transform;
+    click('Why?');
+    const membershipReply = snapshot().slice(0, 2);
+    await waitForPaint(npc);
+    const secondPose = getComputedStyle(npc, '::before').transform;
+    const rotatesSameExpression = npc.dataset.expression === 'attentive'
+      && membershipPortrait.endsWith('/martini-waiter-portrait.webp')
+      && npc.dataset.paintedPortrait.endsWith('/martini-waiter-portrait-facial.webp')
+      && firstPose === secondPose;
+    const avoidsRepeat = pipArt() !== firstPipArt;
+    const secondPipOptions = pipOptions();
+    click('How much does membership cost?');
+    const membershipPrice = snapshot().slice(0, 2);
+    dialogue.dismiss();
+    const eliasArt = async () => {
+      await waitForPaint(npc);
+      return npc.style.getPropertyValue('--portrait-image');
+    };
+    dialogue.open(elias);
+    const firstEliasArt = await eliasArt();
+    dialogue.dismiss();
+    dialogue.open(bartender);
+    dialogue.dismiss();
+    dialogue.open(elias);
+    const secondEliasArt = await eliasArt();
+    const alternate = new Image();
+    alternate.src = secondEliasArt.slice(4, -1);
+    await alternate.decode();
+    const eliasRotates = firstEliasArt.endsWith('/current-smile.webp)')
+      && secondEliasArt.endsWith('/current-smile-alt.webp)')
+      && npc.dataset.expression === 'current-smile';
+    dialogue.dismiss();
+    return {other, guest, membershipOpening, membershipReply, membershipPrice, firstPipOptions, secondPipOptions, avoidsRepeat, eliasRotates, rotatesSameExpression};
+  })()`);
+  assert.deepEqual(attribution, {
+    other: ['Pipe', "Pip?! That's the stupidest name I've ever heard.", 'npc', 'Pip', 'Pipe', 'pipe'],
+    guest: ['Elias', 'He vants a tip.', 'npc', 'Pip', 'Elias', 'elias'],
+    membershipOpening: ['Waiter Sterling', 'Only those without a membership, sir.'],
+    membershipReply: ['Waiter Sterling', 'Our more affluent patrons prefer not to concern themselves with such trivial transactions.'],
+    membershipPrice: ['Waiter Sterling', 'Ten thousand coins, sir.'],
+    firstPipOptions: [['Why?'], 0],
+    secondPipOptions: [['How much does membership cost?'], 0],
+    avoidsRepeat: true, eliasRotates: true, rotatesSameExpression: true
+  });
+
+  const atlasArtwork = await evaluate(`(async () => {
+    const {createDialogue} = await import('./src/dialogue.mjs');
+    const {createBaron} = await import('./src/baron.mjs');
+    const dialogue = createDialogue(createBaron());
+    const guard = {id: 'guard', title: 'Bull Guard', posted: true};
+    const npc = document.getElementById('conversation-npc');
+    const waitForPaint = ${waitForPortrait};
+    const capture = async () => {
+      dialogue.open(guard);
+      await waitForPaint(npc);
+      const result = [npc.dataset.expression, npc.style.getPropertyValue('--portrait-position'),
+        getComputedStyle(npc, '::before').backgroundImage];
+      dialogue.dismiss();
+      return result;
+    };
+    return [await capture(), await capture(), await capture()];
+  })()`);
+  assert.equal(atlasArtwork[0][0], 'deadpan');
+  assert.deepEqual(atlasArtwork[0].slice(0, 2), atlasArtwork[1].slice(0, 2));
+  assert.match(atlasArtwork[0][2], /portraits\.webp/);
+  assert.match(atlasArtwork[1][2], /portraits-facial\.webp/);
+  assert.deepEqual(atlasArtwork[0], atlasArtwork[2]);
+
+  const professorPortraits = await evaluate(`(async () => {
+    const {createDialogue} = await import('./src/dialogue.mjs');
+    const {professor} = await import('./src/professor.mjs');
+    const dialogue = createDialogue();
+    const portrait = document.getElementById('conversation-npc');
+    const waitForPaint = ${waitForPortrait};
+    const capture = async () => {
+      await waitForPaint(portrait);
+      const image = new Image();
+      image.src = portrait.style.getPropertyValue('--portrait-image').slice(4, -1);
+      await image.decode();
+      return [portrait.dataset.expression, new URL(image.src).pathname.split('/').pop()];
+    };
+    const click = label => [...document.querySelectorAll('#conversation-replies button, #conversation-advance button')]
+      .find(button => button.textContent === label).click();
+    dialogue.open(professor);
+    const firstThinking = await capture();
+    click('My name is Pip.');
+    const originalDecode = Image.prototype.decode;
+    let releaseSmirk;
+    const smirkDelay = new Promise(resolve => { releaseSmirk = resolve; });
+    Image.prototype.decode = function () {
+      const decoded = originalDecode.call(this);
+      return this.src.endsWith('/professor/self-assured-smirk-alt.webp')
+        ? Promise.all([decoded, smirkDelay]) : decoded;
+    };
+    click("And what's your name?");
+    const firstSmirk = await capture();
+    click("That's quite a long name.");
+    const heldSmirk = portrait.dataset.paintedPortrait.endsWith('/professor/self-assured-smirk.webp')
+      && document.getElementById('conversation-line').textContent === 'Naturally. We can afford the additional syllables.';
+    releaseSmirk();
+    Image.prototype.decode = originalDecode;
+    const secondSmirk = await capture();
+    click('Can I just call you Professor?');
+    click('Continue →');
+    let releaseCondescending;
+    const condescendingDelay = new Promise(resolve => { releaseCondescending = resolve; });
+    let condescendingDecode;
+    Image.prototype.decode = function () {
+      const decoded = originalDecode.call(this);
+      if (this.src.endsWith('/professor/condescending-alt.webp')) {
+        condescendingDecode = Promise.all([decoded, condescendingDelay]);
+        return condescendingDecode;
+      }
+      return decoded;
+    };
+    click('Can I have some money?');
+    click('Continue →');
+    click('Continue →');
+    const secondThinking = await capture();
+    releaseCondescending();
+    await condescendingDecode;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    Image.prototype.decode = originalDecode;
+    const ignoredLatePortrait = Boolean(condescendingDecode) && portrait.dataset.paintedPortrait.endsWith('/professor/thinking-alt.webp');
+    click('Continue →');
+    click('I suppose that makes sense.');
+    click('Well, yes.');
+    const thirdThinking = await capture();
+    dialogue.dismiss();
+    return [firstThinking, secondThinking, thirdThinking, firstSmirk, secondSmirk, heldSmirk, ignoredLatePortrait];
+  })()`);
+  assert.deepEqual(professorPortraits, [
+    ['thinking', 'thinking.webp'], ['thinking', 'thinking-alt.webp'], ['thinking', 'thinking-alt-2.webp'],
+    ['self-assured-smirk', 'self-assured-smirk.webp'], ['self-assured-smirk', 'self-assured-smirk-alt.webp'], true, true
+  ]);
+
+  for (const [choice, expected, mood, pipMood] of [
+    ['Even worse!', 'Only to those in debt, Master Pip.', 'self-assured-smirk', 'alarmed'],
+    ['Oh, phew.', 'Your relief may be premature.', 'devious', 'happy'],
+    ['Why do you dress like that?', 'I find that a suitably ominous appearance encourages prompt repayment of outstanding debts, Master Pip.', 'self-assured-smirk', 'thinking']
+  ]) {
+    await send('Page.navigate', {url: entry.href});
+    await waitFor("!document.getElementById('conversation')?.hidden && document.getElementById('conversation-title')?.textContent === 'Elias'", 'Elias welcome did not open');
+    const click = async label => {
+      assert.ok(await evaluate(`[...document.querySelectorAll('#conversation-replies button, #conversation-advance button')]
+        .some(button => { if (button.textContent !== ${JSON.stringify(label)}) return false; button.click(); return true; })`), 'Missing response ' + label);
+    };
+    await click('BAH! A VAMPIRE!');
+    assert.deepEqual(await evaluate(`[
+      document.getElementById('conversation-speaker').textContent,
+      document.getElementById('conversation-line').textContent,
+      document.getElementById('conversation-npc').dataset.expression,
+      document.getElementById('conversation-player').dataset.expression.split(':')[0]
+    ]`), ['Elias', 'Accountant, Master Pip. Accountant.', 'insulted', 'alarmed']);
+    assert.ok(await evaluate(`[...document.querySelectorAll('#conversation-replies button')].some(button => button.textContent === ${JSON.stringify(choice)})`));
+    await click(choice);
+    assert.deepEqual(await evaluate(`[
+      document.getElementById('conversation-speaker').textContent,
+      document.getElementById('conversation-line').textContent,
+      document.getElementById('conversation-npc').dataset.expression,
+      document.getElementById('conversation-player').dataset.expression.split(':')[0]
+    ]`), ['Elias', expected, mood, pipMood]);
+    await click('Continue →');
+    assert.equal(await evaluate("document.getElementById('conversation-line').textContent"),
+      'His Excellency, ze Milk Baron, has taken a most considerable interest in you. Your activism at Milk University has not gone unnoticed.');
+  }
   for (const development of [false, true]) {
     const url = new URL(development ? 'dev/' : './', entry);
+    assert.ok(!events.some(({method, params}) => method === 'Runtime.exceptionThrown'
+      && JSON.stringify(params).includes('Pip dialogue must be a response button')),
+    'Pip dialogue appeared in a panel before navigation');
     events.length = 0;
     await send('Emulation.setDeviceMetricsOverride', development
       ? {width: 390, height: 844, deviceScaleFactor: 1, mobile: true}
@@ -51,7 +402,8 @@ try {
         .some(button => { if (button.textContent !== ${JSON.stringify(label)}) return false; button.click(); return true; })`);
       assert.ok(clicked, 'Missing choice ' + label + ' at ' + url);
     };
-    for (const label of ['Someone has to stand up for the working class!', 'A HUNDRED MILK TOKENS?!',
+    const activism = development ? 'The means of milk production belong to the workers!' : 'Someone has to stand up for the working class!';
+    for (const label of [activism, 'A HUNDRED MILK TOKENS?!',
       'What sort of game?', "Wait. You're giving me money because I owe you money?", "THAT'S SLAVERY!", "I didn't do it!"]) {
       for (let step = 0; step < 4 && await evaluate('Boolean(document.querySelector("#conversation-advance button"))'); step++) {
         await clickChoice('Continue →');
@@ -61,6 +413,28 @@ try {
     await clickChoice('Continue →');
     assert.ok(await evaluate(`[...document.querySelectorAll('#conversation-replies button')]
       .every(button => button.textContent !== "I didn't do it!")`), 'The one-time question should disappear');
+    await clickChoice('What is this place?');
+    await clickChoice('Continue →');
+    await clickChoice('Continue →');
+    const profitabilityChoices = [
+      'I thought the Milk Baron made his money from milk?',
+      'Pleasure, amusement and an abundance of milk? I like the sound of this place.',
+      'All this extravagance while millions are left with empty milk bottles?'
+    ];
+    const communistCriticism = 'Pleasure for the bourgeoisie, misery for the working cow!';
+    if (development) profitabilityChoices.push(communistCriticism);
+    assert.deepEqual(await evaluate('[...document.querySelectorAll("#conversation-replies button")].map(button => button.textContent)'),
+      profitabilityChoices, 'Profitability choices should reflect the active disposition');
+    await clickChoice(development ? communistCriticism : profitabilityChoices[2]);
+    if (development) await clickChoice('Continue →');
+    await clickChoice('Continue →');
+    assert.deepEqual(await evaluate(`[
+      [...document.querySelectorAll('#conversation-replies button')].some(button => button.textContent === 'What is this place?'),
+      [...document.querySelectorAll('#conversation-replies button')].some(button => button.textContent === 'LONG LIVE THE REVOLUTION!')
+    ]`), [false, development], 'The question should be consumed and the disposition should be preserved');
+    assert.equal(await evaluate(`[...document.querySelectorAll('#conversation-replies button')]
+      .find(button => button.textContent === 'I have no more questions.')?.classList.contains('conversation-exit')`),
+    true, 'The final welcome choice should use the standard conversation exit appearance');
     await clickChoice('I have no more questions.');
     await evaluate('document.getElementById("conversation-close").click()');
     assert.ok(await evaluate(`document.getElementById('conversation').hidden

@@ -1,3 +1,4 @@
+import {installPipDialogueCheck} from './pip-dialogue-check.mjs';
 import {clubSightLines} from '../src/club-sight-lines.mjs';
 import {milkCalls} from '../src/milk-service.mjs';
 import {staffIds} from '../src/staff.mjs';
@@ -76,6 +77,8 @@ async function activate(heading, withButton = false) {
     assert.equal(await evaluate("document.getElementById('conversation').hidden"), true);
     assert.equal(await evaluate("document.getElementById('heading')"), null);
   } else {
+    assert.equal(await evaluate("document.getElementById('conversation').hidden"), false,
+      `Expected ${heading} dialogue to open`);
     assert.equal(await evaluate("document.getElementById('conversation-title').textContent"), heading);
   }
 }
@@ -164,6 +167,16 @@ async function load(width, height, mobile, name, url = site) {
     assert.ok(assets.some(url => url.endsWith('/waiters/' + id + '-walk.webp')));
   }
   await frames(1);
+  // The Baron routes need the roaming Mystic to clear the path.
+  if (name === 'desktop' || name === 'mobile') await frames(240);
+  const departing = `(async () => Boolean((await import(
+    new URL('./src/elias.mjs', document.baseURI))).elias.departureSpeech))()`;
+  for (let attempt = 0; attempt < 60 && await evaluate(departing, true); attempt++) {
+    await frames(6);
+  }
+  assert.equal(await evaluate(departing, true), false, "Elias's departure should finish before movement");
+  // Later assertions measure ambient speech after the opening cutscene.
+  await evaluate("window.spokenLines.length = 0");
   if (process.env.SCREENSHOT_PREFIX) {
     const shot = await send('Page.captureScreenshot', {format: 'png'});
     await writeFile(`${process.env.SCREENSHOT_PREFIX}-${name}.png`, Buffer.from(shot.data, 'base64'));
@@ -173,6 +186,7 @@ async function load(width, height, mobile, name, url = site) {
 try {
   await send('Page.enable');
   await send('Runtime.enable');
+  await installPipDialogueCheck(send);
   // Drive the same game loop at 60 Hz without depending on key hold durations.
   await send('Page.addScriptToEvaluateOnNewDocument', {source: `
     // The complete asset roster now exceeds Chromium’s default 250-entry buffer.
@@ -405,10 +419,20 @@ try {
     const shot = await send('Page.captureScreenshot', {format: 'png'});
     await writeFile(`${process.env.SCREENSHOT_PREFIX}-guard-dialogue.png`, Buffer.from(shot.data, 'base64'));
   }
+  const npcArtwork = async () => {
+    await waitFor(`(() => {
+      const {paintedPortrait, requestedPortrait} = document.getElementById('conversation-npc').dataset;
+      return Boolean(paintedPortrait) && paintedPortrait === requestedPortrait;
+    })()`);
+    return evaluate("document.getElementById('conversation-npc').dataset.paintedPortrait");
+  };
   await reply('Are you a cow?', 'I am a guard.');
+  await expressions('thinking', 'deadpan');
+  const firstGuardArtwork = await npcArtwork();
   await reply('But you have horns.', 'I am a guard.');
-  // The greeting and first reply are deadpan. The third consecutive beat rotates to speaking.
-  await expressions('thinking', 'speaking');
+  // Both replies specify deadpan. Rotate the artwork while preserving that expression.
+  await expressions('thinking', 'deadpan');
+  assert.notEqual(await npcArtwork(), firstGuardArtwork);
   await closeConversation();
   await activate('Bull Guard');
   await reply("No, I don't have anything to report.", 'Then get out of my way!');
@@ -440,8 +464,8 @@ try {
   await activate('The Bartender');
   assert.equal(await evaluate("document.querySelectorAll('#conversation-replies button').length"), 6);
   assert.equal(await evaluate('document.getElementById("conversation-line").textContent'), "What'll it be? Milk?");
-  assert.ok(await evaluate(`getComputedStyle(document.getElementById('conversation-npc'),'::before')
-    .backgroundImage.includes('/dialogue/bartender/polite.webp')`));
+  await waitFor(`getComputedStyle(document.getElementById('conversation-npc'),'::before')
+    .backgroundImage.includes('/dialogue/bartender/polite.webp')`);
   if (process.env.SCREENSHOT_PREFIX) {
     const shot = await send('Page.captureScreenshot', {format: 'png'});
     await writeFile(`${process.env.SCREENSHOT_PREFIX}-bartender.png`, Buffer.from(shot.data, 'base64'));
@@ -457,8 +481,9 @@ try {
   await reply('A glass of whole milk, please.', '(Pip drinks the milk.) An excellent choice, sir. A timeless classic.');
   assert.equal(Number(await evaluate('document.getElementById("coin-count").textContent')), beforeDrink - 3);
   await closeConversation();
-  await hold('ArrowRight', 36);
+  // Step below the bartender's collider before crossing to the posted guard.
   await hold('ArrowDown', 14);
+  await hold('ArrowRight', 36);
   await activate('Bull Guard');
   const postedGreeting = 'If you have something to report, find one of the roving security officers';
   assert.equal(await evaluate('document.getElementById("conversation-line").textContent'), postedGreeting);
@@ -474,7 +499,7 @@ try {
   await closeConversation();
   await activate('Bull Guard');
   await reply('You look parched. Can I buy you a drink?', 'Oi! Wait, for real?');
-  await reply('Psych! Just kidding!', '(The guard strikes Pip with the butt of his rifle.) Piss off.');
+  await reply('Psych! Just kidding!', '(The guard strikes Pip with the butt of his rifle.) Plough off.');
   await closeConversation();
   await activate('Bull Guard');
   assert.equal(await evaluate('document.getElementById("conversation-line").textContent'), 'Come to apologise?');
@@ -488,10 +513,11 @@ try {
   await closeConversation();
   await hold('ArrowLeft', 170);
   await hold('ArrowDown', 1900);
-  // Detour east of the slot-machine bank before returning to the west wall.
-  await hold('ArrowRight', 45);
-  await hold('ArrowDown', 470);
-  await hold('ArrowLeft', 45);
+  // Back up before crossing the approach to the occupied slot seats.
+  await hold('ArrowUp', 30);
+  await hold('ArrowRight', 65);
+  await hold('ArrowDown', 510);
+  await hold('ArrowLeft', 65);
   assert.deepEqual(await evaluate('[window.mapScrollX, window.mapScrollY]'), [0, 2740]);
   assert.deepEqual(await evaluate(`(() => {
     const original = CanvasRenderingContext2D.prototype.drawImage;
@@ -517,6 +543,10 @@ try {
     const shot = await send('Page.captureScreenshot', {format: 'png'});
     await writeFile(`${process.env.SCREENSHOT_PREFIX}-southeast.png`, Buffer.from(shot.data, 'base64'));
   }
+  // Go around the live firing lanes before following the east wall north.
+  await hold('ArrowLeft', 175);
+  await hold('ArrowUp', 180);
+  await hold('ArrowRight', 175);
   await hold('ArrowUp', 1900);
   assert.deepEqual(await evaluate('[window.mapScrollX, window.mapScrollY]'), [1380, 0]);
   if (process.env.SCREENSHOT_PREFIX) {
@@ -535,8 +565,11 @@ try {
   assert.equal(await evaluate('document.getElementById("conversation-line").textContent'),
     "Shh! I'm trying to stay out of the Baron's way.");
   await reply("Hey, don't I know you?", "No. Don't talk to me.");
+  const firstMiloArtwork = await npcArtwork();
   await reply('Are you Milo, the milk activist?', 'Please leave me alone. Please go away. Your presence attracts the Baron.');
-  await expressions('thinking', 'sad');
+  // Milo keeps the authored worried expression through the introduction.
+  await expressions('thinking', 'worried');
+  assert.notEqual(await npcArtwork(), firstMiloArtwork);
   await reply('You ARE Milo!', '...');
   await reply('Continue', 'Okay, okay. Keep your voice down.');
   await reply("You're the reason I became an activist.", 'I apologise.');
@@ -624,14 +657,9 @@ try {
   await closeConversation();
 
   await load(1100, 950, false, 'waiter-roster');
-  const portraits = ['assets/dialogue/portraits.webp', ...staffIds.flatMap(id => {
-    const stem = 'assets/waiters/' + id;
-    return id === 'edmund-vale'
-      ? [stem + '-portrait.webp']
-      : [stem + '-portrait.webp', stem + '-empty-portrait.webp'];
-  })];
-  await waitFor(`${JSON.stringify(portraits)}.every(path =>
-    performance.getEntriesByName(new URL(path, location.href).href).length > 0)`);
+  assert.ok(await evaluate(`performance.getEntriesByName(
+    new URL('assets/waiters/martini-waiter-empty-portrait.webp', location.href).href).length === 0`),
+    'An offscreen staff portrait should not load at startup');
 
   await frames(480);
   for (const id of staffIds) {
@@ -641,12 +669,14 @@ try {
         || ('${id}' === 'edmund-vale' && ${row} === 0
           && frame.includes('/edmund-vale-vertical-walk.webp:'))).length >= 2`), id + ' animation row ' + row);
     }
-    assert.ok(await evaluate(`(async () => {
-      const image = new Image();
-      image.src = new URL('./assets/waiters/${id}-portrait.webp', location.href);
-      await image.decode();
-      return image.naturalWidth > 0;
-    })()`, true), id);
+    for (const suffix of id === 'edmund-vale' ? ['portrait'] : ['portrait', 'empty-portrait']) {
+      assert.ok(await evaluate(`(async () => {
+        const image = new Image();
+        image.src = new URL('./assets/waiters/${id}-${suffix}.webp', location.href);
+        await image.decode();
+        return image.naturalWidth > 0;
+      })()`, true), id + ' ' + suffix);
+    }
   }
 
   const waiterUrl = new URL(site);
@@ -655,8 +685,18 @@ try {
   await hold('ArrowUp', 20);
   await activate('Waiter Feta');
   assert.equal(await evaluate('document.getElementById("conversation-line").textContent'), 'Good evening. How may I assist you?');
-  assert.ok(await evaluate(`getComputedStyle(document.getElementById('conversation-npc'), '::before')
-    .backgroundImage.includes('/dialogue/expressions/male-waiter-welcoming.webp')`));
+  await waitFor(`getComputedStyle(document.getElementById('conversation-npc'), '::before')
+    .backgroundImage.includes('/dialogue/expressions/male-waiter-welcoming.webp')`);
+  const coinsBeforeMilk = Number(await evaluate('document.getElementById("coin-count").textContent'));
+  await reply('Could I have a glass of milk, please?', "Certainly, sir. That'll be ₥2.");
+  await reply('Yes, please.', 'Here you are, sir. Enjoy!');
+  assert.equal(Number(await evaluate('document.getElementById("coin-count").textContent')), coinsBeforeMilk - 2);
+  await closeConversation();
+  await activate('Waiter Feta');
+  assert.equal(await evaluate('document.getElementById("conversation-line").textContent'), 'Not now! Busy, busy, busy!');
+  await waitFor(`getComputedStyle(document.getElementById('conversation-npc'), '::before')
+    .backgroundImage.includes('/waiters/male-waiter-empty-portrait.webp')`);
+  assert.equal(await evaluate('document.querySelectorAll("#conversation-replies button").length'), 0);
   await closeConversation();
 
   const cleanerUrl = new URL(site);
@@ -664,9 +704,9 @@ try {
   await load(1100, 950, false, 'cleaner', cleanerUrl.href);
   await hold('ArrowUp', 20);
   await activate('Edmund Skim');
-  assert.equal(await evaluate('document.getElementById("conversation-line").textContent'), 'Pip: Hey, I recognise you!');
-  assert.ok(await evaluate(`getComputedStyle(document.getElementById('conversation-npc'), '::before')
-    .backgroundImage.includes('/waiters/edmund-vale-portrait.webp')`));
+  assert.ok(await evaluate(`[...document.querySelectorAll('#conversation-replies button')].some(button => button.textContent === 'Hey, I recognise you!')`));
+  await waitFor(`getComputedStyle(document.getElementById('conversation-npc'), '::before')
+    .backgroundImage.includes('/waiters/edmund-vale-portrait.webp')`);
   if (process.env.SCREENSHOT_PREFIX) {
     const shot = await send('Page.captureScreenshot', {format: 'png'});
     await writeFile(`${process.env.SCREENSHOT_PREFIX}-cleaner-dialogue.png`, Buffer.from(shot.data, 'base64'));

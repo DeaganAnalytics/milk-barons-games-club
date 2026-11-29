@@ -23,6 +23,24 @@ Use this guide before changing a game system. Read the nearest existing example,
 4. For a reward, use the existing action and state APIs. `enterAction` runs when a node is shown. Closing can dispatch a node action or an explicit `exitAction`. Verify payment timing and replay prevention. Never duplicate a reward in both callbacks.
 5. For a focused check, use `node --test --test-isolation=none --test-name-pattern='lifeguard|Mystic' tests/game.test.mjs` or `node --test --test-isolation=none tests/curdist-interview.test.mjs`. Then run **`npm test`**. Open and close the affected conversation in a browser if the change involves controls, attribution, or effects.
 
+#### Dialogue handoff format
+
+Give each spoken beat its own speaker, portrait ID and exact text. Specify player choices separately, with their destination and any gate or effect. Show every Pip line as a response button, even when it is the only choice. Selecting it advances to the next beat.
+
+```text
+Interaction: Pipe / name
+Choice: My name's Pip. What's yours?
+  Player portrait: thinking
+  Next: pipe-reacts
+Beat: pipe-reacts
+  Speaker: Pipe
+  Portrait: disgusted
+  Text: Pip?! That's the stupidest name I've ever heard.
+  Next: name-response-choices
+```
+
+In code, give a scripted Pip line `speaker: 'Pip'` and `playerMood` so the dialogue controller can offer it as a response button. For a visiting NPC, set `character` to the portrait registry ID and `mood` to its expression. Set `speaker` as well if the scene needs a particular caption. Use `direction` or `speaker: 'Narrator'` for narration. Keep speaker prefixes out of `text`. For lies, put `[Lie]` on the choice label and specify the effect separately.
+
 ### Portraits
 
 Find the exact character and mood in `src/dialogue.mjs` and the character's dialogue module. The first configured mood is the default. Unsupported moods can fall back and repeated expressions can rotate. A tray, injury, lipstick or another state can select different artwork. Distinguish the requested mood from the ultimately rendered asset. Use the asset conventions already in place. Update creative annotations where the artwork warrants it, then regenerate the exports with `npm run creative -- --zip`. Run `npm test`, and check representative dialogue and state variants at desktop and mobile sizes.
@@ -36,3 +54,5 @@ Reuse the NPC's existing state and update loop. Keep ambient speech separate fro
 Luna is suitable for supplied-text edits, adding choices using an established pattern, adjusting explicit portrait IDs, adding focused tests, and changing NPC settings with a clear existing example. Provide the exact implementation files, state changes and a runnable test. Review its diff for unrelated changes.
 
 Use a stronger model for cross-character state, multi-step or concurrent rewards, collision geometry, new persistence or save migrations, deployment changes, and browser failures with unclear causes. Treat unexplained test failures or uncertain intent as review points. Record the failing command and expected player behaviour before proposing an assertion change.
+
+The GitHub Actions browser and creative export jobs use the same pinned Chrome for Testing headless shell on Ubuntu 24.04. Update the shared setup step in `.github/workflows/tests.yml` when changing Chromium versions and verify both jobs on the PR. For a local browser override, set `CHROMIUM` to the executable path. When startup fails, check the reported executable, debugger endpoint, and browser logs before investigating gameplay assertions.

@@ -15,7 +15,7 @@ import {drawGuestRopes} from './guest-escort.mjs';
 import {createDancerSpeech, dancers, drawDancer} from './dancers.mjs';
 import {danceLayers, danceLyric, drawBaronDance, drawDanceBooth, drawDanceFloor} from './dance-floor.mjs';
 import {bartender, creameryHatch, drunkGuardSpeech} from './creamery.mjs';
-import {attendantGlassPose, drawAttendantMilk, drawEmptyServiceGlass, drawMilkAction, drawMilkShards, usesMilkArm} from './milk-service-art.mjs';
+import {attendantGlassPose, drawAttendantMilk, drawEmptyServiceGlass, drawMilkAction, drawMilkShards, drawPipePour, usesMilkArm} from './milk-service-art.mjs';
 import {partySpeech, refillProgress} from './party-chatter.mjs';
 import {drawGuestRefill, drawPartyGuest, partyGuests} from './party-guests.mjs';
 import {drawPip} from './pip-art.mjs';
@@ -285,7 +285,7 @@ function drawBartender(ctx, sprite, elapsed) {
   ctx.drawImage(sprite, x, sill - bustHeight, width * 82 / 384, bustHeight);
 }
 
-export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, hasLinLeft = () => false) {
+export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, hasLinLeft = () => false, onJadeCowGuardHeard = () => {}) {
   let seenCowGuard = false;
   const danceGuardIndex = dancers.findIndex(dancer => dancer.id === 'guard');
   const ctx = canvas.getContext('2d');
@@ -349,6 +349,7 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
   const professorSpeech = createProfessorSpeech();
   let world;
   return (player, baron, milo, guards, cameraX, cameraY, elapsed, staff = [], milkScene = null, chatter = null, guestEscort = null, ropeWarning = null, gateGuard = null, milkPool = idlePool, milkBalloon = null, attendantMilk = null, rangeFall = null) => {
+    if (!isOnscreen(dancers.find(dancer => dancer.id === 'jade'), cameraX, cameraY)) onJadeCowGuardHeard(false);
     ctx.clearRect(0, 0, ROOM_WIDTH, ROOM_HEIGHT);
     if (world || hallImages.every(isReady)) {
       world ??= composeHall(hallArt);
@@ -398,7 +399,15 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
     const ropeScene = ropeWarning?.scene;
     const pipFalling = ropeScene?.phase === 'fall' || ropeScene?.phase === 'over';
     const actors = [
-      {depth: player.y + 22, draw: () => rangeFall || pipFalling ? drawPipFall(ctx, player, rangeFall ?? ropeScene, drawPip) : drawPip(ctx, player, elapsed, milkBalloon && !milkBalloon.attendant && !milkBalloon.guard ? milkBalloonHand(milkBalloon, player) : null)},
+      {depth: player.y + 22, draw: () => rangeFall || pipFalling ? drawPipFall(ctx, player, rangeFall ?? ropeScene, drawPip) : (() => {
+        ctx.save();
+        ctx.globalAlpha *= player.diveOpacity ?? 1;
+        ctx.translate(player.x, player.y);
+        ctx.rotate(player.diveRotation ?? 0);
+        ctx.translate(-player.x, -player.y);
+        drawPip(ctx, player, elapsed, milkBalloon && !milkBalloon.attendant && !milkBalloon.guard ? milkBalloonHand(milkBalloon, player) : null);
+        ctx.restore();
+      })()},
       {depth: baron.y + 34, draw: () => {
         if (dancing) drawBaronDance(ctx, baronDancePose, baron, elapsed);
         else drawBaron(ctx, animateBaronArm ? milkPose : baronFrames[baron.facing], fallback, baron, elapsed);
@@ -521,7 +530,7 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
       const sprite = member.withoutMilk || usingBottle ? emptySprites[member.id] : staffSprites[member.id];
       actors.push({depth: member.y + 20, draw: () => {
         drawStaff(ctx, sprite, member, elapsed, skimVertical);
-        if (member.emptyServiceGlass) drawEmptyServiceGlass(ctx, member);
+        if (member.emptyServiceGlass && member.pipePour == null) drawEmptyServiceGlass(ctx, member);
       }});
     }
     partyGuests.forEach((guest, index) => {
@@ -549,9 +558,18 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
     });
     actors.sort((first, second) => first.depth - second.depth);
     for (const actor of actors) actor.draw();
+    const pipeServer = staff.find(member => member.pipePour != null);
+    if (pipeServer) drawPipePour(ctx, pipeServer);
     if (milkPoseAttendant) drawAttendantMilk(ctx, attendantMilk, milkPoseAttendant);
     if (milkScene) drawMilkAction(ctx, milkScene, baron, animateBaronArm);
     if (pouring) drawGuestRefill(ctx, partyGuests[refill.guest], partySprites[refill.guest], refill.server, progress);
+    if (player.invitationDance) { ctx.restore(); return; }
+    if (player.diving) {
+      drawSpeech(ctx, "Don't let that peasant lay a finger on my bare aristocratic body!", 1,
+        MILK_POOL.x + 130, MILK_POOL.y - 35, MILK_POOL.y - 8, cameraX, cameraY);
+      ctx.restore();
+      return;
+    }
     if (danceVisible) {
       const lyric = danceLyric(elapsed);
       if (lyric.x >= cameraX && lyric.x <= cameraX + ROOM_WIDTH
@@ -564,8 +582,17 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
       if (speech && (!speech.dancer || isReady(dancerSprites[dancers.indexOf(speech.dancer)]))
           && speech.x >= cameraX && speech.x <= cameraX + ROOM_WIDTH
           && speech.feetY >= cameraY && speech.headY <= cameraY + ROOM_HEIGHT) {
+        if (speech.dancer?.id === 'jade' && speech.text === 'That cow guard is kind of cute!!') onJadeCowGuardHeard(true);
         drawSpeech(ctx, speech.text, speech.opacity, speech.x, speech.headY, speech.feetY, cameraX, cameraY);
       }
+    }
+    for (const member of staff) {
+      if (member.departureSpeech && member.walking) {
+        drawSpeech(ctx, member.departureSpeech, 1, member.x, member.y - 65, member.y + 20, cameraX, cameraY);
+      }
+    }
+    if (elias.departureSpeech && isReady(eliasArt)) {
+      drawSpeech(ctx, elias.departureSpeech, 1, elias.x, eliasFeet - eliasHeight, eliasFeet, cameraX, cameraY);
     }
     if (baron.speech && !isBaronDancing(baron)) {
       drawSpeech(ctx, baron.speech.text, speechOpacity(baron, cameraX, elapsed, cameraY),

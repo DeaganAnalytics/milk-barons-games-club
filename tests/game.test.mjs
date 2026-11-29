@@ -467,7 +467,7 @@ test('milk service waits for eligible time and calls the closest server with mil
   assert.equal(baron.speech.text, milkCalls.at(-1));
 });
 
-test('server delivers and refills offscreen, then Skim clears the glass and restarts the clock', () => {
+test('server visits Pipe for a replacement glass after delivering milk to the Baron', async () => {
   const baron = createBaron();
   const service = createMilkService();
   const server = {x: baron.x + 160, y: baron.y + 8, radius: 14, walkTime: 0};
@@ -488,8 +488,17 @@ test('server delivers and refills offscreen, then Skim clears the glass and rest
   assert.equal(service.remaining, 45);
   assert.equal(cleaner.serviceDuty, false);
   assert.equal(server.withoutMilk, true);
+  assert.equal(server.emptyServiceGlass, false, 'The Baron keeps the glass until he throws it');
   updateMilkService(service, baron, staff, [], {x: 1000, y: 0}, 25, 0.05, false);
+  assert.equal(server.withoutMilk, true, 'Leaving the camera cannot refill a glass');
+  const {pipeHatch} = await import('../src/room.mjs');
+  for (let frame = 1; frame <= 1800 && server.withoutMilk; frame++) {
+    updateStaff([server], createPlayer(), baron, [], frame * 0.05, 0.05, () => 0);
+  }
   assert.equal(server.withoutMilk, false);
+  assert.equal(server.emptyServiceGlass, false);
+  assert.equal(server.y, pipeHatch.y);
+  assert.ok(Math.abs(server.x - pipeHatch.x) <= 34);
 });
 
 
@@ -545,15 +554,16 @@ test('party guests shuffle whole conversations and refill both glasses after eve
   const camera = {x: WEST_EDGE, y: SOUTH_EDGE - ROOM_HEIGHT};
   const busyServer = {x: WEST_EDGE + 111, y: SOUTH_TRIM_Y - 79, serviceDuty: true};
   const server = {x: WEST_EDGE + 200, y: SOUTH_TRIM_Y - 100, radius: 14, walkTime: 0};
+  const servers = [server, {...server, x: server.x + 45}, {...server, x: server.x + 90}];
   const baron = createBaron();
   const greetings = [];
   let lastText;
   let elapsed = 0;
   let refills = 0;
-  let sawSecondGlass = false;
+  let currentServer = null;
   const tick = (view = camera) => {
     elapsed += 0.05;
-    updatePartyChatter(chatter, view, [busyServer, server], baron, [], elapsed, 0.05, () => 0.5);
+    updatePartyChatter(chatter, view, [busyServer, ...servers], baron, [], elapsed, 0.05, () => 0.5);
   };
 
   for (let i = 0; i < 40; i++) tick({x: 0, y: 0});
@@ -566,20 +576,23 @@ test('party guests shuffle whole conversations and refill both glasses after eve
     if (chatter.refill) {
       assert.equal(chatter.completed, 4);
       assert.equal(speech, null);
-      assert.equal(chatter.refill.server, server);
-      assert.equal(server.serviceDuty, true);
+      currentServer = chatter.refill.server;
+      assert.equal(currentServer, servers[refills]);
+      assert.equal(currentServer.serviceDuty, true);
       if (chatter.refill.guest === 1) {
         assert.equal(chatter.milk[0], 0.85);
         assert.ok(chatter.milk[1] < 0.85);
-        sawSecondGlass = true;
       }
-    } else if (sawSecondGlass && !refills) {
-      assert.equal(server.serviceDuty, false);
+    } else if (currentServer) {
+      assert.equal(currentServer.serviceDuty, false);
+      assert.equal(currentServer.withoutMilk, true);
+      assert.equal(currentServer.emptyServiceGlass, true);
+      currentServer = null;
       assert.deepEqual(chatter.milk, [0.85, 0.85]);
       refills++;
     }
   }
-  assert.equal(refills, 1);
+  assert.equal(refills, 3);
   assert.equal(new Set(greetings.slice(0, 12)).size, 12);
   assert.equal(greetings.length, 13);
   assert.notEqual(greetings[11], greetings[12]);
@@ -647,14 +660,14 @@ test('the Baron follows Pip to the dance stop and only dances after arrival', ()
 });
 
 test('one randomly chosen dance-floor character says one line every 15 seconds', () => {
-  const rolls = [0, 0.99, 0.26, 0, 0.51, 0.99, 0.7, 0.99];
+  const rolls = [0, 0.99, 0.26, 0, 0.51, 0.99, 0.7, 0.3];
   const speechAt = createDancerSpeech(() => rolls.shift());
   assert.equal(speechAt(14.9), null);
   for (const [time, id, line] of [
     [15, 'mascot', 'Milk my cow! Milk her now!'],
     [30, 'coral', 'I like to PARTAY!'],
     [45, 'jade', 'That cow guard is kind of cute!!'],
-    [60, 'guard', 'God bless the Baron!']
+    [60, 'guard', 'The Great Cow bless the Baron!']
   ]) {
     const first = speechAt(time + 0.5);
     assert.equal(first.dancer.id, id);
@@ -663,6 +676,29 @@ test('one randomly chosen dance-floor character says one line every 15 seconds',
     assert.equal(speechAt(time + 5), null);
   }
   assert.equal(rolls.length, 0);
+});
+
+test('Off-Duty Bull Guard rotates the new greetings and overhead lines', async () => {
+  const {createDancerConversation} = await import('../src/dancer-dialogue.mjs');
+  const open = createDancerConversation();
+  for (let i = 0; i < 15; i++) open('dancer-guard');
+  for (const text of [
+    'Look at these mooves! Light on my hooves!',
+    'Finest specimen on the dance floor!',
+    'Not bad for a big fella, eh?',
+    "MOOOOOO! That's my singing voice!",
+    "Careful, little fella. Don't get trampled!"
+  ]) {
+    const greeting = open('dancer-guard');
+    assert.equal(greeting.text, text);
+    assert.ok(['happy', 'excited', 'laughing'].includes(greeting.mood));
+  }
+
+  const rolls = [0.7, 0.99];
+  const speechAt = createDancerSpeech(() => rolls.shift());
+  const speech = speechAt(75.5);
+  assert.equal(speech.dancer.id, 'guard');
+  assert.equal(speech.text, "Careful, little fella. Don't get trampled!");
 });
 
 test('the Baron pauses his milk countdown and joins the remarks while dancing', () => {
@@ -957,9 +993,10 @@ test('the snorkel touches alternate swimmers and reaches an edge between touches
     if (speech.x === lifeguard.x && speech.y === lifeguard.y) guardRemarks.add(speech.text);
   }
   assert.ok(firstHit > 1, 'the first pursuit should take longer');
-  assert.equal(guardRemarks.size, 10);
-  assert.equal([...guardRemarks][0], 'God, I love this job.');
-  assert.equal([...guardRemarks].at(-1), 'What happens in the milk pool stays in the milk pool.');
+  assert.equal(guardRemarks.size, 17);
+  assert.equal([...guardRemarks][0], 'NO STAMPEDING AROUND THE POOL!');
+  assert.ok(guardRemarks.has('Some days I reckon I\'d be better off in a paddock.'));
+  assert.ok(guardRemarks.size >= 10, 'the ordinary lifeguard pool continues through its full rotation');
   assert.deepEqual(hits.slice(0, 4), [0, 1, 0, 1]);
   assert.deepEqual(edges.slice(0, 4), [-204, 204, -204, 204]);
   assert.ok(heard.has("You're certainly an enthusiastic swimmer!"));
@@ -995,9 +1032,9 @@ test('pool clothing is reachable, and each theft changes the pile and starts the
   }
   assert.deepEqual(poolClothingDialogue.replies.map(choice => choice.next?.selection ?? null), ['women', 'man', 'all', null]);
   for (const [selection, left, line] of [
-    ['women', 'man', 'Good heavens! Where are my clothes?!'],
+    ['women', 'man', 'Merciful milk! Where are my clothes?!'],
     ['man', 'women', "Sir, I'm going to need you to remain in the pool."],
-    ['all', null, 'Good heavens! Where are my clothes?!']
+    ['all', null, 'Merciful milk! Where are my clothes?!']
   ]) {
     const pool = createMilkPool();
     assert.equal(takePoolClothing(pool, selection, 10), true);
@@ -1005,7 +1042,7 @@ test('pool clothing is reachable, and each theft changes the pile and starts the
     assert.equal(remainingClothing[pool.stolenClothing], left);
     pool.remaining = 0;
     updateMilkPool(pool, 69.99, 0.01, () => 0);
-    assert.equal(milkPoolSpeech(pool, 69.99).text, 'God, I love this job.');
+    assert.equal(milkPoolSpeech(pool, 69.99).text, 'NO STAMPEDING AROUND THE POOL!');
     updateMilkPool(pool, 70, 0.01, () => 0);
     assert.equal(milkPoolSpeech(pool, 70).text, line);
   }
@@ -1304,9 +1341,8 @@ test('the Commissioner is reachable, greets Pip once, and has three ways to end 
   assert.deepEqual([...moods].sort(), [...commissionerMoods].sort());
 });
 
-test('the attendant drinks once a minute from a free server who refills offscreen', async () => {
+test('the attendant drinks once a minute and returns an empty glass to the server', async () => {
   const {createAttendantMilk, updateAttendantMilk} = await import('../src/attendant-milk.mjs');
-  const {serviceStaffOnscreen} = await import('../src/milk-service.mjs');
   const {pilloryAttendant} = await import('../src/pillory.mjs');
   const baron = createBaron();
   const camera = {x: cameraLeft(pilloryAttendant.x), y: cameraTop(pilloryAttendant.y)};
@@ -1330,15 +1366,11 @@ test('the attendant drinks once a minute from a free server who refills offscree
   for (let frame = 0; frame < 900 && service.scene; frame++) {
     phases.add(service.scene.phase);
     updateAttendantMilk(service, baron, staff, [], camera, 1 / 60);
-    if (service.scene?.phase === 'leave') {
-      assert.ok(server.emptyServiceGlass && server.withoutMilk && server.serviceDuty);
-    }
   }
-  assert.deepEqual([...phases], ['delivery', 'handoff', 'drink', 'returnGlass', 'leave']);
+  assert.deepEqual([...phases], ['delivery', 'handoff', 'drink', 'returnGlass']);
   assert.equal(service.scene, null);
-  assert.equal(serviceStaffOnscreen(server, camera), false);
-  assert.equal(server.withoutMilk, false);
-  assert.equal(server.emptyServiceGlass, false);
+  assert.equal(server.withoutMilk, true);
+  assert.equal(server.emptyServiceGlass, true);
   assert.equal(server.serviceDuty, false);
   assert.equal(baronServer.serviceDuty, true);
   assert.equal(ladiesServer.serviceDuty, true);
@@ -1427,6 +1459,45 @@ test('Elias’s regular dialogue pairs the cow and garlic reactions with the int
   assert.deepEqual([garlic[2].text, garlic[2].mood], ['VHO HAS GARLIC?!', 'worried']);
 });
 
+test('Elias Curdist exchanges finish through their dedicated actions', async () => {
+  const {eliasConversation, eliasFollowingConversation, eliasPortraits} = await import('../src/elias.mjs');
+  for (const menu of [eliasConversation, eliasFollowingConversation]) {
+    const karl = menu.replies.find(reply => reply.once === 'eliasKarlCurd');
+    const leech = menu.replies.find(reply => reply.once === 'eliasBloodsuckingLeech');
+    assert.equal(karl.requiresDisposition, 'communist');
+    assert.equal(leech.requiresDisposition, 'communist');
+    assert.deepEqual(leech.requiresUsedReplies, ['eliasKarlCurd']);
+    assert.equal(karl.next.text, "I don't.");
+    assert.equal(karl.next.replies[0].next.exitAction, 'finishEliasKarlCurd');
+    let node = leech.next;
+    for (const [line, mood] of [['Leech?', 'insulted'], ['LEECH?!', 'demonic-angry'],
+      ["You'll regret ze day you vere born!", 'evil-laugh']]) {
+      assert.equal(node.text, line);
+      assert.equal(node.mood, mood);
+      assert.ok(eliasPortraits.includes(mood));
+      assert.equal(node.mustContinue, true);
+      node = node.replies[0].next;
+    }
+    assert.equal(node.exitAction, 'finishEliasBloodsuckingLeech');
+  }
+});
+
+test('Elias damage follows current health and triggers the existing death callback', async () => {
+  const {createHealth, MAX_HEARTS} = await import('../src/health.mjs');
+  for (const [before, after] of [[5, 2.5], [4.5, 2], [4, 2], [3.5, 1.5], [3, 1.5],
+    [2.5, 1], [2, 1], [1.5, 0.5], [1, 0.5], [0.5, 0]]) {
+    assert.equal(Math.floor(before) / 2, after);
+    if (before > MAX_HEARTS) continue;
+    let death;
+    const health = createHealth((value, message) => { if (value === 0) death = message; });
+    health.set(before);
+    health.change(Math.floor(health.hearts) / 2 - health.hearts,
+      'You discovered that Elias takes certain accusations rather personally.');
+    assert.equal(health.hearts, after);
+    assert.equal(death, after === 0 ? 'You discovered that Elias takes certain accusations rather personally.' : undefined);
+  }
+});
+
 test('Elias trails the camera edge and stays put while Pip approaches', async () => {
   const {eliasConversation, eliasFollowingConversation, updateEliasFollow} = await import('../src/elias.mjs');
   const actor = {x: 666, y: 500, stride: 0};
@@ -1440,14 +1511,108 @@ test('Elias trails the camera edge and stays put while Pip approaches', async ()
   updateEliasFollow(actor, {x: 300, y: 500}, baron, -45, 200, 0.1);
   assert.ok(actor.x < 666);
   assert.equal(actor.running, true);
+  assert.equal(actor.hasFollowedPip, undefined);
+  assert.equal(actor.followDistance, 666 - actor.x);
+  const distanceBeforePause = actor.followDistance;
+  updateEliasFollow(actor, {x: 300, y: 500}, baron, 0, 200, 0.1);
+  assert.equal(actor.followDistance, distanceBeforePause);
+  actor.followDistance = 2 * ROOM_WIDTH - 2;
+  updateEliasFollow(actor, {x: 300, y: 500}, baron, -45, 200, 1 / 144);
+  assert.equal(actor.hasFollowedPip, undefined);
+  updateEliasFollow(actor, {x: 300, y: 500}, baron, -45, 200, 1 / 144);
+  assert.equal(actor.followDistance, 2 * ROOM_WIDTH);
   assert.equal(actor.hasFollowedPip, true);
   assert.ok(!eliasConversation.replies.some(reply => reply.label === 'Are you following me?'));
   const reply = eliasFollowingConversation.replies.find(reply => reply.label === 'Are you following me?');
-  assert.equal(reply.next.text, 'Da.');
-  assert.equal(reply.next.replies[0].label, 'Wait, what?!');
-  const explanation = reply.next.replies[0].next;
+  const opening = reply.next(0);
+  assert.equal(opening.text, 'Da.');
+  assert.equal(opening.replies[0].label, 'Wait, what?!');
+  const explanation = opening.replies[0].next;
   assert.match(explanation.text, /every single coin you earn or lose/);
   assert.equal(explanation.replies[0].next, eliasFollowingConversation);
+});
+
+test('Elias follows the exact weighted boundaries and each selected branch has a stable ending', async () => {
+  const {eliasFollowingConversation, eliasFollowingTransactions} = await import('../src/elias.mjs');
+  const topic = eliasFollowingConversation.replies.find(reply => reply.label === 'Are you following me?');
+  assert.equal(topic.consumeOnSelect, true);
+  assert.ok(topic.once);
+  assert.equal(topic.playerMood, 'thinking');
+  const cases = [
+    [2075, 'Da.', 'current-smile'], [2075, 'Da!', 'laugh'],
+    [2075, 'Yes!', 'evil-laugh'], [2075, 'Of course, Master Pip!', 'self-assured-smirk'],
+    [100, 'Very astute. Have ten coins.', 'self-assured-smirk'],
+    [500, 'Very astute. Have a coin.', 'current-smile'],
+    [500, 'No.', 'current-smile'],
+    [500, 'No silly questions! A one-coin fine!', 'insulted'],
+    [100, 'Silly question tax. Ten coins!', 'devious']
+  ];
+  let lower = 0;
+  const nodes = cases.map(([weight, text, mood]) => {
+    const upper = lower + weight;
+    for (const roll of [lower / 10000, (upper - 0.001) / 10000]) {
+      const node = topic.next(roll);
+      assert.deepEqual([node.text, node.mood], [text, mood]);
+    }
+    const node = topic.next(lower / 10000);
+    lower = upper;
+    return node;
+  });
+  assert.equal(lower, 10000);
+  for (const node of nodes.slice(0, 4)) {
+    assert.equal(node.replies[0].label, 'Wait, what?!');
+    assert.equal(node.replies[0].next.replies[0].next, eliasFollowingConversation);
+  }
+  for (const [node, amount] of [[nodes[4].replies[0].next, 10], [nodes[5].replies[0].next, 1],
+    [nodes[7], -1], [nodes[8], -10]]) {
+    assert.equal(eliasFollowingTransactions[node.action][0], amount);
+    assert.equal(node.replies, undefined);
+  }
+  const denial = nodes[6].replies;
+  assert.deepEqual(denial.map(reply => reply.label), ['No?', 'Yes you are!']);
+  assert.equal(denial[0].next.enterAction, undefined);
+  assert.equal(denial[0].next.text, 'No!');
+  assert.equal(denial[1].next.enterAction, 'eliasFollowingHypnosis');
+  assert.equal(denial[1].next.replies[0].next.action, 'eliasFollowingGarlic');
+});
+
+test('Elias following actions use actual coin changes and suppress garlic on death', async () => {
+  const {resolveEliasFollowingAction} = await import('../src/elias.mjs');
+  const {createHealth} = await import('../src/health.mjs');
+  for (const [action, start, expected, message] of [
+    ['eliasFollowingTenReward', 100, 110, 'A rare accounting error in your favour. (+₥10)'],
+    ['eliasFollowingOneReward', 100, 101, 'Elias has deemed your observation worth precisely one coin. (+₥1)'],
+    ['eliasFollowingFine', 100, 99, 'Curiosity comes at a price. (−₥1)'],
+    ['eliasFollowingTax', 100, 90, 'Ignorance would have been considerably cheaper. (−₥10)'],
+    ['eliasFollowingTax', 3, 0, 'Ignorance would have been considerably cheaper. (−₥3)'],
+    ['eliasFollowingTenReward', 198, 200, 'A rare accounting error in your favour. (+₥2)']
+  ]) {
+    const coins = createCoinBalance();
+    coins.change(start - coins.count);
+    const health = createHealth();
+    const messages = [];
+    resolveEliasFollowingAction(action, coins, health, message => messages.push(message));
+    assert.equal(coins.count, expected);
+    assert.equal(health.hearts, 3);
+    assert.deepEqual(messages, [message]);
+  }
+  for (const start of [3, 2.5, 2, 1.5, 1, 0.5]) {
+    const coins = createCoinBalance();
+    let death;
+    const health = createHealth((value, message) => { if (!value) death = message; });
+    const messages = [];
+    const announce = message => messages.push(message);
+    health.set(start);
+    resolveEliasFollowingAction('eliasFollowingHypnosis', coins, health, announce);
+    assert.equal(health.hearts, start - 0.5);
+    assert.equal(coins.count, 100);
+    assert.deepEqual(messages, []);
+    assert.equal(death, start > 0.5 ? undefined
+      : 'Your suspicions were correct. Unfortunately, you cannot remember what they were.');
+    resolveEliasFollowingAction('eliasFollowingGarlic', coins, health, announce);
+    assert.equal(health.hearts, start - 0.5);
+    assert.deepEqual(messages, start > 0.5 ? ['You have an inexplicable craving for garlic. (−½ heart)'] : []);
+  }
 });
 
 test('the pool report sends both roving guards to separate cheering spots and leaves posted guards alone', async () => {
@@ -1607,6 +1772,9 @@ test('bartender cycles ten greetings and offers drinks, tips, and the refusal sc
   assert.equal(new Set(greetings.map(greeting => greeting.text)).size, 10);
   assert.equal(bartenderOpening(10).text, greetings[0].text);
   assert.ok(greetings.every(greeting => bartenderMoods.includes(greeting.mood)));
+  const moneyRequest = opening => opening.replies.find(reply => reply.label === 'Can I have some money?').next.text;
+  assert.equal(moneyRequest(bartenderOpening(0)), 'Absolutely not, sir. I am not a communist.');
+  assert.equal(moneyRequest(bartenderOpening(0, true)), 'Absolutely not, sir. I am not a Curdist.');
   const order = greetings[0].replies.find(reply => reply.label === "I'll have a milk, please.").next;
   assert.deepEqual(order.replies.slice(0, 2).map(reply => reply.next.order), ['whole', 'cocktail']);
   assert.equal(order.replies[2].next.replies[0].next.replies[0].next.order, 'ocean');
@@ -1668,18 +1836,24 @@ test('the Creamery guard offers both drinks and gates his regular replies behind
   assert.equal(creameryGuardDialogue(guard), opening);
 });
 
-test('the drunk Creamery guard starts after 20 seconds and wraps through all 18 remarks', async () => {
+test('the drunk Creamery guard starts after 20 seconds and wraps through all 26 remarks', async () => {
   const {createCreameryGuard, drunkGuardSpeech} = await import('../src/creamery.mjs');
   const guard = createCreameryGuard();
   assert.equal(drunkGuardSpeech(guard, 200), null);
   Object.assign(guard, {drunk: true, drunkSince: 50});
   assert.equal(drunkGuardSpeech(guard, 69.9), null);
-  assert.equal(drunkGuardSpeech(guard, 70).text, 'Moooooo... I mean, move.');
+  assert.equal(drunkGuardSpeech(guard, 70).text, 'Moooooo... I mean, moove.');
   assert.equal(drunkGuardSpeech(guard, 74), null);
   assert.equal(drunkGuardSpeech(guard, 90).text, "Who's guarding the milk? Oh. That's me.");
-  const lines = Array.from({length: 18}, (_, i) => drunkGuardSpeech(guard, 70 + i * 20).text);
-  assert.equal(new Set(lines).size, 18);
-  assert.equal(drunkGuardSpeech(guard, 430).text, lines[0]);
+  const lines = Array.from({length: 26}, (_, i) => drunkGuardSpeech(guard, 70 + i * 20).text);
+  assert.equal(new Set(lines).size, 26);
+  for (const line of [
+    'My horns feel heavier than usual.', 'I could go for a nice lie down in a paddock.',
+    'Anyone else feel like chewing something?', "I reckon I've had a few too many gallons.",
+    "I'm a milkin good guard, you know.", "Don't worry. I've only got double vision in one eye.",
+    "I'd charge at you, but I can't be bothered.", 'Lovely bloke, the Baron. Terrible temper, though.'
+  ]) assert.ok(lines.includes(line), `drunk guard speech includes ${line}`);
+  assert.equal(drunkGuardSpeech(guard, 590).text, lines[0]);
 });
 
 test('lifeguard entry and theft dialogue reflect what Pip has already said and stolen', async () => {
@@ -1688,20 +1862,42 @@ test('lifeguard entry and theft dialogue reflect what Pip has already said and s
   assert.equal(entry.next.remembersPoolEntry, true);
   assert.equal(entry.next.replies[0].next.enterAction, 'lifeguardEntryLie');
   const repeat = lifeguardReplies(lifeguardDialogue, {askedPoolEntry: true})[0];
+  assert.equal(repeat.once, 'lifeguardRepeatPoolEntry');
+  assert.equal(repeat.consumeOnSelect, true);
   assert.equal(repeat.next.text, "We've already discussed this. No!");
   assert.equal(repeat.next.replies[0].next, lifeguardDialogue);
 
   const clothes = lifeguardDialogue.replies.find(reply => reply.label === 'I see piles of clothes everywhere.');
   const askAboutTheft = state => lifeguardReplies(clothes.next, state)
     .find(reply => reply.label === 'What if someone steals their clothes?').next;
-  assert.match(askAboutTheft({}).text, /God, I hope someone does/);
+  assert.match(askAboutTheft({}).text, /By the horns, I hope someone does/);
   assert.match(askAboutTheft({stolenClothing: 'women'}).text, /Somebody already did/);
-  assert.equal(askAboutTheft({stolenClothing: 'women', admittedClothingTheft: true}).text, 'You already did, you bloody legend!');
+  assert.equal(askAboutTheft({stolenClothing: 'women', admittedClothingTheft: true}).text, 'You already did, you magnificent beast!');
   assert.match(askAboutTheft({stolenClothing: 'man'}).text, /someone stole the man's clothing/);
   assert.equal(askAboutTheft({stolenClothing: 'man', admittedClothingTheft: true}).replies, undefined);
   assert.ok(!lifeguardReplies(lifeguardDialogue, {stolenClothing: 'all', admittedClothingTheft: true}).includes(clothes));
   assert.equal(clothingReports.women.next.replies[0].next.replies[1].next.admitsClothingTheft, true);
   assert.equal(clothingReports.man.next.replies[0].next.admitsClothingTheft, true);
+  const usedReplies = new Set();
+  const firstQuestion = lifeguardReplies(lifeguardDialogue, {usedReplies})
+    .find(reply => reply.label === 'I see piles of clothes everywhere.');
+  const firstPrompt = lifeguardReplies(firstQuestion.next, {usedReplies});
+  assert.equal(firstPrompt[0].label, 'Are they skinny dipping?');
+  assert.equal(firstPrompt[0].once, 'lifeguardSkinnyDippingQuestion');
+  const repeatPrompt = lifeguardReplies(lifeguardDialogue, {usedReplies, askedClothesQuestion: true})
+    .find(reply => reply.label === 'I see piles of clothes everywhere.').next;
+  assert.equal(repeatPrompt.text, "Yes, you've already mentioned that.");
+  const repeatOptions = lifeguardReplies(repeatPrompt, {usedReplies});
+  assert.equal(repeatOptions.length, 2);
+  usedReplies.add('lifeguardSkinnyDippingQuestion');
+  assert.deepEqual(lifeguardReplies(repeatPrompt, {usedReplies}).map(reply => reply.label),
+    ['What if someone steals their clothes?']);
+  usedReplies.add('lifeguardClothesTheftQuestion');
+  assert.ok(!lifeguardReplies(lifeguardDialogue, {usedReplies})
+    .some(reply => reply.label === 'I see piles of clothes everywhere.'));
+  usedReplies.add('lifeguardRepeatPoolEntry');
+  assert.ok(!lifeguardReplies(lifeguardDialogue, {askedPoolEntry: true, usedReplies})
+    .some(reply => reply.label === 'Can I go in?'));
   for (const label of ['Can you swim?', "I'd like to report something.", 'What happens if someone starts drowning?', 'Is the milk fresh?']) {
     assert.equal(lifeguardDialogue.replies.find(reply => reply.label === label).consumeOnSelect, true);
   }
@@ -1745,7 +1941,7 @@ test('Elias’s vampire topic progresses from its original exchange to a repeata
   const repeat = vampireFollowup(eliasConversation, second.next.vampireStage);
   assert.equal(repeat.next.enterAction, 'eliasVampireFine');
   assert.equal(repeat.next.replies, undefined);
-  assert.ok(eliasFollowingConversation.replies.every(reply => reply.consumeOnSelect));
+  assert.ok(eliasFollowingConversation.replies.filter(reply => !['eliasKarlCurd', 'eliasBloodsuckingLeech'].includes(reply.once)).every(reply => reply.consumeOnSelect));
 });
 
 test('Milo skips the southwest corner and reroutes if the ropes go up mid-walk', () => {
@@ -2010,14 +2206,22 @@ test('practice range remarks run every 15 seconds and rotate across all three gu
   const speech = createRangeSpeech(() => 0);
   assert.equal(speech(14.9, true), undefined);
   const remarks = [];
-  for (let index = 0; index < 30; index++) {
+  for (let index = 0; index < 40; index++) {
     const time = (index + 1) * 15;
     const remark = speech(time, true);
     assert.equal(remark.lane, index % 3);
     assert.equal(speech(time + 4, true), undefined);
     remarks.push(remark.text);
   }
-  assert.equal(new Set(remarks).size, 30);
+  assert.equal(new Set(remarks).size, 40);
+  for (const line of [
+    'RIGHT BETWEEN THE HORNS!', 'Stand still, you cardboard runt!',
+    'Another threat to the herd eliminated!', 'FOR THE BARON!',
+    'I can smell a communist from three paddocks away!', "Don't get my horns up!",
+    "That's what happens when you threaten the herd!",
+    'Nothing gets my blood pumping like target practice!', 'MILKIN TARGETS!',
+    'The Baron should give me a bigger gun!'
+  ]) assert.ok(remarks.includes(line), `range speech pool includes ${line}`);
 });
 
 test('only a live projectile intersecting Pip triggers a range hit', async () => {
@@ -2073,8 +2277,10 @@ test('Skim lets Pip retry recognition and unlocks regular topics only after conf
   const {createSkimConversation} = await import('../src/skim-dialogue.mjs');
   const recognised = createSkimConversation();
   const denial = recognised().replies[0].next;
+  assert.equal(denial.mood, 'conspiratorial');
   const dismissed = denial.replies[0].next;
   assert.equal(dismissed.text, 'That you are, my lord.');
+  assert.equal(dismissed.mood, 'conspiratorial');
   assert.equal(dismissed.mustContinue, false);
   assert.equal(dismissed.replies[0].next(), denial);
   const greeting = recognised();
@@ -2095,7 +2301,45 @@ test('Skim lets Pip retry recognition and unlocks regular topics only after conf
   while (typeof line.replies[0].next !== 'function') line = line.replies[0].next;
   assert.match(line.text, /apparently the problem/);
   assert.equal(line.replies[0].next().replies.length, 6);
-  assert.equal(recognised().text, "Oh, bloody hell. It's you again.");
+  assert.equal(recognised().text, "Oh, milkin hell. It's you again.");
+});
+
+test('Skim rotates the new guarded and identified greetings with registered portrait moods', async () => {
+  const {createSkimConversation} = await import('../src/skim-dialogue.mjs');
+  const unknown = createSkimConversation();
+  unknown();
+  const unknownGreetings = Array.from({length: 9}, () => unknown());
+  assert.deepEqual(unknownGreetings.map(({mood}) => mood), [
+    'attentive', 'conspiratorial', 'exasperated', 'conspiratorial', 'attentive',
+    'distressed', 'conspiratorial', 'conspiratorial', 'attentive'
+  ]);
+  assert.ok(new Set(unknownGreetings.map(({mood}) => mood)).size > 1,
+    'Skim uses more than one portrait expression before Pip identifies him');
+  assert.deepEqual(unknownGreetings.slice(-4).map(({text, mood}) => [text, mood]), [
+    ['I have no statement to make at this time.', 'distressed'],
+    ['All enquiries should be directed to management.', 'conspiratorial'],
+    ['I can neither confirm nor deny the presence of milk spillage.', 'conspiratorial'],
+    ['Just a janitor, sir. Nothing newsworthy.', 'attentive']
+  ]);
+
+  const identified = createSkimConversation();
+  let line = identified().replies[0].next.replies[1].next;
+  line = line.replies[0].next.replies[0].next.replies[0].next;
+  for (let i = 0; i < 7; i++) {
+    const first = line.replies[0];
+    line = typeof first.next === 'function' ? first.next() : first.next;
+  }
+  const identifiedGreetings = Array.from({length: 14}, () => identified());
+  assert.deepEqual(identifiedGreetings.slice(-8).map(({text, mood}) => [text, mood]), [
+    ['From parliamentary debates to milk stains. What a career.', 'wistful'],
+    ["Unless you're here to announce an election, I'm busy.", 'exasperated'],
+    ['I used to have people who did this for me, kid.', 'wistful'],
+    ['Another day serving the electorate. With a mop.', 'exasperated'],
+    ["I'd resign, but apparently that's not an option.", 'wistful'],
+    ["I've survived three leadership challenges. I can survive this.", 'exasperated'],
+    ["I hope you're not conducting an opinion poll.", 'conspiratorial'],
+    ['If anyone asks, this is a community engagement exercise.', 'conspiratorial']
+  ]);
 });
 
 test('Elias accounts for cumulative actual changes and unlocks each tally independently', async () => {
@@ -2178,7 +2422,7 @@ test('the Commissioner’s milk pool topic unlocks on sight and each branch exha
   assert.equal(question.consumeOnSelect, undefined);
   const branches = question.next.replies;
   assert.equal(branches.length, 3);
-  const endings = ['What... are you? A... child?', 'God help me.', "I'm surrounded by idiots."];
+  const endings = ['What... are you? A... child?', 'Great Cow help me.', "I'm surrounded by idiots."];
   for (const [index, branch] of branches.entries()) {
     assert.equal(branch.once, topic);
     assert.equal(branch.consumeOnSelect, true);
@@ -2214,7 +2458,7 @@ test('the Baron’s pillory branches are single-use with two ways out of the fig
       node = skip(choose(node, 'Check watch'));
       for (let i = 0; i < 3; i++) node = choose(node, 'Wait');
       assert.equal(node.replies.length, 1);
-      node = skip(choose(node, 'Elias, have you heard of a calculator?'));
+      node = skip(choose(node, 'Elias, have you heard of a cowculator?'));
       assert.equal(node.mood, 'milk-drool');
       node = choose(node, "Never mind. I'm no longer interested.");
     }
@@ -2337,7 +2581,7 @@ test('the Baron’s surveillance scenes advance in order and wait for the Execut
   let privacy = next(false).next;
   while (privacy.character !== 'security-camera') privacy = privacy.replies[0].next;
   assert.equal(privacy.text, '');
-  assert.equal(privacy.replies[0].label, 'Unbelievable.');
+  assert.equal(privacy.replies[0].label, 'Unbullievable.');
   finish(privacy);
   finish(next(false).next);
   assert.equal(next(false), undefined);
@@ -2360,6 +2604,72 @@ test('DJ Dairy’s financial assistance and musical appreciation topics are sepa
     assert.equal(tip?.next.enterAction, canTip ? 'tipDjDairy' : undefined);
     assert.equal(thanks.replies.at(-1).next.enterAction, undefined);
     assert.equal(appreciation(), undefined);
+  }
+});
+
+test('Sterling and Genevieve unlock name dialogue after completed name conversations', async () => {
+  const {createWaiterConversation} = await import('../src/waiter-dialogue.mjs');
+  const {waiterNameLines, sterlingResponses} = await import('../src/waiter-name-dialogue.mjs');
+  const bull = 'handlebar-waiter';
+  const feta = 'male-waiter';
+  const brie = 'blonde-waitress';
+  const sterling = 'martini-waiter';
+  const genevieve = 'female-waiter';
+  const lin = 'lin-waitress';
+
+  const nameReply = (menu, id) => menu.replies.find(reply => reply.label === waiterNameLines[id][0]);
+  const select = reply => typeof reply.next === 'function' ? reply.next() : reply.next;
+  function finishName(menu, id, followUp = 0) {
+    const name = nameReply(menu, id);
+    assert.ok(name, id + ' should offer the name topic');
+    let node = select(name);
+    for (let step = 0; step < 20; step++) {
+      if (node.replies.some(reply => reply.label === 'Could I have a glass of milk, please?')) return node;
+      if (node.replies.length > 1) {
+        assert.deepEqual(node.replies.map(reply => reply.label), sterlingResponses.map(lines => lines[0]));
+      }
+      node = select(node.replies.length > 1 ? node.replies[followUp] : node.replies[0]);
+    }
+    assert.fail(id + ' did not return to the regular menu');
+  }
+
+  for (const [id, complete, unlocked] of [
+    [null, false, false], [brie, false, false], [feta, false, false],
+    [bull, false, false], [sterling, false, false], [brie, true, true],
+    [feta, true, true], [bull, true, true], [lin, true, false]
+  ]) {
+    const open = createWaiterConversation(() => 100, () => true);
+    if (id) {
+      const menu = open(false, id);
+      if (complete) {
+        const firstReply = nameReply(menu, id);
+        assert.ok(firstReply, id);
+        select(firstReply);
+        assert.equal(nameReply(open(false, sterling), sterling), undefined);
+        assert.equal(nameReply(open(false, genevieve), genevieve), undefined);
+        assert.equal(nameReply(finishName(menu, id), id), undefined);
+        assert.equal(nameReply(open(false, id), id), undefined);
+      }
+    }
+    for (const server of [sterling, genevieve]) {
+      assert.equal(Boolean(nameReply(open(false, server), server)), unlocked, server + ' after ' + id);
+    }
+  }
+
+  let askedAboutCows = false;
+  const open = createWaiterConversation(() => 100, () => askedAboutCows);
+  assert.equal(nameReply(open(false, bull), bull), undefined);
+  askedAboutCows = true;
+  assert.ok(nameReply(open(false, bull), bull));
+
+  for (const followUp of [0, 1]) {
+    const visit = createWaiterConversation(() => 100);
+    finishName(visit(false, feta), feta);
+    assert.equal(nameReply(finishName(visit(false, sterling), sterling, followUp), sterling), undefined);
+    assert.equal(nameReply(visit(false, sterling), sterling), undefined);
+    assert.ok(nameReply(visit(false, genevieve), genevieve));
+    finishName(visit(false, genevieve), genevieve);
+    assert.equal(nameReply(visit(false, genevieve), genevieve), undefined);
   }
 });
 
@@ -2643,7 +2953,13 @@ test('all Elias introduction branches converge and the final questions have inde
   let section = eliasWelcome;
   for (let index = 0; index < 6; index++) {
     assert.equal(section.replies.length, 5);
-    const endings = section.replies.map(option => follow(option.next));
+    function nextSections(node) {
+      if (node.replies?.length === 5 || node.text === 'Now, Master Pip, do you have any questions?') return [node];
+      assert.ok(node.replies?.length, node.text);
+      assert.equal(node.action, undefined);
+      return node.replies.flatMap(reply => nextSections(reply.next));
+    }
+    const endings = section.replies.flatMap(option => nextSections(option.next));
     assert.ok(endings.every(node => node === endings[0]));
     section = endings[0];
   }
@@ -2662,7 +2978,7 @@ test('all Elias introduction branches converge and the final questions have inde
   }
   for (const question of questions) assert.equal(question.consumeOnSelect, true);
   assert.deepEqual(questions.map(question => countPathsToMenu(question.next)),
-    [1, 1, 1, 1, 1, 1, 1, 12, 1, 1, 6]);
+    [1, 1, 4, 1, 1, 1, 1, 12, 1, 1, 6]);
   for (const exit of exits) {
     const closing = follow(exit.next);
     assert.equal(closing.action, 'finishEliasWelcome');
@@ -2775,6 +3091,67 @@ test('Mystic money dialogue remains available after refusal and decline and reso
   }
 });
 
+test('Elias welcome expansions preserve the authored beats and disposition gate', async () => {
+  const {eliasWelcome, eliasPortraits} = await import('../src/elias.mjs');
+  function step(node, label, text, mood, playerMood = 'thinking') {
+    const reply = node.replies.find(option => option.label === label);
+    assert.ok(reply, label);
+    assert.equal(reply.playerMood, playerMood, label);
+    assert.equal(reply.next.text, text, label);
+    assert.equal(reply.next.mood, mood, label);
+    assert.ok(eliasPortraits.includes(mood), label);
+    return reply.next;
+  }
+  const accountant = step(eliasWelcome, 'BAH! A VAMPIRE!', 'Accountant, Master Pip. Accountant.', 'insulted', 'alarmed');
+  assert.deepEqual(accountant.replies.map(option => option.label), ['Even worse!', 'Oh, phew.', 'Why do you dress like that?']);
+  const activism = eliasWelcome.replies[0].next.replies[0].next;
+  for (const [label, line, mood, playerMood] of [
+    ['Even worse!', 'Only to those in debt, Master Pip.', 'self-assured-smirk', 'alarmed'],
+    ['Oh, phew.', 'Your relief may be premature.', 'devious', 'happy']
+  ]) {
+    const response = step(accountant, label, line, mood, playerMood);
+    assert.equal(response.vampireStage, undefined);
+    assert.equal(response.replies[0].next, activism);
+  }
+  const dress = step(accountant, 'Why do you dress like that?',
+    'I find that a suitably ominous appearance encourages prompt repayment of outstanding debts, Master Pip.', 'self-assured-smirk');
+  assert.equal(dress.vampireStage, undefined);
+  assert.equal(dress.replies[0].next, activism);
+
+  let node = activism;
+  while (!node.replies.some(reply => reply.label === 'What happens at the dairy?')) node = node.replies[0].next;
+  const vork = step(node, 'What happens at the dairy?', 'Vork.', 'current-smile');
+  assert.deepEqual(vork.replies.map(reply => reply.label), ['What sort of work?', 'Vork?']);
+  const work = step(vork, 'What sort of work?', 'Considerable quantities of it.', 'self-assured-smirk');
+  const pronunciation = step(vork, 'Vork?', 'Yes. Vork.', 'current-smile');
+  assert.equal(pronunciation.replies.length, 1);
+  const clarification = step(pronunciation, 'You mean work?', 'Yes. Dat is what I said.', 'insulted');
+  assert.equal(clarification.replies.length, 1);
+  const doubleYou = step(clarification, 'No, you said vork. With a V.', 'Yes. Vork. With a double-you.', 'insulted', 'exasperated');
+  const professionalDevelopment = work.replies[0].next;
+  assert.equal(doubleYou.replies[0].next, professionalDevelopment);
+  assert.equal(professionalDevelopment.text, 'Consider it a most generous opportunity for professional development, Master Pip.');
+
+  const menu = professionalDevelopment.replies[0].next;
+  const place = step(menu, 'What is this place?', 'Ah! I am delighted you asked.', 'laugh');
+  const profitability = place.replies[0].next.replies[0].next;
+  assert.deepEqual(profitability.replies.map(reply => reply.requiresDisposition), [undefined, undefined, undefined, 'communist']);
+  for (const [label, response, mood, playerMood] of [
+    ['I thought the Milk Baron made his money from milk?', 'Da! But he keeps his fortune by selling pleasure and amusement!', 'laugh', 'thinking'],
+    ['Pleasure, amusement and an abundance of milk? I like the sound of this place.',
+      'Excellent! Ze Baron takes great pride in separating his guests from their financial burdens.', 'devious', 'happy'],
+    ['All this extravagance while millions are left with empty milk bottles?',
+      'Da! An unfortunate consequence of insufficient purchasing power.', 'current-smile', 'worried']
+  ]) {
+    assert.equal(step(profitability, label, response, mood, playerMood).replies[0].next, menu);
+  }
+  assert.ok(profitability.replies.every(reply => !reply.expressesDisposition));
+  const communist = step(profitability, 'Pleasure for the bourgeoisie, misery for the working cow!',
+    'Ah, a communist! How delightful.', 'laugh', 'exasperated');
+  assert.equal(step(communist, 'Continue', 'Ze Baron is always happy to redistribute your wealth into his own pockets.', 'devious')
+    .replies[0].next, menu);
+});
+
 test('either early Elias answer unlocks the later communist options for the rest of the introduction', async () => {
   const {eliasWelcome} = await import('../src/elias.mjs');
   for (const unlockStage of [-1, 0, 1]) {
@@ -2817,5 +3194,159 @@ test('all seven Karl Curd branches conclude once and return to the Baron menu', 
       response = response.replies[0].next;
     }
     assert.equal(completions, 1);
+  }
+});
+
+test('future NPCs pause near Pip and block passage, with separate Baron and Elias exceptions', async () => {
+  const {shouldPauseNpc} = await import('../src/room.mjs');
+  const npc = {id: 'future-npc', x: 500, y: 550};
+  const elias = {...npc, id: 'elias'};
+  const baron = {...npc, id: 'baron'};
+  const distantBaron = {x: 0, y: 0};
+  const player = {...createPlayer(), x: 460, y: 550};
+
+  assert.equal(shouldPauseNpc(npc, player), true);
+  assert.equal(shouldPauseNpc(elias, player), true);
+  assert.equal(shouldPauseNpc(baron, player), false);
+  assert.equal(shouldPauseNpc(npc, {...player, x: 459}), false);
+  movePlayer(player, distantBaron, 80, 0, [], [npc]);
+  assert.equal(player.x, 460, 'a large movement step must still stop at an NPC');
+  movePlayer(player, baron, 38, 0);
+  assert.equal(player.x, 460, 'the Baron still blocks movement');
+  movePlayer(player, distantBaron, 80, 0, [], [elias]);
+  assert.equal(player.x, 540, 'Pip can walk through Elias');
+});
+
+test('Milk Mystic spawns near the Baron, pauses near Pip and roams through clear space', async () => {
+  const {createMilkMystic, updateMilkMystic} = await import('../src/milk-mystic.mjs');
+  const {isNpcBlocked} = await import('../src/room.mjs');
+  const baron = createBaron();
+  const mystic = createMilkMystic(baron);
+  const spawn = {x: mystic.x, y: mystic.y};
+  assert.ok(Math.hypot(spawn.x - baron.x, spawn.y - baron.y) < 200);
+  const near = {x: mystic.x, y: mystic.y + 30};
+  updateMilkMystic(mystic, baron, 0.05, near, () => assert.fail('Paused Mystic chose a route'));
+  assert.deepEqual({x: mystic.x, y: mystic.y}, spawn);
+  assert.equal(mystic.walking, false);
+
+  let seed = 17;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  let furthest = 0;
+  for (let frame = 0; frame < 2400; frame++) {
+    updateMilkMystic(mystic, baron, 0.05, undefined, random);
+    assert.equal(isNpcBlocked(mystic.x, mystic.y, mystic.radius, baron), false);
+    furthest = Math.max(furthest, Math.hypot(mystic.x - spawn.x, mystic.y - spawn.y));
+  }
+  assert.ok(furthest > ROOM_WIDTH, 'Mystic should roam beyond the spawn square');
+});
+
+test('walking through Elias refreshes the ten-second menu window until selected', async () => {
+  const {startEliasPassThrough, eliasPassThroughAvailable} = await import('../src/elias.mjs');
+  const actor = {x: 10, y: 10};
+  assert.equal(startEliasPassThrough(actor, {x: 0, y: 10}, {x: 9, y: 10}), false);
+  assert.equal(startEliasPassThrough(actor, {x: 9, y: 10}, {x: 9, y: 10}), false);
+  assert.equal(startEliasPassThrough(actor, {x: 0, y: 22}, {x: 20, y: 22}), false);
+  assert.equal(eliasPassThroughAvailable(actor, 0), false);
+  assert.equal(startEliasPassThrough(actor, {x: 9, y: 10}, {x: 11, y: 10}, 100), true);
+  assert.equal(eliasPassThroughAvailable(actor, 10_099), true);
+  assert.equal(eliasPassThroughAvailable(actor, 10_100), false);
+  assert.equal(startEliasPassThrough(actor, {x: 11, y: 10}, {x: 9, y: 10}, 11_000), true);
+  assert.equal(eliasPassThroughAvailable(actor, 11_001), true);
+  actor.passThroughStarted = true;
+  assert.equal(eliasPassThroughAvailable(actor, 11_002), false);
+  assert.equal(startEliasPassThrough(actor, {x: 9, y: 10}, {x: 11, y: 10}, 12_000), false);
+});
+
+test('Elias pass-through dialogue gates the Mystic reply and rolls the arm outcome once', async () => {
+  const {eliasPassThroughDialogue, eliasPortraits} = await import('../src/elias.mjs');
+  for (const [metMystic, roll, expected, final, action] of [
+    [false, 0.499, 'An optical illusion, Master Pip.', 'A particularly convincing optical illusion.', 'finishEliasPassThrough'],
+    [true, 0.5, 'I did varn you.', 'A chartered accountant, Master Pip.', 'finishEliasPassThroughCold']
+  ]) {
+    let rolls = 0;
+    const start = eliasPassThroughDialogue(metMystic, () => { rolls++; return roll; });
+    assert.equal(start.speaker, 'Pip');
+    assert.equal(start.playerMood, 'thinking');
+    const denial = start.replies[0].next;
+    assert.equal(denial.mood, 'insulted');
+    assert.equal(denial.replies.length, metMystic ? 3 : 2);
+    const warning = denial.replies[1].next();
+    assert.equal(rolls, 1);
+    assert.equal(warning.mood, 'devious');
+    const narration = warning.replies[0].next;
+    assert.match(narration.direction, /passes straight through him/);
+    const first = narration.replies[0].next;
+    const ending = first.replies[0].next;
+    assert.equal(first.text, expected);
+    assert.equal(ending.text, final);
+    assert.ok(eliasPortraits.includes(ending.mood));
+    assert.equal(ending.replies[0].next.exitAction, action);
+    assert.equal(rolls, 1);
+    for (const reply of denial.replies.filter((_, i) => i !== 1)) {
+      assert.equal(reply.next.replies[0].next.replies[0].next.exitAction, 'finishEliasPassThrough');
+    }
+  }
+});
+
+test('Elias pass-through damage deducts two hearts and reports either survival or death', async () => {
+  const {resolveEliasPassThroughAction} = await import('../src/elias.mjs');
+  const {createHealth} = await import('../src/health.mjs');
+  for (const start of [3, 2.5, 2, 1.5, 1, 0.5]) {
+    const actor = {};
+    let death;
+    const health = createHealth((hearts, message) => { if (!hearts) death = message; });
+    health.set(start);
+    const messages = [];
+    const announce = message => messages.push(message);
+    resolveEliasPassThroughAction('eliasPassThroughDamage', actor, health, announce);
+    assert.equal(health.hearts, Math.max(0, start - 2));
+    assert.deepEqual(messages, []);
+    if (start > 2) {
+      resolveEliasPassThroughAction('finishEliasPassThroughCold', actor, health, announce);
+      assert.deepEqual(messages, ['Your arm is cold. Unnaturally cold. (−2 hearts)']);
+      assert.equal(health.hearts, start - 2);
+    } else {
+      assert.equal(death, 'You should have kept your hands to yourself.');
+    }
+    resolveEliasPassThroughAction('eliasPassThroughDamage', actor, health, announce);
+    resolveEliasPassThroughAction('finishEliasPassThroughCold', actor, health, announce);
+    assert.equal(health.hearts, Math.max(0, start - 2));
+    assert.equal(messages.length, start > 2 ? 1 : 0);
+    assert.equal(actor.passThroughCompleted, true);
+  }
+});
+
+test('only the Elias consultation queues the one-time Mystic scene and all paths close it', async () => {
+  const {eliasPassThroughDialogue} = await import('../src/elias.mjs');
+  const {createMysticEliasFollowup, milkMysticMoods} = await import('../src/milk-mystic.mjs');
+  const replies = eliasPassThroughDialogue(true).replies[0].next.replies;
+  assert.equal(replies[0].next.enterAction, undefined);
+  assert.equal(replies[1].next().enterAction, undefined);
+  assert.equal(replies[2].next.enterAction, 'queueMysticEliasFollowup');
+  const paths = [[0, 0], [1, 0], [1, 1, 0]];
+  for (const path of paths) {
+    const followup = createMysticEliasFollowup();
+    assert.equal(followup.open(), null);
+    followup.queue();
+    const opening = followup.open();
+    assert.equal(opening.text, "I've been expecting you, child.");
+    assert.equal(followup.open(), null, 'opening consumes the pending interaction');
+    let node = opening;
+    for (const index of path) {
+      assert.equal(node.mustContinue, true);
+      assert.ok(milkMysticMoods.includes(node.mood));
+      node = node.replies[index].next;
+    }
+    const conclusion = opening.replies[0].next.replies[0].next.replies[0];
+    assert.equal(node.replies[0], conclusion);
+    assert.equal(conclusion.label, 'Can you explain to me what happened?');
+    assert.equal(conclusion.next.replies[0].next.text, 'Meditate upon it, child.');
+    assert.deepEqual(conclusion.next.replies[0].next.replies[0].next, {exitAction: 'finishMysticEliasFollowup'});
+    followup.complete();
+    followup.queue();
+    assert.equal(followup.open(), null);
   }
 });

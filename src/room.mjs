@@ -7,6 +7,11 @@ export const SOUTH_TRIM_Y = SOUTH_EDGE - 52;
 export const WEST_EDGE = -ROOM_WIDTH;
 export const EAST_EDGE = ROOM_WIDTH * 2;
 export const HALL_CENTER = {x: ROOM_WIDTH / 2, y: (NORTH_EDGE + SOUTH_EDGE) / 2};
+// Pipe's hatch is in the wall panel immediately to the right of the burgundy banner.
+export const pipeHatch = {
+  x: WEST_EDGE + 456, y: NORTH_EDGE + 190, top: NORTH_EDGE + 79,
+  width: 72, sill: NORTH_EDGE + 133
+};
 export const DANCE_FLOOR = {x: HALL_CENTER.x, y: SOUTH_EDGE - ROOM_HEIGHT / 2 + 25};
 const danceBounds = {...DANCE_FLOOR, halfWidth: 177, halfHeight: 175};
 export const BARON_DANCE_STOP = {x: DANCE_FLOOR.x - 270, y: DANCE_FLOOR.y - 227};
@@ -152,6 +157,11 @@ export function isNpcBlocked(x, y, radius, baron, from) {
   return insidePracticeRange(x, y, radius) || onDanceFloor(x, y, radius) || isBlocked(x, y, radius, baron, from);
 }
 
+// Routine movement pauses at conversation distance. Scripted movement can bypass this.
+export function shouldPauseNpc(actor, player) {
+  return actor.id !== 'baron' && Math.hypot(actor.x - player.x, actor.y - player.y) <= 40;
+}
+
 export function isBlocked(x, y, radius, baron, from) {
   if (x < WEST_EDGE + 38 || x > EAST_EDGE - 39 || y < NORTH_EDGE + 160 || y > SOUTH_TRIM_Y - 16) return true;
   // The closed center door stands proud of the back wall.
@@ -223,7 +233,7 @@ export function crossesScenery(from, to) {
     && Math.max(from.x, to.x) > DANCE_FLOOR.x - 250;
 }
 
-export function routeAroundBaron(member, target, baron) {
+export function routeAroundBaron(member, target, baron, extraObstacles = null) {
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const obstacleCorners = ({x, y, halfWidth, halfHeight}) => [-1, 1].flatMap(dx => [-1, 1].map(dy => ({
     x: x + dx * (halfWidth + member.radius + 10), y: y + dy * (halfHeight + member.radius + 10)
@@ -237,6 +247,7 @@ export function routeAroundBaron(member, target, baron) {
   if (crossesPracticeRange(member, target)) obstacles.push(rangeBounds);
   if (crossesSlotArea(member, target)) obstacles.push(...SLOT_STATIONS);
   if (guestEnclosure.active) obstacles.push(enclosureBounds);
+  if (extraObstacles) obstacles.push(...extraObstacles);
   const corners = obstacles.flatMap(obstacleCorners)
     .filter(point => !isNpcBlocked(point.x, point.y, member.radius, baron));
   const nodes = [member, target, ...corners];
@@ -248,7 +259,8 @@ export function routeAroundBaron(member, target, baron) {
     for (let step = 1; step <= samples; step++) {
       const x = start.x + (end.x - start.x) * step / samples;
       const y = start.y + (end.y - start.y) * step / samples;
-      if (isNpcBlocked(x, y, member.radius, baron, start)) return false;
+      if (isNpcBlocked(x, y, member.radius, baron, start)
+          || extraObstacles?.some(obstacle => overlaps(x, y, member.radius, obstacle))) return false;
     }
     return true;
   };
@@ -259,7 +271,7 @@ export function routeAroundBaron(member, target, baron) {
     for (let index = 0; index < nodes.length; index++) {
       if (!visited.has(index) && costs[index] < (costs[next] ?? Infinity)) next = index;
     }
-    if (next === -1) return [target];
+    if (next === -1) return extraObstacles ? [] : [target];
     visited.add(next);
     for (let index = 1; index < nodes.length; index++) {
       if (visited.has(index)) continue;

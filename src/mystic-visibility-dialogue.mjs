@@ -53,7 +53,7 @@ const scenes = {
     'Strange.', 'There are considerably stranger things in this establishment, sir.'
   ],
   'handlebar-waiter': [
-    "Have you seen an old woman wearing a cow's head?", line('Good heavens! What dreadful attire!', 'offended'),
+    "Have you seen an old woman wearing a cow's head?", line('By the horns! What dreadful attire!', 'offended'),
     "So you've seen her?", 'Certainly not, sir! I would remember such an egregious violation of good taste.',
     "She's quite difficult to miss.", 'As is my moustache, sir, yet remarkably few patrons compliment it.',
     "You've got a very nice moustache.", line('HA! A gentleman of impeccable taste!', 'pleased'),
@@ -103,7 +103,7 @@ const scenes = {
     'No.', 'Standing beside the pool?',
     'No.', 'Wearing a bikini?',
     'No.', "Then I probably haven't noticed her.",
-    "Don't you ever look anywhere other than the pool?", "Mate, I'm a highly trained professional.",
+    "Don't you ever look anywhere other than the pool?", "Listen here, runt. I'm a highly trained professional.",
     'Of course.', line('These aristocratic beauties depend upon my unwavering vigilance.', 'big-excited-smile', {enterAction: 'hearLifeguardBeauties'}),
     'And the male swimmers?', 'What about them?',
     'Never mind.'
@@ -131,7 +131,7 @@ const scenes = {
         'Just checking.'
       ]},
       {ends: true, lines: [
-        "Don't worry. I'm sure she won't take your head.", 'I should bloody well hope not, sir!',
+        "Don't worry. I'm sure she won't take your head.", 'I should milkin well hope not, sir!',
         "So you admit you've got a cow's head?", '...',
         'HA! GOT YOU!', 'Sir, I strongly recommend that you reconsider your current line of questioning.',
         'Is that a threat?', 'An exceptionally generous warning, sir.',
@@ -191,7 +191,7 @@ const scenes = {
     'Am I destined for something greater?', 'Perhaps.',
     'Do you actually know?', 'Perhaps.',
     '...', 'Would you like some spiritual guidance, child? A single coin shall suffice.',
-    'Unbelievable.'
+    'Unbullievable.'
   ]
 };
 
@@ -253,5 +253,5 @@ export function createMysticVisibilityDialogue() {
     return build(scenes[id], id === 'baron');
   }
 
-  return {option, meetMystic: () => { metMystic = true; }};
+  return {option, hasMetMystic: () => metMystic, meetMystic: () => { metMystic = true; }};
 }
