@@ -401,6 +401,10 @@ try {
       && document.getElementById('conversation-title')?.textContent === 'Elias'`, 'Elias did not open at ' + url);
     assert.equal(await evaluate('document.querySelector("h1").textContent.includes("DEV BUILD")'), development);
     assert.match(await evaluate('document.querySelector("h1 small").title'), /^[\da-f]{40}$/);
+    assert.equal(await evaluate('document.activeElement.id'), 'conversation', 'Opening dialogue should not highlight a response');
+    await send('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9});
+    await send('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9});
+    assert.equal(await evaluate('document.activeElement.matches("#conversation-replies button")'), true, 'Keyboard users can still focus a response');
     const choices = await evaluate('[...document.querySelectorAll("#conversation-replies button")].map(button => button.textContent)');
     assert.ok(choices.includes('I refuse to recognise the legitimacy of this bourgeois establishment!'));
     const [x, y] = await evaluate(`(() => {
