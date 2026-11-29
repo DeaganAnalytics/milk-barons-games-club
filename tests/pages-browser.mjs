@@ -35,6 +35,28 @@ try {
     }
     return true;
   })()`), true);
+  assert.equal(await evaluate(`(async () => {
+    const {createDialogue} = await import('./src/dialogue.mjs');
+    let charges = 0;
+    const dialogue = createDialogue(undefined, {onAction: action => {
+      if (action === 'chargeDanceFee') charges++;
+    }});
+    const click = text => [...document.querySelectorAll('#conversation-replies button, #conversation-advance button')]
+      .find(button => button.textContent === text)?.click();
+    for (const answer of ['Yes.', 'No.', 'Yes! Did you see me dance with those girls?!']) {
+      dialogue.open({id: 'elias', title: 'Elias', danceFee: true, dancedWithGirls: true});
+      click(answer);
+      if (answer.startsWith('Yes!')) click('Continue →');
+      click('Dancing fee?! What dancing fee?');
+      if (charges !== 1) return false;
+      click('Do you charge the other dancers?');
+      click('The Milk Bottle Boy?'); click('Continue →'); click('Continue →');
+      click('Never mind.');
+      document.getElementById('conversation-close').click();
+      if (dialogue.isOpen() || charges !== 1) return false;
+    }
+    return true;
+  })()`), true);
   const boardCheck = await evaluate(`(async () => {
     const {createDialogue} = await import('./src/dialogue.mjs');
     const dialogue = createDialogue();

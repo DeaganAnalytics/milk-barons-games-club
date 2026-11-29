@@ -41,7 +41,7 @@ test('post-dance girls option requires completed invited dancing and shares the 
   assert.deepEqual(menu.replies.slice(0, 2), eliasDanceConversation.replies);
   const closing = menu.replies[2].next.replies[0].next;
   assert.equal(closing.replies[0], eliasDanceConversation.replies[0].next.replies[0]);
-  assert.equal(closing.replies[0].next.action, 'chargeDanceFee');
+  assert.equal(closing.replies[0].next.enterAction, 'chargeDanceFee');
 });
 
 test('neither, either and both completed invitation dances control Elias option C', async () => {

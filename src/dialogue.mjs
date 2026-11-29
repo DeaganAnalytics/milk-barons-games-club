@@ -522,6 +522,10 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
   preloadNext(eliasWelcome, elias.id, false, eliasWelcome.replies, 0);
 
   function finishAction(finishedAction, target) {
+    if (finishedAction === 'chargeDanceFee') {
+      if (usedReplies.has(finishedAction)) return;
+      usedReplies.add(finishedAction);
+    }
     if (target?.id === 'pipe') pipeOpening.finish(finishedAction);
     if (finishedAction === 'finishBrieBoyfriend') finishedBrieBoyfriend = true;
     if (finishedAction === 'finishGenevieveSingle') finishedGenevieveSingle = true;

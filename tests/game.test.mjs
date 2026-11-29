@@ -1668,7 +1668,7 @@ test('Elias charges only on Pip’s first exit after dancing, with either reply'
   for (const reply of eliasDanceConversation.replies) {
     const fee = reply.next.replies[0];
     assert.equal(fee.label, 'Dancing fee?! What dancing fee?');
-    assert.equal(fee.next.action, 'chargeDanceFee');
+    assert.equal(fee.next.enterAction, 'chargeDanceFee');
   }
 });
 
