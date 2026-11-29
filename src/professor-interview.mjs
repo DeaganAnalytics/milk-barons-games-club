@@ -132,7 +132,7 @@ function milkBreak(next) {
       'A tall glass of milk for our research subject, if you would.', waiter('Right away, sir.'),
       {...direction('Pip drinks the milk.'), enterAction: 'curdistMilk'},
       professor('Excellent. Let us continue.', 'self-assured-smirk', {milkMoustache: true})], next),
-    choice('MILK_B', 'Can I drink from the fountain?', [professor('WHAT?! Good meadows, no! How utterly disgusting!', 'skeptical'), 'Never mind. Moving on.'], next),
+    choice('MILK_B', 'Can I drink from the fountain?', [professor('WHAT?! Good meadows, no! How udderly disgusting!', 'skeptical'), 'Never mind. Moving on.'], next),
     choice('MILK_C', 'No, thank you.', ['Demonstrates sufficient reverence for his betters to decline their milk. Most impressive.', note], next),
     choice('MILK_D', 'Screw you and your milk, you capitalist cow!', [
       guard('HEY! Who are you calling a cow?!', 'speaking'), guard('I mean... never mind. Mooving on.', 'deadpan')], next)
@@ -180,7 +180,7 @@ function workers(seenDj, next) {
       {text: 'DJ DAIRY IN DA HOUSE!', character: 'dj', speaker: 'DJ Dairy', mood: 'microphone'}] : []),
     pip('You mean black people?')
   ], djFollowup);
-  const inclusivity = say([professor('Unbelievable. So even lactose-intolerant workers?', 'skeptical'), pip('Yes.'), 'Goat-herding workers?'], [
+  const inclusivity = say([professor('Unbullievable. So even lactose-intolerant workers?', 'skeptical'), pip('Yes.'), 'Goat-herding workers?'], [
     choice('Q2_GOAT_A', 'Yes!', [], dj),
     choice('Q2_GOAT_B', 'Goat herding?', [], dj)
   ]);

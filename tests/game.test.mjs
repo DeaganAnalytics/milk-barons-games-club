@@ -683,7 +683,7 @@ test('Off-Duty Bull Guard rotates the new greetings and overhead lines', async (
   const open = createDancerConversation();
   for (let i = 0; i < 15; i++) open('dancer-guard');
   for (const text of [
-    'Look at these moves! Light on my hooves!',
+    'Look at these mooves! Light on my hooves!',
     'Finest specimen on the dance floor!',
     'Not bad for a big fella, eh?',
     "MOOOOOO! That's my singing voice!",
@@ -1839,7 +1839,7 @@ test('the drunk Creamery guard starts after 20 seconds and wraps through all 26 
   assert.equal(drunkGuardSpeech(guard, 200), null);
   Object.assign(guard, {drunk: true, drunkSince: 50});
   assert.equal(drunkGuardSpeech(guard, 69.9), null);
-  assert.equal(drunkGuardSpeech(guard, 70).text, 'Moooooo... I mean, move.');
+  assert.equal(drunkGuardSpeech(guard, 70).text, 'Moooooo... I mean, moove.');
   assert.equal(drunkGuardSpeech(guard, 74), null);
   assert.equal(drunkGuardSpeech(guard, 90).text, "Who's guarding the milk? Oh. That's me.");
   const lines = Array.from({length: 26}, (_, i) => drunkGuardSpeech(guard, 70 + i * 20).text);
@@ -2425,7 +2425,7 @@ test('the Baron’s pillory branches are single-use with two ways out of the fig
       node = skip(choose(node, 'Check watch'));
       for (let i = 0; i < 3; i++) node = choose(node, 'Wait');
       assert.equal(node.replies.length, 1);
-      node = skip(choose(node, 'Elias, have you heard of a calculator?'));
+      node = skip(choose(node, 'Elias, have you heard of a cowculator?'));
       assert.equal(node.mood, 'milk-drool');
       node = choose(node, "Never mind. I'm no longer interested.");
     }
@@ -2548,7 +2548,7 @@ test('the Baron’s surveillance scenes advance in order and wait for the Execut
   let privacy = next(false).next;
   while (privacy.character !== 'security-camera') privacy = privacy.replies[0].next;
   assert.equal(privacy.text, '');
-  assert.equal(privacy.replies[0].label, 'Unbelievable.');
+  assert.equal(privacy.replies[0].label, 'Unbullievable.');
   finish(privacy);
   finish(next(false).next);
   assert.equal(next(false), undefined);

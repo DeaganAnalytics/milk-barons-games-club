@@ -376,7 +376,7 @@ function surveillanceReply(used, seducedExecutive) {
         ['What about my privacy?', 'skeptical', 'pip'],
         ['For the love of milk, boy! What have you got to hide?', 'displeased'],
         ['', 'still', 'security-camera']
-      ], [{label: 'Unbelievable.', playerMood: 'exasperated', next: {exitAction: stages[stage]}}]);
+      ], [{label: 'Unbullievable.', playerMood: 'exasperated', next: {exitAction: stages[stage]}}]);
     case 4:
       return encounter('How much did all these security cameras cost?', [
         ['Elias?', 'flustered'],

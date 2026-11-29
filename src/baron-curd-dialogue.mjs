@@ -109,7 +109,7 @@ export function baronCurdReply(menu) {
       ['Continue', baron('DID I WIN?', 'flustered')],
       ['Continue', elias('Decisively, my Lord.')],
       ['Continue', baron('HA! TAKE THAT, CURD!', 'pleased')],
-      ['Unbelievable.', {...baron('', 'pleased'), direction: 'Elias disappears.',
+      ['Unbullievable.', {...baron('', 'pleased'), direction: 'Elias disappears.',
         enterAction: 'finishBaronKarlCurd'}]
     ]
   ];

@@ -191,7 +191,7 @@ const scenes = {
     'Am I destined for something greater?', 'Perhaps.',
     'Do you actually know?', 'Perhaps.',
     '...', 'Would you like some spiritual guidance, child? A single coin shall suffice.',
-    'Unbelievable.'
+    'Unbullievable.'
   ]
 };
 

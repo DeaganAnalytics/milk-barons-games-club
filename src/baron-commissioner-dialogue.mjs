@@ -30,7 +30,7 @@ export function commissionerDiscussion(askedEliasAboutVampires) {
     return askedEliasAboutVampires ? [...choices, garlic] : choices;
   }
 
-  const calculator = reply('Elias, have you heard of a calculator?', scene([
+  const calculator = reply('Elias, have you heard of a cowculator?', scene([
     elias("Vhat?! Ah, I've lost my place. I must start again!", 'insulted'),
     baron('', 'milk-drool', {direction: 'The Baron falls asleep. Milk dribbles down his chin.'})
   ], [
