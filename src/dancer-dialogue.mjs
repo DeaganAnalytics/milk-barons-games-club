@@ -98,7 +98,7 @@ export function createDancerConversation(hasHeardJadeCowGuard = () => false, has
     const index = nextGreeting.get(id) ?? 0;
     nextGreeting.set(id, (index + 1) % lines.length);
     const [text, mood] = lines[index];
-    const menu = () => ({text, mood, replies: options()
+    const menu = () => ({text, mood, mustContinue: true, replies: options()
       .filter(option => !consumed.has(id + ':' + option.label))
       .map(option => !(singleTopics.has(option.label) || option.label === 'Can we dance?') ? option : {...option, next: () => {
         consumed.add(id + ':' + option.label);

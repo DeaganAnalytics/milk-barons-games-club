@@ -9,6 +9,10 @@ test('all four dancers offer DJ dialogue and return to their menu without rotati
     assert.ok(dancerMoods.includes(answer.mood));
     const returned = answer.replies[0].next();
     assert.equal(returned.text, menu.text);
+    assert.equal(menu.mustContinue, true);
+    const farewell = menu.replies.find(reply => reply.label === "I'll leave you to it.");
+    assert.equal(farewell.conversationExit, true);
+    assert.equal(farewell.next, null);
     assert.equal(returned.replies[0].label, 'What do you think of the DJ?');
   }
 });
