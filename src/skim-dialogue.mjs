@@ -1,10 +1,11 @@
 export const skimId = 'edmund-vale';
 
 const unknownGreetings = [
-  'Just a humble janitor, my lord.', 'Nobody important here, sir.',
-  'Please move along. Nothing of political significance here.',
-  'Have we met? No. Definitely not.',
-  "A magnificent establishment, isn't it? Absolutely magnificent.",
+  ['Just a humble janitor, my lord.', 'attentive'],
+  ['Nobody important here, sir.', 'conspiratorial'],
+  ['Please move along. Nothing of political significance here.', 'exasperated'],
+  ['Have we met? No. Definitely not.', 'conspiratorial'],
+  ["A magnificent establishment, isn't it? Absolutely magnificent.", 'attentive'],
   ['I have no statement to make at this time.', 'distressed'],
   ['All enquiries should be directed to management.', 'conspiratorial'],
   ['I can neither confirm nor deny the presence of milk spillage.', 'conspiratorial'],
@@ -214,14 +215,14 @@ export function createSkimConversation(hasSpokenToMilo = () => false, standing =
     }
 
     const recognition = exchange([
-      ["You're Edmund Skim!", 'Damn it.', whisper],
+      ["You're Edmund Skim!", 'Damn it.', {...whisper, mood: 'exasperated'}],
       ['Continue', 'I mean, get dem it... Ahem. Get to it. Must get to it.', distressed],
-      ['I can call over the Baron.', 'NO!', distressed],
-      ['What?', 'No need to disturb such a magnificent gentleman.', distressed],
-      ['So you are Edmund Skim?', 'Yes! Now keep your ploughing voice down!', whisper],
-      ['What happened to you?', 'A career change.'],
-      ['From opposition leader to janitor?', 'An involuntary career change.'],
-      ['But you nearly won the election!', 'Yes. That was apparently the problem.']
+      ['I can call over the Baron.', 'NO!', {mood: 'exasperated', direction: 'Whispers.'}],
+      ['What?', 'No need to disturb such a magnificent gentleman.', {...distressed, mood: 'conspiratorial'}],
+      ['So you are Edmund Skim?', 'Yes! Now keep your ploughing voice down!', {...whisper, mood: 'conspiratorial'}],
+      ['What happened to you?', 'A career change.', {mood: 'wistful'}],
+      ['From opposition leader to janitor?', 'An involuntary career change.', {mood: 'wistful'}],
+      ['But you nearly won the election!', 'Yes. That was apparently the problem.', {mood: 'wistful'}]
     ], more(() => {
       confirmed = true;
       return menu('Keep your voice down, kid.');
@@ -231,13 +232,13 @@ export function createSkimConversation(hasSpokenToMilo = () => false, standing =
       ['No, I definitely recognise you.', '...', distressed],
       ['You used to be the opposition leader! My parents voted for you!', 'Me? Must be a lookalike.', distressed]
     ], [recognition, exchange([
-      ['Oh yeah, I guess all janitors look alike.', 'Wow. You actually are that stupid, kid.'],
+      ['Oh yeah, I guess all janitors look alike.', 'Wow. You actually are that stupid, kid.', {mood: 'exasperated'}],
       ['What?', 'Nothing, my lord. A pleasure serving you.', {mustContinue: false}]
     ], [retry])]);
     const denial = say("No, no. I'm just a janitor.", [
-      reply("Maybe I'm mistaken.", say('That you are, my lord.', [retry], {mustContinue: false})),
+      reply("Maybe I'm mistaken.", say('That you are, my lord.', [retry], {mustContinue: false, mood: 'conspiratorial'})),
       lookalike
-    ]);
+    ], {mood: 'conspiratorial'});
     if (met) {
       const {text, mood} = greetingDetails(unknownGreetings[unknownIndex++ % unknownGreetings.length]);
       return say(text, [reply('Hey, I recognise you!', denial)], {mood, mustContinue: false});

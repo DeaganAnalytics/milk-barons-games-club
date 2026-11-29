@@ -2252,8 +2252,10 @@ test('Skim lets Pip retry recognition and unlocks regular topics only after conf
   const {createSkimConversation} = await import('../src/skim-dialogue.mjs');
   const recognised = createSkimConversation();
   const denial = recognised().replies[0].next;
+  assert.equal(denial.mood, 'conspiratorial');
   const dismissed = denial.replies[0].next;
   assert.equal(dismissed.text, 'That you are, my lord.');
+  assert.equal(dismissed.mood, 'conspiratorial');
   assert.equal(dismissed.mustContinue, false);
   assert.equal(dismissed.replies[0].next(), denial);
   const greeting = recognised();
@@ -2282,6 +2284,12 @@ test('Skim rotates the new guarded and identified greetings with registered port
   const unknown = createSkimConversation();
   unknown();
   const unknownGreetings = Array.from({length: 9}, () => unknown());
+  assert.deepEqual(unknownGreetings.map(({mood}) => mood), [
+    'attentive', 'conspiratorial', 'exasperated', 'conspiratorial', 'attentive',
+    'distressed', 'conspiratorial', 'conspiratorial', 'attentive'
+  ]);
+  assert.ok(new Set(unknownGreetings.map(({mood}) => mood)).size > 1,
+    'Skim uses more than one portrait expression before Pip identifies him');
   assert.deepEqual(unknownGreetings.slice(-4).map(({text, mood}) => [text, mood]), [
     ['I have no statement to make at this time.', 'distressed'],
     ['All enquiries should be directed to management.', 'conspiratorial'],
