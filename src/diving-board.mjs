@@ -1,7 +1,7 @@
 import {MILK_POOL} from './room.mjs';
 
 export const divingBoard = {id: 'diving-board', title: 'Diving Board',
-  x: MILK_POOL.x - 309, y: MILK_POOL.y + 8, radius: 28};
+  x: MILK_POOL.x - 263, y: MILK_POOL.y - 8, radius: 40, interactionHalfWidth: 31};
 export const divingBoardHint = 'You see a diving board. Perhaps you should ask the lifeguard whether you can use it.';
 export const divingBoardDeath = "Pip learned an important lesson today. That he doesn't know how to swim.";
 export const divingBoardDialogue = {
