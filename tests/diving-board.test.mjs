@@ -28,3 +28,14 @@ test('Pip climbs, crosses the board, dives and stays submerged before game over'
   assert.equal(player.diveOpacity, 0);
   assert.deepEqual({x: player.x, y: player.y}, submerged);
 });
+
+test('the board is selectable from walkable ground beside its ladder, before or after asking permission', async () => {
+  const {divingBoard} = await import('../src/diving-board.mjs');
+  const {isBlocked, nearestInteraction} = await import('../src/room.mjs');
+  const baron = {x: -500, y: 500};
+  for (const [dx, dy] of [[-325, 0], [-263, 45], [-263, -62]]) {
+    const player = {x: MILK_POOL.x + dx, y: MILK_POOL.y + dy, radius: 13};
+    assert.equal(isBlocked(player.x, player.y, player.radius, baron), false);
+    assert.equal(nearestInteraction(player, baron, null, [], [divingBoard])?.id, 'diving-board');
+  }
+});
