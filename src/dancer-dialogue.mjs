@@ -91,7 +91,7 @@ export function createDancerConversation(hasHeardJadeCowGuard = () => false, has
   const nextGreeting = new Map();
   const consumed = new Set();
   let groupDanceOccurred = false;
-  const singleTopics = new Set(['Had much to drink?', 'By the Great Cow! You said cow guard!', "What's with the outfit?"]);
+  const singleTopics = new Set(['What do you think of the DJ?', 'Had much to drink?', 'By the Great Cow! You said cow guard!', "What's with the outfit?"]);
   return function open(id) {
     const who = id.slice('dancer-'.length);
     const lines = greetings[who];
