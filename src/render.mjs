@@ -23,7 +23,7 @@ import {staffFrame, staffIds} from './staff.mjs';
 import {speechBubbleLayout} from './speech-layout.mjs';
 import {TURN} from './directions.mjs';
 import {isBaronDancing, isOnscreen, speechOpacity} from './baron.mjs';
-import {DANCE_FLOOR, guestEnclosure, MILK_BAG_BASKET, MILK_FOUNTAIN, MILK_POOL, NORTH_EDGE, PILLORY, PILLORY_ATTENDANT, PRACTICE_RANGE, professorFeet, ROOM_WIDTH, ROOM_HEIGHT, SLOT_STATIONS, WEST_EDGE} from './room.mjs';
+import {DANCE_FLOOR, guestEnclosure, MILK_BAG_BASKET, MILK_FOUNTAIN, MILK_POOL, NORTH_EDGE, PILLORY, PILLORY_ATTENDANT, PRACTICE_RANGE, pipeHatch, professorFeet, ROOM_WIDTH, ROOM_HEIGHT, SLOT_STATIONS, WEST_EDGE} from './room.mjs';
 import {composeHall, loadHallArt} from './hall-art.mjs';
 
 function loadSprite(name, extension = "png") {
@@ -383,6 +383,23 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
       seenCowGuard ||= rangeVisible && isReady(rangeArt.aim) && PRACTICE_RANGE.lanes.some(y =>
         inView(PRACTICE_RANGE.guardX, y - 66, y, 22));
       if (seenCowGuard) onCowGuardSeen();
+    }
+    const pipeArt = hallArt['pipe-refill-hatch'];
+    if (isReady(pipeArt) && !staff.some(member => member.pipePour != null)) {
+      const scale = pipeHatch.width / pipeArt.naturalWidth;
+      const x = pipeHatch.x - pipeHatch.width / 2;
+      const breath = Math.sin(elapsed * 2.1) * 1.4;
+      ctx.save();
+      ctx.translate(x, pipeHatch.top);
+      ctx.scale(scale, scale);
+      // Only Pipe moves: preserve the surrounding hatch, bottle and counter.
+      ctx.beginPath();
+      ctx.rect(39, 24, 79, 102);
+      ctx.clip();
+      ctx.fillStyle = '#1c0d00';
+      ctx.fillRect(39, 24, 79, 102);
+      ctx.drawImage(pipeArt, 39, 24, 79, 102, 39, 24 - breath, 79, 102 + breath);
+      ctx.restore();
     }
     if (poolVisible) {
       const clothes = milkPool.stolenClothing ? poolClothes[remainingClothing[milkPool.stolenClothing]] : poolClothes.intact;
