@@ -4,7 +4,7 @@ export const eliasPost = {x: HALL_CENTER.x + 145, y: HALL_CENTER.y + 130};
 
 export const elias = {
   id: 'elias', title: 'Elias', ...eliasPost, radius: 22,
-  message: "Elias. The Baron's right-hand man and accountant."
+  message: "Elias. The Baron's right-hand 'man' and accountant."
 };
 
 export const eliasPortraits = [

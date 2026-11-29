@@ -88,7 +88,7 @@ menu.replies.push(
       reply('The guard. Is a cow. Or a bull, or whatever.', say('The guard is a guard, sir.', deadpan, [
         reply("You can't be serious. How could you give a cow a gun?", guard('Oi! Buy some milk or MOOVE it!', [
           reply('See?!', say('See what, sir?', skeptical, [
-            reply('He said MOOVE it!', say("Sounds like perfectly good English to me, sir. A cow couldn't talk.", deadpan, back))
+            reply('He said MOOVE it!', say("Sounds like perfectly good Sticklish to me, sir. A cow couldn't talk.", deadpan, back))
           ]), 'alarmed')
         ]))
       ]))
