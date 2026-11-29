@@ -285,7 +285,7 @@ function drawBartender(ctx, sprite, elapsed) {
   ctx.drawImage(sprite, x, sill - bustHeight, width * 82 / 384, bustHeight);
 }
 
-export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, hasLinLeft = () => false) {
+export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, hasLinLeft = () => false, onJadeCowGuardHeard = () => {}) {
   let seenCowGuard = false;
   const danceGuardIndex = dancers.findIndex(dancer => dancer.id === 'guard');
   const ctx = canvas.getContext('2d');
@@ -580,6 +580,7 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
       if (speech && (!speech.dancer || isReady(dancerSprites[dancers.indexOf(speech.dancer)]))
           && speech.x >= cameraX && speech.x <= cameraX + ROOM_WIDTH
           && speech.feetY >= cameraY && speech.headY <= cameraY + ROOM_HEIGHT) {
+        if (speech.dancer?.id === 'jade' && speech.text === 'That cow guard is kind of cute!!') onJadeCowGuardHeard();
         drawSpeech(ctx, speech.text, speech.opacity, speech.x, speech.headY, speech.feetY, cameraX, cameraY);
       }
     }

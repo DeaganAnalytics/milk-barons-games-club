@@ -78,13 +78,44 @@ export function dancerPortraitName(id, mood) {
   return id.slice('dancer-'.length) + '-' + mood + '.webp';
 }
 
-export function createDancerConversation() {
+const djResponses = {
+  mascot: ["DJ Dairy?! He's the best! I go to every one of his gigs! WOOOOO! MILK THAT COW!", 'excited'],
+  guard: ["The DJ?! I'm here for the bunnies!", 'reserved'],
+  coral: ['I LOVE HIM! I could dance to his music all night! WOOOOO!', 'excited'],
+  jade: ["He's really good! Although I think Coral's louder than the speakers.", 'happy']
+};
+const choice = (label, next, playerMood = 'thinking') => ({label, next, playerMood});
+const beat = (text, mood, replies = []) => ({text, mood, replies});
+
+export function createDancerConversation(hasHeardJadeCowGuard = () => false, hasAskedAboutCowGuards = () => false) {
   const nextGreeting = new Map();
   return function open(id) {
-    const lines = greetings[id.slice('dancer-'.length)];
+    const who = id.slice('dancer-'.length);
+    const lines = greetings[who];
     const index = nextGreeting.get(id) ?? 0;
     nextGreeting.set(id, (index + 1) % lines.length);
     const [text, mood] = lines[index];
-    return {text, mood};
+    const menu = () => ({text, mood, replies: options()});
+    const back = () => [choice('Continue', menu)];
+    function options() {
+      const [answer, expression] = djResponses[who];
+      return [choice('What do you think of the DJ?', beat(answer, expression, back())),
+        ...(who === 'jade' && hasHeardJadeCowGuard() && hasAskedAboutCowGuards() ? [choice('By the Great Cow! You said cow guard!',
+          beat('So?', 'thinking', [
+            choice("You're the first person to admit the guards are cows!", beat("C.O.W. Corporate Order and Welfare. It's the security company they work for.", 'reserved', [
+              choice("Oh, for milk's sake...", menu, 'exasperated')
+            ]), 'alarmed'),
+            choice("The guards are cows, right? Please tell me I'm not crazy?!", beat("What are you talking about? He's not a cow.", 'thinking', [
+              choice('What?!', beat("He's a stickman. A cute stickman.", 'happy', [
+                choice('YOU SAID HE WAS A COW GUARD!', beat("Corporate Order and Welfare. C.O.W. It's the security company. Jeez.", 'deadpan', [
+                  choice('Kill me.', beat("I'm going to dance with Coral now.", 'reserved'), 'sorry')
+                ]), 'exasperated')
+              ]), 'alarmed')
+            ]), 'worried'),
+            choice("I'M NOT CRAZY!!!!", beat('Umm... right. Could you please leave?', 'nervous'), 'exasperated')
+          ]), 'alarmed')] : []),
+        {...choice("I'll leave you to it.", null), conversationExit: true}];
+    }
+    return menu();
   };
 }

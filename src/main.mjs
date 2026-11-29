@@ -64,7 +64,8 @@ const attendantMilk = createAttendantMilk();
 const partyChatter = createPartyChatter();
 const milkPool = createMilkPool();
 let seenCowGuard = false;
-const render = createRenderer(document.getElementById('game'), () => { seenCowGuard = true; }, sleepingGambler, mystic, () => !staff.includes(lin));
+let heardJadeCowGuard = false;
+const render = createRenderer(document.getElementById('game'), () => { seenCowGuard = true; }, sleepingGambler, mystic, () => !staff.includes(lin), () => { heardJadeCowGuard = true; });
 let eliasApproaching = true;
 let eliasDeparture = null;
 let eliasScene = null;
@@ -293,6 +294,7 @@ const dialogue = createDialogue(baron, {
   hasSeducedExecutive: () => player.lipstick,
   baronStanding: () => ({karma: karma.score, coins: coinBalance.count}),
   hasLinLeft: () => !staff.includes(lin),
+  hasHeardJadeCowGuard: () => heardJadeCowGuard,
   hasReceivedLinGift: () => receivedLinGift,
   hasVisitedMilkPool: () => visitedMilkPool,
   getStolenClothing: () => milkPool.stolenClothing,
