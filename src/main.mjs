@@ -65,7 +65,7 @@ const partyChatter = createPartyChatter();
 const milkPool = createMilkPool();
 let seenCowGuard = false;
 let heardJadeCowGuard = false;
-const render = createRenderer(document.getElementById('game'), () => { seenCowGuard = true; }, sleepingGambler, mystic, () => !staff.includes(lin), () => { heardJadeCowGuard = true; });
+const render = createRenderer(document.getElementById('game'), () => { seenCowGuard = true; }, sleepingGambler, mystic, () => !staff.includes(lin), (visible) => { heardJadeCowGuard = visible; });
 let eliasApproaching = true;
 let eliasDeparture = null;
 let eliasScene = null;

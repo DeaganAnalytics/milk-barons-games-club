@@ -89,17 +89,29 @@ const beat = (text, mood, replies = []) => ({text, mood, replies});
 
 export function createDancerConversation(hasHeardJadeCowGuard = () => false, hasAskedAboutCowGuards = () => false) {
   const nextGreeting = new Map();
+  const consumed = new Set();
+  const singleTopics = new Set(['Had much to drink?', 'By the Great Cow! You said cow guard!', "What's with the outfit?"]);
   return function open(id) {
     const who = id.slice('dancer-'.length);
     const lines = greetings[who];
     const index = nextGreeting.get(id) ?? 0;
     nextGreeting.set(id, (index + 1) % lines.length);
     const [text, mood] = lines[index];
-    const menu = () => ({text, mood, replies: options()});
+    const menu = () => ({text, mood, replies: options()
+      .filter(option => !consumed.has(option.label))
+      .map(option => !singleTopics.has(option.label) ? option : {...option, next: () => {
+        consumed.add(option.label);
+        return option.next;
+      }})});
     const back = () => [choice('Continue', menu)];
     function options() {
       const [answer, expression] = djResponses[who];
       return [choice('What do you think of the DJ?', beat(answer, expression, back())),
+        ...(who === 'mascot' ? [choice("What's with the outfit?", beat('Do you love it?! My girlfriend made it for me!', 'excited',
+          ['Really?', 'You have a girlfriend?'].map(label => choice(label,
+            beat('Well, my friend. Who is a girl.', 'nervous', [
+              choice('...', beat('My mum, actually.', 'reserved', [choice('Good chat.', null)]))
+            ]))))) ] : []),
         ...(who === 'guard' ? [choice('Had much to drink?',
           {...beat('Five piña-cowladas!', 'laughing', [
             choice("So you're a cow?", {...beat('A cow...', 'reserved', [

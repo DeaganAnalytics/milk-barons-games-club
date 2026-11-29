@@ -349,6 +349,7 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
   const professorSpeech = createProfessorSpeech();
   let world;
   return (player, baron, milo, guards, cameraX, cameraY, elapsed, staff = [], milkScene = null, chatter = null, guestEscort = null, ropeWarning = null, gateGuard = null, milkPool = idlePool, milkBalloon = null, attendantMilk = null, rangeFall = null) => {
+    if (!isOnscreen(dancers.find(dancer => dancer.id === 'jade'), cameraX, cameraY)) onJadeCowGuardHeard(false);
     ctx.clearRect(0, 0, ROOM_WIDTH, ROOM_HEIGHT);
     if (world || hallImages.every(isReady)) {
       world ??= composeHall(hallArt);
@@ -580,7 +581,7 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
       if (speech && (!speech.dancer || isReady(dancerSprites[dancers.indexOf(speech.dancer)]))
           && speech.x >= cameraX && speech.x <= cameraX + ROOM_WIDTH
           && speech.feetY >= cameraY && speech.headY <= cameraY + ROOM_HEIGHT) {
-        if (speech.dancer?.id === 'jade' && speech.text === 'That cow guard is kind of cute!!') onJadeCowGuardHeard();
+        if (speech.dancer?.id === 'jade' && speech.text === 'That cow guard is kind of cute!!') onJadeCowGuardHeard(true);
         drawSpeech(ctx, speech.text, speech.opacity, speech.x, speech.headY, speech.feetY, cameraX, cameraY);
       }
     }
