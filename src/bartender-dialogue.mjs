@@ -21,7 +21,12 @@ const greetings = [
   ["Double milk? You look like you've had a rough day.", skeptical],
   ["We've got milk on tap, if you're interested.", polite]
 ];
-export const bartenderOpening = index => ({...menu, text: greetings[index % greetings.length][0], mood: greetings[index % greetings.length][1]});
+export const bartenderOpening = (index, communist = false) => {
+  menu.replies.find(option => option.once === 'bartenderMoneyRequest').next.text = communist
+    ? 'Absolutely not, sir. I am not a Curdist.'
+    : 'Absolutely not, sir. I am not a communist.';
+  return {...menu, text: greetings[index % greetings.length][0], mood: greetings[index % greetings.length][1]};
+};
 
 const sequence = (lines, finish = back) => lines.reduceRight((replies, [text, mood]) => next(say(text, mood, replies)), finish)[0].next;
 const elias = (text, replies) => say(text, 'insulted', replies, {character: 'elias'});

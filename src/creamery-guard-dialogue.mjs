@@ -32,7 +32,8 @@ const normalDialogue = say('If you have something to report, find one of the rov
   {...reply('Are you a cow?', say('I am a guard.', 'suspicious', [
     reply('But you have horns.', say('I am a guard.', 'angry'), 'thinking')
   ]), 'thinking'), once: 'guardCowQuestion', consumeOnSelect: true},
-  reply('Why do you have an assault rifle?', say('To guard the milk.', 'speaking'), 'thinking'),
+  {...reply('Why do you have an assault rifle?', say('To guard the milk.', 'speaking'), 'thinking'),
+    once: 'creameryGuardRifleQuestion', consumeOnSelect: true},
   offerDrink
 ]);
 

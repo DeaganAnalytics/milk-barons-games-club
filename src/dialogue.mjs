@@ -104,7 +104,8 @@ const postedGuardReplies = [
   cowReply,
   {
     label: 'Why do you have an assault rifle?', playerMood: 'thinking',
-    next: {text: 'To guard the milk.', mood: 'deadpan'}
+    next: {text: 'To guard the milk.', mood: 'deadpan'},
+    once: 'postedGuardRifleQuestion', consumeOnSelect: true
   }
 ];
 
@@ -344,6 +345,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
   let reportedBaronFollowing = false;
   let heardLifeguardCannotSwim = false;
   let askedPoolEntry = false;
+  let askedClothesQuestion = false;
   let admittedClothingTheft = false;
   const closeButton = document.getElementById('conversation-close');
   let action = null;
@@ -703,7 +705,8 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     setPortrait(npcPortrait, currentSpeaker, node, withoutMilk);
     const report = node === lifeguardDialogue && clothingReports[activeTarget.missingClothing];
     const options = character === lifeguard.id
-      ? lifeguardReplies(node, {askedPoolEntry, admittedClothingTheft, stolenClothing: getStolenClothing?.()})
+      ? lifeguardReplies(node, {askedPoolEntry, askedClothesQuestion, admittedClothingTheft,
+        stolenClothing: getStolenClothing?.(), usedReplies})
       : node.replies ?? [];
     const eliasMenu = node === eliasConversation || node === eliasFollowingConversation;
     const vampire = eliasMenu ? vampireFollowup(node, vampireStage) : null;
@@ -787,6 +790,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
         if (reply.curdistChoice) professorInterview.score(reply.curdistChoice);
         if (reply.expressesDisposition) politicalDispositions[reply.expressesDisposition] = true;
         if (reply.consumeOnSelect || reply.once === 'bartenderMoneyRequest') usedReplies.add(reply.once);
+        if (reply.remembersClothesQuestion) askedClothesQuestion = true;
         const next = typeof reply.next === 'function' ? reply.next() : reply.next;
         const selectedLine = pipLine ?? (next?.speaker === 'Pip' && next.text
           && reply.label.replace(/^\[Lie\] /, '') === next.text ? next : null);
@@ -938,7 +942,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
       : target.id === elias.id ? (target.welcome ? eliasWelcome : elias.hasFollowedPip ? eliasFollowingConversation : eliasConversation)
       : target.id === 'baron' && target.baronKarma ? (target.baronKarma === 'reward' ? baronKarmaDialogue.reward(metMilo, completedBaronCowEncounters > 0) : baronKarmaDialogue.fine(spokeToProfessor))
       : target.id === 'pipe' ? pipeOpening()
-      : target.id === bartender.id ? bartenderOpening(bartenderGreetingIndex++)
+      : target.id === bartender.id ? bartenderOpening(bartenderGreetingIndex++, politicalDispositions.communist)
       : target.id === professor.id ? professorOpening()
       : target.id === sleepingGamblerId ? sleepingGamblerDialogue(sleepingGambler)
       : target.id === pokieId ? pokieOpening()

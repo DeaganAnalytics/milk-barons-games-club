@@ -62,17 +62,29 @@ const poolEntry = reply('Can I go in?', 'thinking', {...say('Are you a beautiful
   reply('[Lie] Yes.', 'attentive', {...say("And I'm a qualified lifeguard. Get out of here!", frown), enterAction: 'lifeguardEntryLie'}),
   reply('Well... no.', 'sorry', say("Well, there's your answer.", deadpan, back))
 ]), remembersPoolEntry: true});
-const repeatPoolEntry = reply('Can I go in?', 'thinking', say("We've already discussed this. No!", frown, back));
-const clothesQuestion = reply('I see piles of clothes everywhere.', 'attentive', say('And?', deadpan, [
-  reply('Are they skinny dipping?', 'thinking', say("No, they're skimmy dipping. It's skim milk, you see!", grin, [
+const repeatPoolEntry = {
+  ...reply('Can I go in?', 'thinking', say("We've already discussed this. No!", frown, back)),
+  once: 'lifeguardRepeatPoolEntry', consumeOnSelect: true
+};
+const skinnyDipping = {
+  ...reply('Are they skinny dipping?', 'thinking', say("No, they're skimmy dipping. It's skim milk, you see!", grin, [
     reply('Oh... okay.', 'attentive', lifeguardDialogue),
     reply('Is that allowed in here?', 'thinking', say(
       "Don't question the Dairy Aristocracy. Their customs may seem profligate to your peasant mind, but it's all perfectly above board... almost.",
       frown, [reply('Almost?', 'worried', say("As long as you don't go in.", deadpan, back))]
     ))
   ])),
-  clothesTheft
-]));
+  once: 'lifeguardSkinnyDippingQuestion', consumeOnSelect: true
+};
+const clothesTheftOnce = {
+  ...clothesTheft,
+  once: 'lifeguardClothesTheftQuestion', consumeOnSelect: true
+};
+const clothesQuestionNode = alreadyAsked => ({
+  ...say(alreadyAsked ? "Yes, you've already mentioned that." : 'And?', deadpan, [skinnyDipping, clothesTheftOnce]),
+  lifeguardClothesQuestion: true
+});
+const clothesQuestion = reply('I see piles of clothes everywhere.', 'attentive', clothesQuestionNode(false));
 
 const theftReactions = {
   women: [
@@ -85,15 +97,30 @@ const theftReactions = {
   ]
 };
 
-export function lifeguardReplies(node, {askedPoolEntry, stolenClothing, admittedClothingTheft}) {
+export function lifeguardReplies(node, {
+  askedPoolEntry, askedClothesQuestion = false, stolenClothing, admittedClothingTheft, usedReplies = new Set()
+} = {}) {
   if (node === lifeguardDialogue) {
-    return node.replies.filter(option => stolenClothing !== 'all' || option !== clothesQuestion)
-      .map(option => askedPoolEntry && option === poolEntry ? repeatPoolEntry : option);
+    const allClothingQuestionsAsked = usedReplies.has('lifeguardSkinnyDippingQuestion')
+      && usedReplies.has('lifeguardClothesTheftQuestion');
+    return node.replies.filter(option => (stolenClothing !== 'all' || option !== clothesQuestion)
+      && (option !== clothesQuestion || !allClothingQuestionsAsked))
+      .map(option => {
+        if (askedPoolEntry && option === poolEntry) return repeatPoolEntry;
+        if (option === clothesQuestion) return {
+          ...option,
+          next: clothesQuestionNode(askedClothesQuestion),
+          remembersClothesQuestion: true
+        };
+        return option;
+      }).filter(option => !usedReplies.has(option.once));
   }
   const reaction = theftReactions[stolenClothing];
-  if (node === clothesQuestion.next && reaction) {
-    return node.replies.map(option => option === clothesTheft
+  if (node.lifeguardClothesQuestion) {
+    const available = node.replies.filter(option => !usedReplies.has(option.once));
+    if (reaction) return available.map(option => option === clothesTheftOnce
       ? {...option, next: reaction[Number(Boolean(admittedClothingTheft))]} : option);
+    return available;
   }
   return node.replies ?? [];
 }

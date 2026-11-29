@@ -1772,6 +1772,9 @@ test('bartender cycles ten greetings and offers drinks, tips, and the refusal sc
   assert.equal(new Set(greetings.map(greeting => greeting.text)).size, 10);
   assert.equal(bartenderOpening(10).text, greetings[0].text);
   assert.ok(greetings.every(greeting => bartenderMoods.includes(greeting.mood)));
+  const moneyRequest = opening => opening.replies.find(reply => reply.label === 'Can I have some money?').next.text;
+  assert.equal(moneyRequest(bartenderOpening(0)), 'Absolutely not, sir. I am not a communist.');
+  assert.equal(moneyRequest(bartenderOpening(0, true)), 'Absolutely not, sir. I am not a Curdist.');
   const order = greetings[0].replies.find(reply => reply.label === "I'll have a milk, please.").next;
   assert.deepEqual(order.replies.slice(0, 2).map(reply => reply.next.order), ['whole', 'cocktail']);
   assert.equal(order.replies[2].next.replies[0].next.replies[0].next.order, 'ocean');
@@ -1859,6 +1862,8 @@ test('lifeguard entry and theft dialogue reflect what Pip has already said and s
   assert.equal(entry.next.remembersPoolEntry, true);
   assert.equal(entry.next.replies[0].next.enterAction, 'lifeguardEntryLie');
   const repeat = lifeguardReplies(lifeguardDialogue, {askedPoolEntry: true})[0];
+  assert.equal(repeat.once, 'lifeguardRepeatPoolEntry');
+  assert.equal(repeat.consumeOnSelect, true);
   assert.equal(repeat.next.text, "We've already discussed this. No!");
   assert.equal(repeat.next.replies[0].next, lifeguardDialogue);
 
@@ -1873,6 +1878,26 @@ test('lifeguard entry and theft dialogue reflect what Pip has already said and s
   assert.ok(!lifeguardReplies(lifeguardDialogue, {stolenClothing: 'all', admittedClothingTheft: true}).includes(clothes));
   assert.equal(clothingReports.women.next.replies[0].next.replies[1].next.admitsClothingTheft, true);
   assert.equal(clothingReports.man.next.replies[0].next.admitsClothingTheft, true);
+  const usedReplies = new Set();
+  const firstQuestion = lifeguardReplies(lifeguardDialogue, {usedReplies})
+    .find(reply => reply.label === 'I see piles of clothes everywhere.');
+  const firstPrompt = lifeguardReplies(firstQuestion.next, {usedReplies});
+  assert.equal(firstPrompt[0].label, 'Are they skinny dipping?');
+  assert.equal(firstPrompt[0].once, 'lifeguardSkinnyDippingQuestion');
+  const repeatPrompt = lifeguardReplies(lifeguardDialogue, {usedReplies, askedClothesQuestion: true})
+    .find(reply => reply.label === 'I see piles of clothes everywhere.').next;
+  assert.equal(repeatPrompt.text, "Yes, you've already mentioned that.");
+  const repeatOptions = lifeguardReplies(repeatPrompt, {usedReplies});
+  assert.equal(repeatOptions.length, 2);
+  usedReplies.add('lifeguardSkinnyDippingQuestion');
+  assert.deepEqual(lifeguardReplies(repeatPrompt, {usedReplies}).map(reply => reply.label),
+    ['What if someone steals their clothes?']);
+  usedReplies.add('lifeguardClothesTheftQuestion');
+  assert.ok(!lifeguardReplies(lifeguardDialogue, {usedReplies})
+    .some(reply => reply.label === 'I see piles of clothes everywhere.'));
+  usedReplies.add('lifeguardRepeatPoolEntry');
+  assert.ok(!lifeguardReplies(lifeguardDialogue, {askedPoolEntry: true, usedReplies})
+    .some(reply => reply.label === 'Can I go in?'));
   for (const label of ['Can you swim?', "I'd like to report something.", 'What happens if someone starts drowning?', 'Is the milk fresh?']) {
     assert.equal(lifeguardDialogue.replies.find(reply => reply.label === label).consumeOnSelect, true);
   }
