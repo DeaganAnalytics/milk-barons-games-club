@@ -100,6 +100,14 @@ export function createDancerConversation(hasHeardJadeCowGuard = () => false, has
     function options() {
       const [answer, expression] = djResponses[who];
       return [choice('What do you think of the DJ?', beat(answer, expression, back())),
+        ...(who === 'guard' ? [choice('Had much to drink?',
+          {...beat('Five piña-cowladas!', 'laughing', [
+            choice("So you're a cow?", {...beat('A cow...', 'reserved', [
+              choice('YES?!', beat('...ard. Terrible coward around dogs. Scare the milk out of me.', 'nervous', [
+                choice('DAMN IT!', menu, 'exasperated')
+              ]), 'alarmed')
+            ]), direction: 'Hic'}, 'thinking')
+          ]), direction: 'Burps'})] : []),
         ...(who === 'jade' && hasHeardJadeCowGuard() && hasAskedAboutCowGuards() ? [choice('By the Great Cow! You said cow guard!',
           beat('So?', 'thinking', [
             choice("You're the first person to admit the guards are cows!", beat("C.O.W. Corporate Order and Welfare. It's the security company they work for.", 'reserved', [

@@ -36,3 +36,23 @@ test('Jade cow topic requires the heard ambient line and every branch has its in
   assert.deepEqual(branches[2].next.replies, []);
   assert.equal(createDancerConversation()('dancer-jade').replies.length, 2);
 });
+
+test('drunken guard splits cow and ard across player choices and returns without effects', () => {
+  const menu = createDancerConversation()('dancer-guard');
+  const drinks = menu.replies.find(reply => reply.label === 'Had much to drink?').next;
+  assert.equal(drinks.text, 'Five piña-cowladas!');
+  assert.equal(drinks.direction, 'Burps');
+  const cow = drinks.replies[0].next;
+  assert.equal(drinks.replies[0].label, "So you're a cow?");
+  assert.equal(cow.text, 'A cow...');
+  assert.equal(cow.direction, 'Hic');
+  assert.equal(cow.replies[0].label, 'YES?!');
+  const ard = cow.replies[0].next;
+  assert.equal(ard.text, '...ard. Terrible coward around dogs. Scare the milk out of me.');
+  assert.equal(ard.replies[0].label, 'DAMN IT!');
+  assert.equal(ard.replies[0].next().text, menu.text);
+  for (const node of [drinks, cow, ard]) {
+    assert.equal(node.action, undefined);
+    assert.equal(node.enterAction, undefined);
+  }
+});

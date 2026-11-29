@@ -239,3 +239,7 @@ When implementing or proposing new dialogue:
 - Once the user explicitly approves a new vocabulary convention, update this section of AGENTS.md accordingly.
 
 These restrictions concern changes to established language conventions, not ordinary vocabulary that does not conflict with them.
+
+### Approved vocabulary exception
+
+In the Off-Duty Dancing Bull Guard's “Had much to drink?” conversation, retain “coward” in “...ard. Terrible coward around dogs. Scare the milk out of me.” The split “A cow...” / “...ard” joke depends on its pronunciation. The bull-exclusive “cow-herd” rule continues to apply everywhere else.
