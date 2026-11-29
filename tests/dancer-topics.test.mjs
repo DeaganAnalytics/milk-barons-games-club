@@ -9,7 +9,10 @@ test('all four dancers offer DJ dialogue and return to their menu without rotati
     assert.ok(dancerMoods.includes(answer.mood));
     const returned = answer.replies[0].next();
     assert.equal(returned.text, menu.text);
-    assert.ok(!menu.replies.some(reply => reply.label === "I'll leave you to it."));
+    assert.equal(menu.mustContinue, true);
+    const farewell = menu.replies.find(reply => reply.label === "I'll leave you to it.");
+    assert.equal(farewell.conversationExit, true);
+    assert.equal(farewell.next, null);
     assert.equal(returned.replies[0].label, 'What do you think of the DJ?');
   }
 });
@@ -18,12 +21,12 @@ test('Jade cow topic requires the heard ambient line and every branch has its in
   let heard = false;
   let asked = false;
   const open = createDancerConversation(() => heard, () => asked);
-  assert.equal(open('dancer-jade').replies.length, 2);
+  assert.equal(open('dancer-jade').replies.length, 3);
   heard = true;
-  assert.equal(open('dancer-jade').replies.length, 2, 'hearing alone is insufficient');
+  assert.equal(open('dancer-jade').replies.length, 3, 'hearing alone is insufficient');
   heard = false;
   asked = true;
-  assert.equal(open('dancer-jade').replies.length, 2, 'asking alone is insufficient');
+  assert.equal(open('dancer-jade').replies.length, 3, 'asking alone is insufficient');
   heard = true;
   const menu = open('dancer-jade');
   const topic = menu.replies[1];
@@ -35,7 +38,7 @@ test('Jade cow topic requires the heard ambient line and every branch has its in
   assert.equal(endingB.text, "I'm going to dance with Coral now.");
   assert.deepEqual(endingB.replies, []);
   assert.deepEqual(branches[2].next.replies, []);
-  assert.equal(createDancerConversation()('dancer-jade').replies.length, 2);
+  assert.equal(createDancerConversation()('dancer-jade').replies.length, 3);
 });
 
 test('drunken guard splits cow and ard across player choices and returns without effects', () => {
