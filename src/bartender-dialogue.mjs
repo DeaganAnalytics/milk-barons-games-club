@@ -4,7 +4,6 @@ const say = (text, mood = deadpan, replies = [], extras = {}) => ({text, mood, r
 const reply = (label, next, playerMood = 'thinking') => ({label, next, playerMood});
 const once = (key, label, next) => ({...reply(label, next), once: key, consumeOnSelect: true});
 const guardSecurityTopics = ['bartenderGuardProtection', 'bartenderGuardTheft'];
-const guardTopics = ['bartenderGuardRifle', 'bartenderGuardCow', ...guardSecurityTopics];
 const next = node => [reply('Continue', node, 'attentive')];
 const menu = say('');
 const back = next(menu);
@@ -104,7 +103,7 @@ menu.replies.push(
         reply('Wow...', say('Seems entirely reasonable to me, sir.', 'amused', back), 'alarmed')
       ]))
     ])), requiresUnusedReplies: guardSecurityTopics}
-  ])), requiresUnusedReplies: guardTopics},
+  ])), once: 'bartenderArmedGuard', consumeOnSelect: true},
   {...reply('Can I have some money?', say('Absolutely not, sir. I am not a communist.', skeptical, back)), once: 'bartenderMoneyRequest'}
 );
 

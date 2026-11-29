@@ -502,7 +502,7 @@ export function additionalBaronReplies({used, standing, discoveries, discussedVa
     replies.push(once('baronCommissioner', reply('You put the Stickman Rights Commissioner in a pillory?',
       () => commissionerDiscussion(askedEliasAboutVampires), 'worried')));
   }
-  if (discoveries.fountain) {
+  if (discoveries.fountain && !used.has('baronFountain')) {
     const options = [
       ['baronFountainPoverty', "We can't afford milk, let alone a fountain!", 'Sweet sacred milk! Not even a small fountain?', 'flustered', 'alarmed'],
       ['baronFountainInsult', 'How have you survived this long without a brain?', 'Generational wealth, my boy!', 'laughing', 'exasperated'],
@@ -512,7 +512,10 @@ export function additionalBaronReplies({used, standing, discoveries, discussedVa
     const remaining = () => options.filter(([key]) => !used.has(key));
     const fountainMenu = () => say('Then you must simply buy a milk fountain. What seems to be the problem?', 'displeased', {
       replies: remaining().map(([key, label, text, mood, playerMood]) => once(key, reply(label,
-        text ? say(text, mood, {replies: more(() => remaining().length ? fountainMenu() : returnToMenu())}) : null,
+        () => {
+          used.add('baronFountain');
+          return text ? say(text, mood, {replies: more(returnToMenu)}) : null;
+        },
         playerMood)))
     });
     if (remaining().length) {
