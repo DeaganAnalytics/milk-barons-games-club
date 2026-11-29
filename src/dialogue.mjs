@@ -1,3 +1,4 @@
+import {divingBoardDialogue} from './diving-board.mjs';
 import {createPortraitLoader} from './portrait-loader.mjs';
 import {facialPortraitAlternates} from './portrait-alternates.mjs';
 import {createPipeConversation} from './pipe-dialogue.mjs';
@@ -265,6 +266,7 @@ const pipReactions = {
 const cameraPortrait = new URL('../assets/dialogue/security-camera.webp', import.meta.url);
 
 function standalonePortraitUrl(id, withoutMilk = false, mood, splattered = false, tousled = false) {
+  if (id === 'diving-board') return new URL('../assets/pool/milk-pool.webp', import.meta.url);
   if (id === 'pipe') return new URL('../assets/dialogue/pipe/' + (mood ?? 'attentive') + '.webp', import.meta.url);
   if (id === milkMysticId) return new URL('../assets/dialogue/milk-mystic/' + mood + '.webp', import.meta.url);
   if (id === djTarget.id) return new URL('../assets/dance/portraits/dj-' + mood + '.webp', import.meta.url);
@@ -920,7 +922,8 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     if (partyGuests.some(guest => guest.id === target.id)) guestGreetingSeen.add(target.id);
     if (['lin-waitress', 'blonde-waitress', 'female-waiter'].includes(target.id)
         && !target.slotReaction && !target.brieMysticIntervention) spokenToMysticStaff.add(target.id);
-    const opening = target.brieMysticIntervention ? brieMysticIntervention() : target.waiterTipBan ? waiterTippingIntervention() : target.linDepartureRegret ? {
+    panel.classList.toggle('diving-board-conversation', target.id === 'diving-board');
+    const opening = target.id === 'diving-board' ? divingBoardDialogue : target.brieMysticIntervention ? brieMysticIntervention() : target.waiterTipBan ? waiterTippingIntervention() : target.linDepartureRegret ? {
       text: 'Oh, milkin hell.', speaker: 'Pip', mood: 'hurt', playerMood: 'exasperated'
     } : target.linKindness ? linKindnessDialogue() : target.linAftermath ? {
       text: "Oh, I've really messed this up.", speaker: 'Pip', mood: 'attentive', playerMood: 'sad', mustContinue: true,
@@ -991,7 +994,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     show(opening, target.id, (target.id === 'milo' && miloWasInjured) || target.summoned || target.guestGate || target.postEscort ? 'worried' : 'attentive', target.withoutMilk);
   }
 
-  return {open, preloadNearby, linWillConfront: waiterOpening.willConfront, linRelationship: waiterOpening.relationship, linCanOfferKindness: waiterOpening.canOfferKindness, dismiss: () => close(false), isOpen: () => !panel.hidden};
+  return {open, preloadNearby, hasAskedPoolEntry: () => askedPoolEntry, linWillConfront: waiterOpening.willConfront, linRelationship: waiterOpening.relationship, linCanOfferKindness: waiterOpening.canOfferKindness, dismiss: () => close(false), isOpen: () => !panel.hidden};
 }
 
 // Read-only inventory for the asset checks and creative tools.

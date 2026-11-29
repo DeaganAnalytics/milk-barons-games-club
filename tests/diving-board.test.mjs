@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {advanceDive, createDive, divingBoardDialogue, divingBoardDeath} from '../src/diving-board.mjs';
+import {MILK_POOL} from '../src/room.mjs';
+
+test('diving board offers refusal or a dive with the specified death message', () => {
+  assert.equal(divingBoardDialogue.text, 'Would you like to go in?');
+  assert.deepEqual(divingBoardDialogue.replies.map(reply => reply.label),
+    ['No, the lifeguard told me not to.', "You only live once, let's go!"]);
+  assert.equal(divingBoardDialogue.replies[0].next, null);
+  assert.equal(divingBoardDialogue.replies[1].next.exitAction, 'diveIntoMilk');
+  assert.equal(divingBoardDeath, "Pip learned an important lesson today. That he doesn't know how to swim.");
+});
+
+test('Pip climbs, crosses the board, dives and stays submerged before game over', () => {
+  const player = {x: MILK_POOL.x - 310, y: MILK_POOL.y + 35, stride: 0};
+  const scene = createDive(player);
+  assert.equal(advanceDive(scene, player, 1), false);
+  const ladderY = player.y;
+  advanceDive(scene, player, .8);
+  assert.ok(player.y < ladderY);
+  advanceDive(scene, player, .6);
+  assert.equal(player.x, MILK_POOL.x - 213);
+  advanceDive(scene, player, .9);
+  assert.equal(player.diveOpacity, 0);
+  const submerged = {x: player.x, y: player.y};
+  assert.equal(advanceDive(scene, player, 1.3), true);
+  assert.equal(player.diveOpacity, 0);
+  assert.deepEqual({x: player.x, y: player.y}, submerged);
+});

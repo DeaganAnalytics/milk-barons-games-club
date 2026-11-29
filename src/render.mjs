@@ -398,7 +398,15 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
     const ropeScene = ropeWarning?.scene;
     const pipFalling = ropeScene?.phase === 'fall' || ropeScene?.phase === 'over';
     const actors = [
-      {depth: player.y + 22, draw: () => rangeFall || pipFalling ? drawPipFall(ctx, player, rangeFall ?? ropeScene, drawPip) : drawPip(ctx, player, elapsed, milkBalloon && !milkBalloon.attendant && !milkBalloon.guard ? milkBalloonHand(milkBalloon, player) : null)},
+      {depth: player.y + 22, draw: () => rangeFall || pipFalling ? drawPipFall(ctx, player, rangeFall ?? ropeScene, drawPip) : (() => {
+        ctx.save();
+        ctx.globalAlpha *= player.diveOpacity ?? 1;
+        ctx.translate(player.x, player.y);
+        ctx.rotate(player.diveRotation ?? 0);
+        ctx.translate(-player.x, -player.y);
+        drawPip(ctx, player, elapsed, milkBalloon && !milkBalloon.attendant && !milkBalloon.guard ? milkBalloonHand(milkBalloon, player) : null);
+        ctx.restore();
+      })()},
       {depth: baron.y + 34, draw: () => {
         if (dancing) drawBaronDance(ctx, baronDancePose, baron, elapsed);
         else drawBaron(ctx, animateBaronArm ? milkPose : baronFrames[baron.facing], fallback, baron, elapsed);
