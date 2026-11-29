@@ -175,7 +175,7 @@ canvas {
   width: var(--portrait-width, 128%);
   aspect-ratio: 1;
   transform: translate(var(--portrait-shift-x, -50%), var(--portrait-shift-y, -50%));
-  background: url('./assets/dialogue/portraits.webp') var(--portrait-position, 0% 0%) / 300% 400% no-repeat;
+  background: var(--portrait-atlas, url('./assets/dialogue/portraits.webp')) var(--portrait-position, 0% 0%) / 300% 400% no-repeat;
 }
 
 .conversation-portrait[data-portrait="baron"] {

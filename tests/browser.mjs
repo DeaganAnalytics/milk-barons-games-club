@@ -419,10 +419,20 @@ try {
     const shot = await send('Page.captureScreenshot', {format: 'png'});
     await writeFile(`${process.env.SCREENSHOT_PREFIX}-guard-dialogue.png`, Buffer.from(shot.data, 'base64'));
   }
+  const npcArtwork = async () => {
+    await waitFor(`(() => {
+      const {paintedPortrait, requestedPortrait} = document.getElementById('conversation-npc').dataset;
+      return Boolean(paintedPortrait) && paintedPortrait === requestedPortrait;
+    })()`);
+    return evaluate("document.getElementById('conversation-npc').dataset.paintedPortrait");
+  };
   await reply('Are you a cow?', 'I am a guard.');
+  await expressions('thinking', 'deadpan');
+  const firstGuardArtwork = await npcArtwork();
   await reply('But you have horns.', 'I am a guard.');
-  // The greeting and first reply are deadpan. The third consecutive beat rotates to speaking.
-  await expressions('thinking', 'speaking');
+  // Both replies specify deadpan. Rotate the artwork while preserving that expression.
+  await expressions('thinking', 'deadpan');
+  assert.notEqual(await npcArtwork(), firstGuardArtwork);
   await closeConversation();
   await activate('Bull Guard');
   await reply("No, I don't have anything to report.", 'Then get out of my way!');
@@ -454,8 +464,8 @@ try {
   await activate('The Bartender');
   assert.equal(await evaluate("document.querySelectorAll('#conversation-replies button').length"), 6);
   assert.equal(await evaluate('document.getElementById("conversation-line").textContent'), "What'll it be? Milk?");
-  assert.ok(await evaluate(`getComputedStyle(document.getElementById('conversation-npc'),'::before')
-    .backgroundImage.includes('/dialogue/bartender/polite.webp')`));
+  await waitFor(`getComputedStyle(document.getElementById('conversation-npc'),'::before')
+    .backgroundImage.includes('/dialogue/bartender/polite.webp')`);
   if (process.env.SCREENSHOT_PREFIX) {
     const shot = await send('Page.captureScreenshot', {format: 'png'});
     await writeFile(`${process.env.SCREENSHOT_PREFIX}-bartender.png`, Buffer.from(shot.data, 'base64'));
@@ -555,8 +565,11 @@ try {
   assert.equal(await evaluate('document.getElementById("conversation-line").textContent'),
     "Shh! I'm trying to stay out of the Baron's way.");
   await reply("Hey, don't I know you?", "No. Don't talk to me.");
+  const firstMiloArtwork = await npcArtwork();
   await reply('Are you Milo, the milk activist?', 'Please leave me alone. Please go away. Your presence attracts the Baron.');
-  await expressions('thinking', 'sad');
+  // Milo keeps the authored worried expression through the introduction.
+  await expressions('thinking', 'worried');
+  assert.notEqual(await npcArtwork(), firstMiloArtwork);
   await reply('You ARE Milo!', '...');
   await reply('Continue', 'Okay, okay. Keep your voice down.');
   await reply("You're the reason I became an activist.", 'I apologise.');

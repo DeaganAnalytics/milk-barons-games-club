@@ -57,3 +57,16 @@ test('Professor artwork covers every expression including notebook directions', 
     'self-assured-smirk': 2, skeptical: 2, thinking: 3, condescending: 2, deadpan: 2, notebook: 2
   });
 });
+
+test('every character expression and visual state has alternate artwork', () => {
+  const {catalogue} = dialoguePortraitInventory();
+  const props = new Set(['empty-slot', 'security-camera', 'pool-clothing']);
+  for (const portrait of catalogue) {
+    if (props.has(portrait.character) || portrait.variant.includes('alternate')) continue;
+    const variant = portrait.variant ? portrait.variant + ' / alternate facial artwork' : 'alternate facial artwork';
+    assert.ok(catalogue.some(entry => entry.character === portrait.character && entry.mood === portrait.mood
+      && entry.asset !== portrait.asset && (entry.variant === variant
+        || (!portrait.variant && entry.variant.startsWith('alternate artwork')))),
+    'No alternate for ' + [portrait.character, portrait.mood, portrait.variant].filter(Boolean).join(' / '));
+  }
+});

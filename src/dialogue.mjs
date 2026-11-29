@@ -1,4 +1,5 @@
 import {createPortraitLoader} from './portrait-loader.mjs';
+import {facialPortraitAlternates} from './portrait-alternates.mjs';
 import {createPipeConversation} from './pipe-dialogue.mjs';
 import {brieMysticIntervention, mysticSingleDialogue, mysticSingleQuestion} from './mystic-single-dialogue.mjs';
 import {createBrieBoyfriendTopic, createBrieCurdTopic} from './brie-curd-dialogue.mjs';
@@ -303,7 +304,10 @@ const alternateNpcPortraits = new Map([
   [elias.id, new Map([['current-smile', [new URL('../assets/dialogue/elias/current-smile-alt.webp', import.meta.url)]]])],
   [skimId, new Map([['attentive', [new URL('../assets/waiters/edmund-vale-attentive-alt-portrait.webp', import.meta.url)]]])]
 ]);
-const alternatePipMoods = new Set(['thinking', 'attentive', 'worried']);
+
+function portraitArtworkKey(base, character, mood) {
+  return base ? base.pathname.split('/assets/').at(-1) : 'atlas:' + character + '/' + mood;
+}
 
 export function createDialogue(baron, {onAction, tallies, placePokieWager, transactMysticMoney, sleepingGambler, baronStanding, baronDiscoveries, hasSeenCowGuard, hasKarmaChanged, hasPlayedMilkBalloon, isCommissionerSplattered, getStolenClothing, canReportMilo, canReportPillory, canReportPool, canReportPoolClothes, takeMiloInjury, hasDjAccess, hasSeenDjDairy, hasSeducedExecutive, hasReceivedLinGift, hasVisitedMilkPool, hasLinLeft, canDeliverDjGift} = {}) {
 
@@ -418,39 +422,32 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     return miloMenu(miloGreeting(miloWasInjured), slappedByBaron, injuryReply, miloWasInjured, hasSeenCowGuard?.());
   }
 
-  const npcHistory = {};
   const pipHistory = {};
   const artwork = createPortraitRotation();
 
   let portraitRevision = 0;
   let paintedCharacter;
 
-  function resolvePortrait(character, mood, withoutMilk, exact, speaking, preview = false) {
+  function resolvePortrait(character, mood, withoutMilk, speaking, preview = false) {
     const expressions = [
       ...(npcExpressions.get(character) ?? []),
       ...(!withoutMilk ? extraPortraitMoods.get(character) ?? [] : [])
     ];
     const special = (character === djTarget.id && mood === 'microphone') || reportPortraits.has(character + '-' + mood) || mood === 'tousled' || mood === 'asleep';
     if (expressions.length && !special && !expressions.includes(mood)) mood = expressions[0];
-    const history = preview ? {...npcHistory} : npcHistory;
-    if (history.character !== character) {
-      history.character = character;
-      history.mood = null;
-    }
-    const family = expressionFamilies.find(group => group.includes(mood)) ?? [];
-    // Repeat an intentional expression if this character has no suitable alternate.
-    const alternates = !special && !withoutMilk ? alternateNpcPortraits.get(character) : undefined;
-    const alternatives = exact || special || withoutMilk || alternates?.has(mood) ? [] : family.filter(expression => expressions.includes(expression));
-    mood = chooseExpression(mood, alternatives, history);
     const extraPortrait = extraPortraitUrl(character, mood, withoutMilk);
     const reportPortrait = reportPortraits.get(character + '-' + mood);
-    const variants = alternates?.get(mood) ?? [];
-    const variant = artwork.select(character, mood, variants.length + 1, speaking, preview);
-    const illustration = variants[variant - 1];
     const injuredPortrait = character === 'milo' && miloWasInjured ? injuredMiloPortraits.get(mood) : null;
-    const standalone = injuredPortrait ?? illustration ?? extraPortrait ?? reportPortrait
+    const base = injuredPortrait ?? extraPortrait ?? reportPortrait
       ?? (!portraits[character] ? standalonePortraitUrl(character, withoutMilk, mood, isCommissionerSplattered?.(), pipLipstick) : null);
-    return {mood, url: (standalone ?? portraitAtlas).href, standalone, injuredPortrait, reportPortrait};
+    const existing = !special && !withoutMilk && !injuredPortrait
+      ? alternateNpcPortraits.get(character)?.get(mood) : undefined;
+    const key = portraitArtworkKey(base, character, mood);
+    const facial = facialPortraitAlternates.get(key);
+    const variants = existing ?? (facial ? [new URL('../' + facial, import.meta.url)] : []);
+    const variant = artwork.select(character, key, variants.length + 1, speaking, preview);
+    const selected = variants[variant - 1] ?? base ?? portraitAtlas;
+    return {mood, url: selected.href, standalone: Boolean(base), injuredPortrait, reportPortrait};
   }
 
   function setPortrait(element, character, node, withoutMilk) {
@@ -475,6 +472,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
       if (standalone) {
         element.style.setProperty('--portrait-image', `url(${url})`);
       } else {
+        element.style.setProperty('--portrait-atlas', `url(${url})`);
         const {row, expressions} = portraits[character];
         element.style.setProperty('--portrait-position', `${expressions.indexOf(mood) * 50}% ${row * 100 / 3}%`);
       }
@@ -488,7 +486,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     const notebook = character === professor.id && node.mood === 'notebook' && directionOnly;
     const speaking = notebook || (node.speaker !== 'Pip' && node.speaker !== 'Narrator' && !directionOnly && Boolean(node.text));
     return resolvePortrait(character, node.mood, !node.exactNpcPortrait && withoutMilk && !keepLinExpression,
-      node.exactNpcPortrait, speaking, preview);
+      speaking, preview);
   }
 
   function preloadNext(node, character, withoutMilk, replies, priority = 1) {
@@ -509,7 +507,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
         : !withoutMilk && extraPortraitMoods.get(target.id)?.includes('welcoming') ? 'welcoming'
           : npcExpressions.get(target.id)?.[0];
       if (!mood) return;
-      const {url} = resolvePortrait(target.id, mood, withoutMilk, true, false, true);
+      const {url} = resolvePortrait(target.id, mood, withoutMilk, false, true);
       requestPortrait(url, priority);
     }
     if (nearest) preload(nearest, 2);
@@ -684,7 +682,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     const playerExpression = chooseExpression(preferred, node.exactPlayerPortrait ? [] : [...reactions, 'thinking', 'attentive'], pipHistory);
     const milkMoustache = Boolean(node.milkMoustache);
     const portraitKey = playerExpression + ':' + (disguise ?? '') + ':' + pipLipstick + (milkMoustache ? ':milk' : '');
-    const alternate = artwork.select('pip', portraitKey, alternatePipMoods.has(playerExpression) ? 2 : 1, pipSelected) === 1;
+    const alternate = artwork.select('pip', portraitKey, 2, pipSelected) === 1;
     if (playerPortrait.dataset.expression !== portraitKey || playerPortrait.dataset.alternate !== String(alternate)) {
       drawPipPortrait(playerArt, playerExpression, disguise, pipLipstick, milkMoustache, alternate);
       playerPortrait.dataset.alternate = String(alternate);
@@ -908,7 +906,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     spokeToCreamery ||= target.id === bartender.id || Boolean(target.guard?.creamery);
     if (target.id === milkMysticId) mysticVisibility.meetMystic();
     spokeToDjDairy ||= target.id === djTarget.id;
-    npcHistory.mood = pipHistory.mood = null;
+    pipHistory.mood = null;
     activeTarget = target;
     passThroughAvailableAtOpen = target.id === elias.id && eliasPassThroughAvailable(elias);
     spokeToProfessor ||= target.id === professor.id;
@@ -1030,5 +1028,13 @@ export function dialoguePortraitInventory() {
   }
   add('security-camera', null, cameraPortrait);
   add(poolClothing.id, null, standalonePortraitUrl(poolClothing.id));
+  for (const {character, mood, asset, variant, cell} of [...catalogue]) {
+    if (variant.startsWith('alternate artwork')) continue;
+    const alternate = facialPortraitAlternates.get(portraitArtworkKey(cell ? null : new URL(asset), character, mood));
+    if (alternate) {
+      add(character, mood, new URL('../' + alternate, import.meta.url),
+        variant ? variant + ' / alternate facial artwork' : 'alternate facial artwork', cell);
+    }
+  }
   return {catalogue, expressionFamilies, pipReactions};
 }
