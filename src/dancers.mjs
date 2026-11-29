@@ -25,7 +25,7 @@ const remarks = {
   ],
   mascot: [
     'I LOVE milk!',
-    "I'll need more milk if I want the courage to dance with the girls",
+    "I'll need more milk if I want the courage to dance with the bunnies!",
     'When I grow up I want to be as fat as the Baron!',
     'Milk my cow! Milk her now!'
   ],
