@@ -43,7 +43,7 @@ try {
   assert.equal(boardCheck.before, false);
   assert.equal(boardCheck.after, true);
   assert.equal(boardCheck.text, 'Would you like to go in?');
-  assert.equal(boardCheck.single, true);
+  assert.equal(boardCheck.single, false);
   assert.equal(boardCheck.closed, true);
   assert.deepEqual(new Set(boardCheck.choices), new Set([
     'No, the lifeguard told me not to.', "You only live once, let's go!"

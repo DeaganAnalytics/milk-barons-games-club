@@ -562,6 +562,12 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
     if (milkPoseAttendant) drawAttendantMilk(ctx, attendantMilk, milkPoseAttendant);
     if (milkScene) drawMilkAction(ctx, milkScene, baron, animateBaronArm);
     if (pouring) drawGuestRefill(ctx, partyGuests[refill.guest], partySprites[refill.guest], refill.server, progress);
+    if (player.diving) {
+      drawSpeech(ctx, "Don't let that peasant lay a finger on my bare aristocratic body!", 1,
+        MILK_POOL.x + 130, MILK_POOL.y - 35, MILK_POOL.y - 8, cameraX, cameraY);
+      ctx.restore();
+      return;
+    }
     if (danceVisible) {
       const lyric = danceLyric(elapsed);
       if (lyric.x >= cameraX && lyric.x <= cameraX + ROOM_WIDTH

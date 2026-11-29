@@ -8,7 +8,12 @@ test('diving board offers refusal or a dive with the specified death message', (
   assert.deepEqual(divingBoardDialogue.replies.map(reply => reply.label),
     ['No, the lifeguard told me not to.', "You only live once, let's go!"]);
   assert.equal(divingBoardDialogue.replies[0].next, null);
-  assert.equal(divingBoardDialogue.replies[1].next.exitAction, 'diveIntoMilk');
+  const warning = divingBoardDialogue.replies[1].next;
+  assert.equal(warning.text, "Don't you ploughing dare!");
+  assert.equal(warning.character, 'lifeguard');
+  assert.equal(warning.replies[0].label, 'Too late!');
+  assert.equal(warning.replies[0].next.exitAction, 'diveIntoMilk');
+  assert.equal(warning.replies[1].next.replies[0].next.replies[0].next.exitAction, 'divingBoardFine');
   assert.equal(divingBoardDeath, "Pip learned an important lesson today. That he doesn't know how to swim.");
 });
 
@@ -23,9 +28,11 @@ test('Pip climbs, crosses the board, dives and stays submerged before game over'
   assert.equal(player.x, MILK_POOL.x - 213);
   advanceDive(scene, player, .9);
   assert.equal(player.diveOpacity, 0);
+  assert.ok(player.y <= MILK_POOL.y + 12);
   const submerged = {x: player.x, y: player.y};
   assert.equal(advanceDive(scene, player, 1.3), true);
   assert.equal(player.diveOpacity, 0);
+  assert.ok(player.y <= MILK_POOL.y + 12);
   assert.deepEqual({x: player.x, y: player.y}, submerged);
 });
 

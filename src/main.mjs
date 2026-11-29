@@ -309,7 +309,8 @@ const dialogue = createDialogue(baron, {
     return injured;
   },
   onAction: (action, target) => {
-    if (action === 'diveIntoMilk') { clearInput(); diveScene = createDive(player); return; }
+    if (action === 'diveIntoMilk') { clearInput(); diveScene = createDive(player); milkPool.diving = true; return; }
+    if (action === 'divingBoardFine') { clubEvent('The lifeguard fines you for breaching pool regulations and insulting an officer.', () => coinBalance.change(-50)); return; }
     brieCurdActions.handle(action, elapsed);
     if (pipeTipKarma.has(action)) {
       clubEvent('Pip tips Pipe.', () => {
