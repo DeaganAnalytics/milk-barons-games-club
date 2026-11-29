@@ -17,12 +17,12 @@ test('Jade cow topic requires the heard ambient line and every branch has its in
   let heard = false;
   let asked = false;
   const open = createDancerConversation(() => heard, () => asked);
-  assert.equal(open('dancer-jade').replies.length, 2);
+  assert.equal(open('dancer-jade').replies.length, 3);
   heard = true;
-  assert.equal(open('dancer-jade').replies.length, 2, 'hearing alone is insufficient');
+  assert.equal(open('dancer-jade').replies.length, 3, 'hearing alone is insufficient');
   heard = false;
   asked = true;
-  assert.equal(open('dancer-jade').replies.length, 2, 'asking alone is insufficient');
+  assert.equal(open('dancer-jade').replies.length, 3, 'asking alone is insufficient');
   heard = true;
   const menu = open('dancer-jade');
   const topic = menu.replies[1];
@@ -34,7 +34,7 @@ test('Jade cow topic requires the heard ambient line and every branch has its in
   assert.equal(endingB.text, "I'm going to dance with Coral now.");
   assert.deepEqual(endingB.replies, []);
   assert.deepEqual(branches[2].next.replies, []);
-  assert.equal(createDancerConversation()('dancer-jade').replies.length, 2);
+  assert.equal(createDancerConversation()('dancer-jade').replies.length, 3);
 });
 
 test('drunken guard splits cow and ard across player choices and returns without effects', () => {
@@ -85,5 +85,20 @@ test('both outfit choices converge and Good chat closes the conversation', () =>
     assert.equal(mum.text, 'My mum, actually.');
     assert.equal(mum.replies[0].label, 'Good chat.');
     assert.equal(mum.replies[0].next, null);
+  }
+});
+
+
+test('dance invitations are independent and both interaction orders work', () => {
+  for (const order of [['coral', 'jade'], ['jade', 'coral']]) {
+    const open = createDancerConversation();
+    for (const id of order) {
+      const invite = open('dancer-' + id).replies.find(reply => reply.label === 'Can we dance?');
+      const answer = invite.next();
+      assert.ok(!open('dancer-' + id).replies.some(reply => reply.label === 'Can we dance?'));
+      if (id === 'coral' && order[0] === 'jade') {
+        assert.equal(answer.text, 'We just did!'); assert.equal(answer.action, undefined);
+      } else assert.equal(answer.action, id === 'jade' ? 'danceWithJade' : 'danceWithCoral');
+    }
   }
 });

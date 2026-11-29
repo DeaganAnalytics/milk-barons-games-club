@@ -90,6 +90,7 @@ const beat = (text, mood, replies = []) => ({text, mood, replies});
 export function createDancerConversation(hasHeardJadeCowGuard = () => false, hasAskedAboutCowGuards = () => false) {
   const nextGreeting = new Map();
   const consumed = new Set();
+  let groupDanceOccurred = false;
   const singleTopics = new Set(['Had much to drink?', 'By the Great Cow! You said cow guard!', "What's with the outfit?"]);
   return function open(id) {
     const who = id.slice('dancer-'.length);
@@ -98,14 +99,24 @@ export function createDancerConversation(hasHeardJadeCowGuard = () => false, has
     nextGreeting.set(id, (index + 1) % lines.length);
     const [text, mood] = lines[index];
     const menu = () => ({text, mood, replies: options()
-      .filter(option => !consumed.has(option.label))
-      .map(option => !singleTopics.has(option.label) ? option : {...option, next: () => {
-        consumed.add(option.label);
-        return option.next;
+      .filter(option => !consumed.has(id + ':' + option.label))
+      .map(option => !(singleTopics.has(option.label) || option.label === 'Can we dance?') ? option : {...option, next: () => {
+        consumed.add(id + ':' + option.label);
+        return typeof option.next === 'function' ? option.next() : option.next;
       }})});
     const back = () => [choice('Continue', menu)];
     function options() {
       const [answer, expression] = djResponses[who];
+      const invitation = who === 'guard'
+        ? beat('What the milk?! No! Ploughing get away from me, you runt!', 'deadpan')
+        : who === 'mascot' ? beat("No way! Can't have you stealing my style!", 'happy', back())
+        : who === 'coral' ? {...beat(groupDanceOccurred ? 'We just did!' : "Okay! Let's dance!", 'excited'),
+          action: groupDanceOccurred ? undefined : 'danceWithCoral'}
+        : {...beat('Only if Coral does too!', 'happy'), action: 'danceWithJade'};
+      const invite = choice('Can we dance?', () => {
+        if (who === 'jade') groupDanceOccurred = true;
+        return invitation;
+      });
       return [choice('What do you think of the DJ?', beat(answer, expression, back())),
         ...(who === 'mascot' ? [choice("What's with the outfit?", beat('Do you love it?! My girlfriend made it for me!', 'excited',
           ['Really?', 'You have a girlfriend?'].map(label => choice(label,
@@ -134,6 +145,7 @@ export function createDancerConversation(hasHeardJadeCowGuard = () => false, has
             ]), 'worried'),
             choice("I'M NOT CRAZY!!!!", beat('Umm... right. Could you please leave?', 'nervous'), 'exasperated')
           ]), 'alarmed')] : []),
+        invite,
         {...choice("I'll leave you to it.", null), conversationExit: true}];
     }
     return menu();

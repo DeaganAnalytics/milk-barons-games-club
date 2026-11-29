@@ -1,3 +1,5 @@
+import {dancers} from './dancers.mjs';
+import {createInvitationDance, advanceInvitationDance} from './dance-invitation.mjs';
 import {divingBoard, divingBoardHint, divingBoardDeath, createDive, advanceDive} from './diving-board.mjs';
 import {pipeTipKarma} from './pipe-dialogue.mjs';
 import {createBrieCurdActions} from './brie-curd-actions.mjs';
@@ -38,7 +40,7 @@ import {createPartyChatter, updatePartyChatter} from './party-chatter.mjs';
 import {partyGuests} from './party-guests.mjs';
 import {createPlayer, movePlayer, takeDanceExit, updatePlayer} from './player.mjs';
 import {createRenderer} from './render.mjs';
-import {cameraLeft, cameraTop, DANCE_FLOOR, guestEnclosure, insideGuestEnclosure, PRACTICE_RANGE, MILK_FOUNTAIN, MILK_POOL, nearGuestGate, nearestInteraction, onDanceFloor, pipeHatch, routeAroundBaron, ROOM_HEIGHT, ROOM_WIDTH} from './room.mjs';
+import {cameraLeft, cameraTop, DANCE_FLOOR, guestEnclosure, insideGuestEnclosure, PRACTICE_RANGE, MILK_FOUNTAIN, MILK_POOL, isBlocked, nearGuestGate, nearestInteraction, onDanceFloor, pipeHatch, routeAroundBaron, ROOM_HEIGHT, ROOM_WIDTH} from './room.mjs';
 import {emptyStaffGlass, createStaff, updateStaff} from './staff.mjs';
 
 const player = createPlayer();
@@ -311,6 +313,14 @@ const dialogue = createDialogue(baron, {
     return injured;
   },
   onAction: (action, target) => {
+    if (action === 'danceWithCoral' || action === 'danceWithJade') {
+      clearInput();
+      invitationDance = createInvitationDance(player, dancers, action === 'danceWithJade',
+        (x, y, actor) => isBlocked(x, y, 14, baron, actor)
+          || [...guards, ...staff, ...dancers.filter(d => d.id !== 'coral' && !(action === 'danceWithJade' && d.id === 'jade'))].some(npc => Math.hypot(x - npc.x, y - npc.y) < 30));
+      invitationElapsed = elapsed;
+      return;
+    }
     if (action === 'diveIntoMilk') { clearInput(); diveScene = createDive(player); milkPool.diving = true; return; }
     if (action === 'divingBoardFine') { clubEvent('The lifeguard fines you for breaching pool regulations and insulting an officer.', () => coinBalance.change(-50)); return; }
     brieCurdActions.handle(action, elapsed);
@@ -664,6 +674,8 @@ const dialogue = createDialogue(baron, {
     }
   }
 });
+let invitationDance = null;
+let invitationElapsed = 0;
 let diveScene = null;
 let lastFrame = 0;
 function interactionGuests() {
@@ -692,9 +704,9 @@ function warnAtGuestGate() {
 
 
 const {readMovement, clearInput} = bindControls({
-  isPaused: () => Boolean(diveScene) || eliasApproaching || Boolean(eliasDeparture || eliasScene) || !gameOver.hidden || dialogue.isOpen() || Boolean(guestEscort || ropeWarning.scene || rangeFall),
+  isPaused: () => Boolean(invitationDance || diveScene) || eliasApproaching || Boolean(eliasDeparture || eliasScene) || !gameOver.hidden || dialogue.isOpen() || Boolean(guestEscort || ropeWarning.scene || rangeFall),
   nudge: (dx, dy) => {
-    if (diveScene || eliasApproaching || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
+    if (invitationDance || diveScene || eliasApproaching || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
     if (dx < 0 && nearGuestGate(player) && ropeWarning.talks < 2) warnAtGuestGate();
     else {
       const previous = {x: player.x, y: player.y};
@@ -704,7 +716,7 @@ const {readMovement, clearInput} = bindControls({
   },
   interact: () => {
     if (dialogue.isOpen() || guestEscort || ropeWarning.scene) return;
-    if (diveScene || eliasApproaching || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
+    if (invitationDance || diveScene || eliasApproaching || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
     const nearbyGuests = interactionGuests();
     const target = nearbyPracticeGuard(player) ?? nearestInteraction(player, baron, milo, guards, nearbyGuests);
     if (target) {
@@ -745,6 +757,16 @@ function frame(timestamp) {
   const dt = Math.min((timestamp - lastFrame) / 1000 || 0, 0.05);
   lastFrame = timestamp;
   if (!gameOver.hidden) return;
+  if (invitationDance) {
+    invitationElapsed += dt;
+    const finished = advanceInvitationDance(invitationDance, dt);
+    player.invitationDance = true;
+    render(player, baron, milo, guards, cameraLeft(player.x), cameraTop(player.y), invitationElapsed,
+      staff, milkService.scene, partyChatter, guestEscort, ropeWarning, gateGuard, milkPool);
+    if (finished) { invitationDance = null; player.invitationDance = false; }
+    requestAnimationFrame(frame);
+    return;
+  }
   if (diveScene) {
     const finished = advanceDive(diveScene, player, dt);
     render(player, baron, milo, guards, cameraLeft(player.x), cameraTop(player.y), elapsed,
