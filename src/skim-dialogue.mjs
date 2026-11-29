@@ -88,6 +88,12 @@ export function createSkimConversation(hasSpokenToMilo = () => false, standing =
   let unknownIndex = 0;
   let confirmedIndex = 0;
 
+  const singleTopics = new Set([
+    'So your job is to clean up after the Baron?',
+    "Do you think you'll ever return to politics?",
+    'Do you still believe in democracy?',
+    'Could you spare a few coins?'
+  ]);
   const usedTopics = new Set();
   function menu(text, returning = false, mood = 'attentive') {
     const back = more(() => menu(text, returning));
@@ -176,7 +182,15 @@ export function createSkimConversation(hasSpokenToMilo = () => false, standing =
         ["I'll leave you to it.", 'Thank the Cow.'],
         ['Continue', 'Ahem. Thank you, my lord.']
       ])
-    ]), mood, linDepartureMenu: true};
+    ].filter(option => !singleTopics.has(option.label) || !usedTopics.has(option.label))
+      .map(option => {
+        if (option.label === "I'll leave you to it.") return {...option, conversationExit: true};
+        if (!singleTopics.has(option.label)) return option;
+        return {...option, next: () => {
+          usedTopics.add(option.label);
+          return option.next;
+        }};
+      })), mood, linDepartureMenu: true};
   }
 
   function spillFollowup() {
