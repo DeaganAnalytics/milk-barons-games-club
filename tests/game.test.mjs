@@ -2978,7 +2978,7 @@ test('all Elias introduction branches converge and the final questions have inde
   }
   for (const question of questions) assert.equal(question.consumeOnSelect, true);
   assert.deepEqual(questions.map(question => countPathsToMenu(question.next)),
-    [1, 1, 4, 1, 1, 1, 1, 12, 1, 1, 6]);
+    [1, 3, 4, 1, 1, 1, 1, 12, 1, 1, 6]);
   for (const exit of exits) {
     const closing = follow(exit.next);
     assert.equal(closing.action, 'finishEliasWelcome');
