@@ -24,6 +24,19 @@ try {
   assert.equal(await evaluate(`(async () => {
     const {createDialogue} = await import('./src/dialogue.mjs');
     const dialogue = createDialogue();
+    for (const guard of [{creamery: true, drunk: true}, {creamery: true}]) {
+      dialogue.open({id: 'guard', title: 'Bull Guard', guard});
+      const farewell = [...document.querySelectorAll('#conversation-replies button')]
+        .find(button => button.textContent === "I'll leave you to it.");
+      if (farewell && !farewell.classList.contains('conversation-exit')) return false;
+      if (guard.drunk && !farewell) return false;
+      dialogue.dismiss();
+    }
+    return true;
+  })()`), true);
+  assert.equal(await evaluate(`(async () => {
+    const {createDialogue} = await import('./src/dialogue.mjs');
+    const dialogue = createDialogue();
     for (const id of ['mascot', 'guard', 'coral', 'jade']) {
       dialogue.open({id: 'dancer-' + id, title: id});
       if (!document.getElementById('conversation-close').hidden) return false;
