@@ -22,7 +22,11 @@ const welcomeEnd = {
 const questions = {text: 'Now, Master Pip, do you have any questions?', mood: 'current-smile', replies: []};
 const questionLines = [
   [["I didn't do it!", 'Zat is not a question.', 'insulted', 'alarmed']],
-  [['How did I get here?', 'Ah... one of ze great secrets of ze universe.', 'devious']],
+  [['How did I get here?', 'Ah... one of ze great secrets of ze universe.', 'self-assured-smirk', 'thinking', menu => ({replies: [
+    exchange([["I distinctly recall seeing bats...", 'A most peculiar thing to misremember, Master Pip.', 'current-smile', 'thinking']], menu),
+    exchange([["I saw a strange woman... with a cow's skull upon her head.", 'Ah, peasant folklore. Most unfortunate.', 'self-assured-smirk', 'worried']], menu),
+    exchange([["You just had someone pull a bag over my head, didn't you?", 'Ve pride ourselves on our efficient admissions process.', 'devious', 'exasperated']], menu)
+  ]})]],
   [
     ['What is this place?', 'Ah! I am delighted you asked.', 'laugh'],
     ['Continue', "It is ze Baron's pride and joy. A place vere ze finest members of ze Milk Aristocracy come to mingle, to vheel and deal.", 'current-smile'],
