@@ -789,7 +789,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = isContinue ? 'Continue →' : pipLine && reply.label === 'Continue' ? pipLine.text : reply.label;
-      if (reply.conversationExit) button.classList.add('conversation-exit');
+      if (isExit({...reply, label: button.textContent})) button.classList.add('conversation-exit');
       button.addEventListener('click', () => {
         if (cowGuardQuestions.has(reply.label)) {
           askedAboutCowGuards.add(activeTarget?.guard ?? (activeTarget?.practiceGuard ? activeTarget.x + ',' + activeTarget.y : character));
