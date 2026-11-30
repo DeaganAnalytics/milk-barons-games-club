@@ -89,6 +89,7 @@ export function createSkimConversation(hasSpokenToMilo = () => false, standing =
   let confirmedIndex = 0;
 
   const singleTopics = new Set([
+    'Why are all the guards cows?',
     'So your job is to clean up after the Baron?',
     "Do you think you'll ever return to politics?",
     'Do you still believe in democracy?',

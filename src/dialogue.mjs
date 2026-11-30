@@ -25,7 +25,7 @@ import {creameryGuardDialogue} from './creamery-guard-dialogue.mjs';
 import {bartenderExit, bartenderMoods, bartenderOpening} from './bartender-dialogue.mjs';
 import {additionalBaronReplies, baronCowGuardReply, baronDanceDialogue, baronGreetings, baronKarmaDialogue, DJ_ADMISSION_PRICE} from './baron-dialogue.mjs';
 import {isBaronDancing} from './baron.mjs';
-import {elias, eliasConversation, eliasDanceConversation, eliasFollowingConversation, eliasPassThroughAvailable, eliasPassThroughDialogue, eliasPortraits, eliasPokieBan, eliasPokieRefusal, eliasTaxConversation, eliasWelcome, vampireFollowup} from './elias.mjs';
+import {elias, eliasConversation, eliasDanceConversation, eliasPostDanceConversation, eliasFollowingConversation, eliasPassThroughAvailable, eliasPassThroughDialogue, eliasPortraits, eliasPokieBan, eliasPokieRefusal, eliasTaxConversation, eliasWelcome, vampireFollowup} from './elias.mjs';
 import {commissionerMoods, createCommissionerConversation} from './commissioner-dialogue.mjs';
 import {attendantMoods, createAttendantConversation} from './attendant-dialogue.mjs';
 import {pilloryAttendant, pilloryCommissioner} from './pillory.mjs';
@@ -315,6 +315,10 @@ function portraitArtworkKey(base, character, mood) {
 export function createDialogue(baron, {onAction, tallies, placePokieWager, transactMysticMoney, sleepingGambler, baronStanding, baronDiscoveries, hasSeenCowGuard, hasKarmaChanged, hasPlayedMilkBalloon, isCommissionerSplattered, getStolenClothing, canReportMilo, canReportPillory, canReportPool, canReportPoolClothes, takeMiloInjury, hasDjAccess, hasSeenDjDairy, hasSeducedExecutive, hasReceivedLinGift, hasVisitedMilkPool, hasLinLeft, hasHeardJadeCowGuard, canDeliverDjGift} = {}) {
 
   const panel = document.getElementById('conversation');
+  panel.tabIndex = -1;
+  let keyboardInput = false;
+  document.addEventListener('pointerdown', () => { keyboardInput = false; });
+  document.addEventListener('keydown', () => { keyboardInput = true; }, true);
   const map = document.getElementById('game').closest('.viewport');
   const info = document.getElementById('info').closest('.panel');
   const controls = document.querySelector('.controls');
@@ -522,6 +526,10 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
   preloadNext(eliasWelcome, elias.id, false, eliasWelcome.replies, 0);
 
   function finishAction(finishedAction, target) {
+    if (finishedAction === 'chargeDanceFee') {
+      if (usedReplies.has(finishedAction)) return;
+      usedReplies.add(finishedAction);
+    }
     if (target?.id === 'pipe') pipeOpening.finish(finishedAction);
     if (finishedAction === 'finishBrieBoyfriend') finishedBrieBoyfriend = true;
     if (finishedAction === 'finishGenevieveSingle') finishedGenevieveSingle = true;
@@ -825,7 +833,10 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
       activeTarget.bartenderExitPending = false;
       closeButton.hidden = false;
     }
-    (replyList.firstElementChild ?? advance.firstElementChild ?? (closeButton.hidden ? null : closeButton))?.focus();
+    const focusTarget = keyboardInput
+      ? replyList.firstElementChild ?? advance.firstElementChild ?? (closeButton.hidden ? panel : closeButton)
+      : panel;
+    focusTarget.focus({preventScroll: true});
     if (node.enterAction) finishAction(node.enterAction, activeTarget);
     if (node.advanceTo) {
       if (node.mood === 'toward') {
@@ -941,7 +952,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
       : target.id === elias.id && target.pokieBan ? eliasPokieBan
       : target.id === elias.id && target.pokieRefusal ? eliasPokieRefusal
       : target.id === elias.id && target.tax ? eliasTaxConversation(target.tax)
-      : target.id === elias.id && target.danceFee ? eliasDanceConversation
+      : target.id === elias.id && target.danceFee ? eliasPostDanceConversation(target.dancedWithGirls)
       : target.id === elias.id ? (target.welcome ? eliasWelcome : elias.hasFollowedPip ? eliasFollowingConversation : eliasConversation)
       : target.id === 'baron' && target.baronKarma ? (target.baronKarma === 'reward' ? baronKarmaDialogue.reward(metMilo, completedBaronCowEncounters > 0) : baronKarmaDialogue.fine(spokeToProfessor))
       : target.id === 'pipe' ? pipeOpening()

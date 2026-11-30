@@ -534,13 +534,39 @@ export function vampireFollowup(menu, stage) {
   return null;
 }
 
+export function createDanceFeeFollowup() {
+  const completed = new Set();
+  const entries = [
+    ['The Milk Bottle Boy?', 'Ah, yes. He is paid up a year in advance.', 'current-smile', 'Or rather, his parents are.', 'self-assured-smirk'],
+    ['The Off-Duty Guard?', 'Charge our own employee?! Vhat sort of establishment do you think ve are running, Master Pip?', 'insulted', 'Ve deduct his fee from his pay cheque.', 'devious'],
+    ['The two girls?', 'Vhy vould ve charge zem?! Zey are free advertising!', 'insulted', 'Vhy do you think ze Milk Bottle Boy has paid a year in advance?', 'self-assured-smirk']
+  ];
+  const menu = () => ({text: '', mood: 'reading-figures', mustContinue: true, replies: [
+    ...entries.filter(([label]) => !completed.has(label)).map(([label, first, mood, last, lastMood]) => ({
+      label, playerMood: 'thinking', next: {text: first, mood, mustContinue: true, replies: [{label: 'Continue', next: {
+        text: last, mood: lastMood, mustContinue: true, replies: [{label: 'Continue', next: () => {
+          completed.add(label);
+          return completed.size === entries.length ? null : menu();
+        }}]
+      }}]}
+    })),
+    {label: 'Never mind.', playerMood: 'attentive', conversationExit: true, next: {
+      text: 'A pleasure discussing your financial inferiority, as always, Master Pip.', mood: 'self-assured-smirk',
+      action: 'finishDanceFeeDiscussion'
+    }}
+  ]});
+  return {text: 'Ah, yes. Let me see. Vho do you have in mind, Master Pip?', mood: 'reading-figures',
+    mustContinue: true, replies: menu().replies};
+}
+
 const danceFeeReply = {
   label: 'Dancing fee?! What dancing fee?',
   playerMood: 'alarmed',
   next: {
     text: 'Do not be ridiculous, Master Pip. Gentlemen cannot enter a nightclub for free!',
     mood: 'insulted',
-    action: 'chargeDanceFee'
+    enterAction: 'chargeDanceFee', mustContinue: true,
+    replies: [{label: 'Do you charge the other dancers?', playerMood: 'thinking', next: createDanceFeeFollowup}]
   }
 };
 
@@ -558,6 +584,19 @@ export const eliasDanceConversation = {
     }}
   ]
 };
+
+export function eliasPostDanceConversation(dancedWithGirls = false) {
+  if (!dancedWithGirls) return eliasDanceConversation;
+  return {...eliasDanceConversation, replies: [...eliasDanceConversation.replies, {
+    label: 'Yes! Did you see me dance with those girls?!', playerMood: 'happy', next: {
+      text: 'Indeed, Master Pip. I vas beginning to suspect zey had mistaken you for someone vith money.',
+      mood: 'self-assured-smirk', replies: [{label: 'Continue', next: {
+        text: 'Speaking of vhich, I shall deduct ze dancing fee from your account.',
+        mood: 'devious', replies: [danceFeeReply]
+      }}]
+    }
+  }]};
+}
 
 export function eliasTaxConversation({earnings, due}) {
   const demand = {

@@ -8,7 +8,7 @@ test('Skim consumes each requested topic independently across menus and later vi
   // Follow the recognition conversation through its shared completion callback.
   while (typeof node.replies?.[0]?.next !== 'function') node = node.replies[0].next;
   node.replies[0].next();
-  const labels = ['So your job is to clean up after the Baron?',
+  const labels = ['Why are all the guards cows?', 'So your job is to clean up after the Baron?',
     "Do you think you'll ever return to politics?", 'Do you still believe in democracy?', 'Could you spare a few coins?'];
   for (const label of labels) {
     const menu = open();

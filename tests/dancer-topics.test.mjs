@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {createDancerConversation, dancerMoods} from '../src/dancer-dialogue.mjs';
 
 test('all four dancers offer DJ dialogue and return to their menu without rotating the greeting', () => {
+  const open = createDancerConversation();
   for (const id of ['mascot', 'guard', 'coral', 'jade']) {
-    const menu = createDancerConversation()('dancer-' + id);
-    const answer = menu.replies[0].next;
+    const menu = open('dancer-' + id);
+    const answer = menu.replies[0].next();
     assert.ok(dancerMoods.includes(answer.mood));
     const returned = answer.replies[0].next();
     assert.equal(returned.text, menu.text);
@@ -13,7 +14,8 @@ test('all four dancers offer DJ dialogue and return to their menu without rotati
     const farewell = menu.replies.find(reply => reply.label === "I'll leave you to it.");
     assert.equal(farewell.conversationExit, true);
     assert.equal(farewell.next, null);
-    assert.equal(returned.replies[0].label, 'What do you think of the DJ?');
+    assert.ok(!returned.replies.some(reply => reply.label === 'What do you think of the DJ?'));
+    assert.ok(!open('dancer-' + id).replies.some(reply => reply.label === 'What do you think of the DJ?'));
   }
 });
 
