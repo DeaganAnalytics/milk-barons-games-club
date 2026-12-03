@@ -28,6 +28,9 @@ async function newGame() {
     console.error(error);
   }
 }
+// Try immediately where autoplay is allowed; the shared gesture listeners retry
+// on any tap/key elsewhere on the title, without requiring Music Settings.
+audio.unlock();
 start.addEventListener('click', newGame);
 document.getElementById('restart-game').addEventListener('click', () => {
   sessionStorage.setItem(restartKey, 'true');

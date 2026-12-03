@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {NativeMusicPlayer,correspondingBarOffset} from '../src/audio/native-player.mjs';
+import {NativeMusicPlayer,nextBarOffset} from '../src/audio/native-player.mjs';
 import {resolveMusic,explorationTheme,MusicDirector,themes,characterTheme} from '../src/audio/music-state.mjs';
-import {GameAudio,readAudioPreferences} from '../src/audio/engine.mjs';
+import {GameAudio,readAudioPreferences,createMusicContext} from '../src/audio/engine.mjs';
 const near=(a,b,epsilon=1e-6)=>assert.ok(Math.abs(a-b)<epsilon,`${a} != ${b}`);
 
 test('financial thresholds use authoritative coins, and never override environmental or character music',()=>{
@@ -52,14 +52,14 @@ const buffer={sampleRate:8000,numberOfChannels:1,duration:32};
 function player(f){return f.playerFactory(f.context,{});}
 function activate(p,f,id='a',bpm=120,meter=4,bars=16){const result=p.change(buffer,meta(id,bpm,meter,bars));f.context.advance(result.when);p.flush();return result;}
 
-test('club transitions map the outgoing bar to the new native tempo; title always restarts the score',()=>{
+test('club transitions enter the next bar at the new native tempo; title always restarts the score',()=>{
  const a=meta('a',100),b=meta('b',148),title=meta('title',116,3,24);
- near(correspondingBarOffset(13.7,a,b),5*4*60/148);
- near(correspondingBarOffset(13.7+38.4,a,b),5*4*60/148);
- assert.equal(correspondingBarOffset(21,title,a),0);
- assert.equal(correspondingBarOffset(21,a,title),0);
+ near(nextBarOffset(13.7,a,b),6*4*60/148);
+ near(nextBarOffset(13.7+38.4,a,b),6*4*60/148);
+ assert.equal(nextBarOffset(21,title,a),0);
+ assert.equal(nextBarOffset(21,a,title),0);
  const f=fakeAudio(),p=player(f);activate(p,f,'a',100);f.context.advance(11.02);
- const plan=p.change(buffer,b,{fadeOut:2,fadeIn:2});near(plan.when,13.02);near(plan.offset,5*4*60/148);
+ const plan=p.change(buffer,b,{fadeOut:2,fadeIn:2});near(plan.when,13.02);near(plan.offset,6*4*60/148);
  assert.equal(f.sources[1].startTime,plan.when);assert.equal(f.sources[1].playbackRate.value,1);assert.equal(f.sources[1].detune.value,0);
  near(p.level(p.active,plan.when),0);near(p.level(p.pending.voice,plan.when),0);
  assert.equal(p.active.id,'a');f.context.advance(plan.when);p.flush();assert.equal(p.active.id,'b');assert.equal(f.sources[0].stopTime,plan.when);
@@ -92,7 +92,7 @@ test('disabled audio, unavailable context, missing resources and stale synthesis
  const a=new GameAudio({contextFactory:()=>{throw new Error('unavailable');}});assert.equal(await a.unlock(),false);a.update({mode:'gameplay',coins:24});assert.equal(a.wanted.id,themes.desperate);
  const muted=new GameAudio({storage:{getItem:()=>'{"muted":true}'},contextFactory:()=>assert.fail('muted must not open context')});assert.equal(await muted.unlock(),false);
  assert.deepEqual(readAudioPreferences({getItem:()=>{throw Error();}}),readAudioPreferences({getItem:()=>null}));
- const f=fakeAudio(),requests=[];const engine=new GameAudio({...f,contextFactory:()=>f.context,renderer:(id,{signal}={})=>new Promise((resolve,reject)=>{requests.push({id,resolve,reject,signal});signal?.addEventListener('abort',()=>reject(new DOMException('cancelled','AbortError')));})});await engine.unlock();engine.update({mode:'gameplay',intervention:'elias'});requests.at(-1).resolve(buffer);await new Promise(r=>setImmediate(r));assert.equal(engine.scheduled.id,themes.elias);assert.equal(engine.player.pending.voice.id,themes.elias);assert.equal(f.sources.length,1);await engine.dispose();
+ const f=fakeAudio(),requests=[];const engine=new GameAudio({...f,contextFactory:()=>f.context,renderer:(id,{signal}={})=>new Promise((resolve,reject)=>{requests.push({id,resolve,reject,signal});signal?.addEventListener('abort',()=>reject(new DOMException('cancelled','AbortError')));})});await engine.unlock();engine.update({mode:'gameplay',intervention:'elias'});await new Promise(r=>setImmediate(r));requests.at(-1).resolve(buffer);await new Promise(r=>setImmediate(r));assert.equal(engine.scheduled.id,themes.elias);assert.equal(engine.player.pending.voice.id,themes.elias);assert.equal(f.sources.length,1);await engine.dispose();
  const missing=fakeAudio(),broken=new GameAudio({...missing,contextFactory:()=>missing.context,renderer:async()=>{throw Error('missing');}});await broken.unlock();await new Promise(r=>setImmediate(r));assert.ok(broken.status.error);assert.equal(missing.sources.length,0);await broken.dispose();
 });
 
@@ -106,8 +106,8 @@ test('real Lin factory tags initial and advanced chats without changing professi
  for(let stage=0;stage<4;stage++){menu=open(false,'lin-waitress');assert.equal(menu.musicCue,null);const option=menu.replies.find(r=>r.label===questions[stage]);assert.equal(option?.musicCue,stage<3?'lin-initial':'lin-advanced');finish(next(option));assert.equal(open.completedLinChats(),stage+1);}
  assert.equal(open(true,'lin-waitress').musicCue,undefined,'busy service does not start romantic music');
 });
-test('gambling cue begins with a successful wager, never a machine greeting or failed wager',async()=>{
- const {createPokieConversation}=await import('../src/pokie-dialogue.mjs');const open=createPokieConversation(()=>({payout:0}),()=>0);const initial=open();assert.equal(initial.musicCue,undefined);assert.equal(initial.replies[0].next().musicCue,'gambling');const unavailable=createPokieConversation(()=>null);assert.equal(unavailable().replies[0].next().musicCue,undefined);
+test('gambling cue starts with interaction, before the first wager',async()=>{
+ const {createPokieConversation}=await import('../src/pokie-dialogue.mjs');const open=createPokieConversation(()=>({payout:0}),()=>0);const initial=open();assert.equal(initial.musicCue,'gambling');assert.equal(initial.replies[0].next().musicCue,'gambling');const unavailable=createPokieConversation(()=>null);assert.equal(unavailable().replies[0].next().musicCue,undefined);
 });
 
 test('percussion entropy does not consume gameplay Math.random',async()=>{
@@ -124,9 +124,9 @@ test('all sixteen approved tracks have exactly one soundtrack mapping',async()=>
  const {soundtrack}=await import('../src/audio/manifest.mjs');assert.deepEqual([...new Set(Object.values(themes))].sort(),soundtrack.map(t=>t.id).sort());
 });
 
-test('unavailable audio leaves settings usable; closed contexts recover at the corresponding bar',async()=>{
+test('unavailable audio leaves settings usable; closed contexts recover at the next bar',async()=>{
  const f=fakeAudio();f.context.createGain=()=>{throw Error('unavailable audio');};const broken=new GameAudio({...f,contextFactory:()=>f.context,renderer:async()=>buffer});assert.equal(await broken.unlock(),false);assert.doesNotThrow(()=>broken.setPreferences({music:.2}));assert.equal(broken.preferences.music,.2);
- const first=fakeAudio(),second=fakeAudio();let calls=0;const a=new GameAudio({contextFactory:()=>++calls===1?first.context:second.context,playerFactory:first.playerFactory,renderer:async()=>buffer});a.update({mode:'gameplay',intervention:'elias'});await a.unlock();first.context.advance(13);const before=a.player.snapshot();await first.context.close();await a.unlock();assert.equal(calls,2);near(a.scheduled.offset,correspondingBarOffset(before.position,before.meta,before.meta));await a.dispose();
+ const first=fakeAudio(),second=fakeAudio();let calls=0;const a=new GameAudio({contextFactory:()=>++calls===1?first.context:second.context,playerFactory:first.playerFactory,renderer:async()=>buffer});a.update({mode:'gameplay',intervention:'elias'});await a.unlock();first.context.advance(13);const before=a.player.snapshot();await first.context.close();await a.unlock();assert.equal(calls,2);near(a.scheduled.offset,nextBarOffset(before.position,before.meta,before.meta));await a.dispose();
  assert.equal(resolveMusic({mode:'gameplay',intervention:'dance',dialogue:{character:'elias'}}).id,themes.dance);
 });
 
@@ -136,7 +136,23 @@ test('failed native source startup keeps the existing music playing and releases
  assert.throws(()=>p.change(buffer,meta('b')),/unavailable buffer/);assert.equal(p.active.id,'a');assert.equal(p.pending,null);assert.equal(p.voices.size,1);assert.ok(f.sources[1].disconnected);near(p.level(p.active,5.2),1);p.dispose();
 });
 
-test('exact bar boundaries map correctly between all fifteen club arrangements',async()=>{
+test('next-bar handoffs wrap correctly between all fifteen club arrangements',async()=>{
  const {soundtrack}=await import('../src/audio/manifest.mjs');const club=soundtrack.filter(t=>t.beats_per_bar===4);
- for(const from of club)for(const to of club)for(let bar=0;bar<16;bar++)near(correspondingBarOffset(bar*4*60/from.bpm,from,to),bar*4*60/to.bpm);
+ for(const from of club)for(const to of club)for(let bar=0;bar<16;bar++)near(nextBarOffset(bar*4*60/from.bpm,from,to),((bar+1)%16)*4*60/to.bpm);
+});
+
+test('music requests playback buffering and repeated input does not resume a running device',async()=>{
+ let options;class Context{constructor(value){options=value;}}createMusicContext(Context);assert.equal(options.latencyHint,'playback');
+ const f=fakeAudio();let resumes=0;const resume=f.context.resume.bind(f.context);f.context.resume=()=>{resumes++;return resume();};
+ const a=new GameAudio({...f,contextFactory:()=>f.context,renderer:async()=>buffer});await a.unlock();const before=resumes;for(let i=0;i<20;i++)await a.unlock();assert.equal(resumes,before);await a.dispose();
+});
+test('interrupted gain ramps hold the audio value, including the compatibility fallback',()=>{
+ const f=fakeAudio(),p=player(f);activate(p,f);f.context.advance(5);p.change(buffer,meta('b'));f.context.advance(6);p.cancelTransition();
+ const events=p.active.gain.events;assert.ok(events.some(e=>e[0]==='ramp'&&e[1]===.5&&e[2]===6),'Fallback must preserve the preceding ramp endpoint');
+ p.change(buffer,meta('c'));f.context.advance(7);let held;
+ p.active.gain.gain.cancelAndHoldAtTime=time=>{held=time;};p.cancelTransition();assert.equal(held,7);p.dispose();
+});
+test('gambling music is selected on the greeting before a bet is placed',async()=>{
+ const {createPokieConversation}=await import('../src/pokie-dialogue.mjs');let wagers=0;const opening=createPokieConversation(()=>{wagers++;return null;})();
+ assert.equal(wagers,0);assert.equal(resolveMusic({mode:'gameplay',zone:'pool',dialogue:{character:'talking-pokie',cue:opening.musicCue},gambling:opening.musicCue==='gambling'}).id,themes.gambling);
 });

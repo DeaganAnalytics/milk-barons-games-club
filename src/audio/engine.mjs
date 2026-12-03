@@ -1,8 +1,13 @@
+import {SynthesisQueue} from './synthesis-queue.mjs';
 import {renderTrack, soundtrack} from './library.mjs';
 import {NativeMusicPlayer} from './native-player.mjs';
 import {MusicDirector, musicTiming} from './music-state.mjs';
 
 export const defaultAudioPreferences = {muted: false, master: .8, music: .5, ambience: .6, effects: .6};
+export function createMusicContext(Context = globalThis.AudioContext || globalThis.webkitAudioContext) {
+  return new Context({latencyHint: 'playback'});
+}
+
 const preferenceKey = 'milk-barons-audio-v1';
 export function readAudioPreferences(storage) {
   try { return cleanPreferences(JSON.parse(storage?.getItem(preferenceKey) ?? 'null') ?? {}); }
@@ -18,7 +23,7 @@ export function cleanPreferences(values) {
 }
 
 export class GameAudio {
-  constructor({contextFactory = () => new (globalThis.AudioContext || globalThis.webkitAudioContext)(),
+  constructor({contextFactory = createMusicContext,
     playerFactory = (context, destination, options) => new NativeMusicPlayer(context, destination, options),
     renderer = renderTrack, storage, timing = {}, clock = () => performance.now() / 1000, onStatus = () => {}} = {}) {
     Object.assign(this, {contextFactory, playerFactory, renderer, storage, clock, onStatus});
@@ -28,6 +33,7 @@ export class GameAudio {
     this.director = new MusicDirector(this.timing);
     this.cache = new Map();
     this.preloads = new Map();
+    this.synthesis = new SynthesisQueue(renderer);
     this.revision = 0;
     this.pending = null;
     this.disposed = false;
@@ -58,7 +64,7 @@ export class GameAudio {
     if (this.preferences.muted || this.disposed || this.cache.has(id)) return;
     if (this.preloads.has(id)) return this.preloads.get(id).task;
     const controller = new AbortController();
-    const task = this.renderer(id, {signal: controller.signal}).then(buffer => {
+    const task = this.synthesis.render(id, {signal: controller.signal, priority: 1}).then(buffer => {
       if (!this.disposed) this.remember(id, buffer);
       return buffer;
     }).catch(() => undefined).finally(() => this.preloads.delete(id));
@@ -86,7 +92,7 @@ export class GameAudio {
     // Invoke resume in this user gesture even if an earlier autoplay-blocked
     // initialization is still awaiting its own resume promise (e.g. Restart).
     try {
-      const resume = this.context?.resume();
+      const resume = this.context?.state === 'running' ? undefined : this.context?.resume();
       resume?.catch(() => {});
       await this.initializing;
       if (!this.context || !this.player) return false;
@@ -147,8 +153,9 @@ export class GameAudio {
     try {
       let buffer = this.cache.get(cue.id);
       if (!buffer) {
+        this.synthesis.promote(cue.id);
         buffer = this.preloads.has(cue.id) ? await this.preloads.get(cue.id).task
-          : await this.renderer(cue.id, {signal: controller.signal});
+          : await this.synthesis.render(cue.id, {signal: controller.signal});
         if (!buffer) throw new Error('Missing soundtrack arrangement');
         if (revision !== this.revision || this.disposed) return;
         this.remember(cue.id, buffer);
@@ -218,6 +225,7 @@ export class GameAudio {
     this.pending = null;
     for (const preload of this.preloads.values()) preload.controller.abort();
     this.preloads.clear();
+    this.synthesis.dispose();
     this.cache.clear();
     this.player?.dispose();
     for (const channel of Object.values(this.channels ?? {})) channel.disconnect();

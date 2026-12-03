@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>Milk Baron's Games Club — v126</title>
+  <title>Milk Baron's Games Club — v127</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body class="at-title">
@@ -12,6 +12,7 @@
     <div class="title-menu-content">
       <div class="title-crest" aria-hidden="true">♛</div>
       <h2 id="title-name">Milk Baron's<br>Games Club</h2>
+      <p class="title-version game-version">v127</p>
       <div class="title-buttons">
         <button id="new-game" type="button">New Game</button>
         <button id="music-settings" type="button">Music Settings</button>
@@ -21,7 +22,7 @@
   </section>
   <main class="shell" hidden>
     <header>
-      <h1>MILK BARON'S GAMES CLUB <span class="game-version">v126</span></h1>
+      <h1>MILK BARON'S GAMES CLUB <span class="game-version">v127</span></h1>
     </header>
     <section class="viewport">
       <div class="game-hud" role="group" aria-label="Game status">
@@ -85,8 +86,8 @@
       <label class="audio-mute"><input id="audio-muted" type="checkbox"> Mute all audio</label>
       <label>Master volume <input id="audio-master" type="range" min="0" max="1" step="0.01"></label>
       <label>Music <input id="audio-music" type="range" min="0" max="1" step="0.01"></label>
-      <label>Ambience <input id="audio-ambience" type="range" min="0" max="1" step="0.01"></label>
-      <label>Sound effects <input id="audio-effects" type="range" min="0" max="1" step="0.01"></label>
+      <label class="audio-unavailable">Ambience (coming soon) <input id="audio-ambience" disabled type="range" min="0" max="1" step="0.01"></label>
+      <label class="audio-unavailable">Sound effects (coming soon) <input id="audio-effects" disabled type="range" min="0" max="1" step="0.01"></label>
       <p id="audio-status" role="status">Tap or press a key to enable audio.</p>
       <button type="submit">Done</button>
     </form>

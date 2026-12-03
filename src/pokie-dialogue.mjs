@@ -96,6 +96,6 @@ export function createPokieConversation(placeWager, random = Math.random) {
         };
       }
     })), leave];
-    return {text: greetings[greeting++ % greetings.length], mood: portrait, replies, mustContinue: true};
+    return {text: greetings[greeting++ % greetings.length], musicCue: 'gambling', mood: portrait, replies, mustContinue: true};
   };
 }

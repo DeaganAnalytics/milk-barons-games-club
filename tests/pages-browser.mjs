@@ -433,8 +433,10 @@ try {
     await evaluate("document.getElementById('new-game').click()");
     await waitFor(`location.href === ${JSON.stringify(url.href)} && !document.getElementById('conversation')?.hidden
       && document.getElementById('conversation-title')?.textContent === 'Elias'`, 'Elias did not open at ' + url);
-    assert.equal(await evaluate('document.querySelector("h1").textContent.includes("DEV BUILD")'), development);
-    assert.match(await evaluate('document.querySelector("h1 small").title'), /^[\da-f]{40}$/);
+    assert.equal(await evaluate('document.querySelector("h1").textContent.includes(" DEV")'), development);
+    assert.equal(await evaluate('document.querySelector(".title-version").textContent.includes(" DEV")'), development);
+    assert.equal(await evaluate('document.querySelector("h1").textContent.includes("BUILD")'), false);
+    assert.equal(await evaluate('document.getElementById("audio-ambience").disabled && document.getElementById("audio-effects").disabled'), true);
     assert.equal(await evaluate('document.activeElement.id'), 'conversation', 'Opening dialogue should not highlight a response');
     await send('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9});
     await send('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9});
