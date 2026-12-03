@@ -1,6 +1,6 @@
 import {audio} from './game-audio.mjs';
 const panel=document.getElementById('audio-settings');
-for(const id of ['music-settings','game-music-settings'])document.getElementById(id).addEventListener('click',()=>{panel.showModal();document.dispatchEvent(new Event('audio-settings-open'));audio.unlock();});
+document.getElementById('music-settings').addEventListener('click',()=>{panel.showModal();document.dispatchEvent(new Event('audio-settings-open'));audio.unlock();});
 for(const name of ['master','music','ambience','effects']){const input=document.getElementById('audio-'+name);input.value=audio.preferences[name];input.addEventListener('input',()=>audio.setPreferences({[name]:+input.value}));}
 const mute=document.getElementById('audio-muted');mute.checked=audio.preferences.muted;mute.addEventListener('change',()=>{audio.setPreferences({muted:mute.checked});if(!mute.checked)audio.unlock();});
 panel.addEventListener('keydown',event=>event.stopPropagation());

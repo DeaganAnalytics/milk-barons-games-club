@@ -55,79 +55,101 @@ character-specific/romantic dialogue; active gambling; ordinary guard/staff
 dialogue; environment; current authoritative coin balance. Closing an overlay
 re-resolves present game state. It does not restore a remembered obsolete track.
 
-## Timing and pitch
+## Native-tempo playback and transitions
 
-`MusicalTransport` integrates quarter-note beats analytically through linear tempo
-ramps. All 15 club arrangements use this one continuous 64-beat musical position.
-A transition starts the new arrangement at the corresponding point in its score.
-The 72-beat, 3/4 title waltz has its own playback position and a conventional fade.
-The opening game state is explicitly Elias, including the welcome dialogue.
+Each arrangement plays at its approved original tempo through a native
+`AudioBufferSourceNode` with the default playback rate of 1 and detune of 0.
+`NativeMusicPlayer` uses per-source gain automation for transitions. It performs
+no JavaScript sample processing, time stretching or pitch shifting. The previous
+worklet, overlapping-grain mixer and variable-tempo transport have been removed.
 
-The originals render at their approved native tempi without changing their
-synthesis recipes. The six Web Audio recipes use an isolated uniform noise
-generator, so percussion never consumes the gameplay random stream; their
-per-render noise variation remains as documented in the recovery package. An AudioWorklet mixes the resulting loops with windowed
-overlap-add and waveform-similarity alignment. Grains retain their original sample
-rate/pitch while their positions follow the shared transport. This avoids using
-`playbackRate` to change tempo, and avoids crossfading unsynchronized melodies at
-different native BPMs. Both voices follow the same tempo ramp during a transition.
-Crossfading arrangements gradually changes their instrumentation. Pitch testing
-checks a 440 Hz sustained tone at 0.75x, 1x and 1.35x musical speed; native-speed
-playback is sample-continuous. Time stretching can impart slight transient texture
-during tempo changes; it does not replace instruments or alter the approved score.
+The user-approved transition rules are:
 
-`musicTiming` is configurable: environmental fades 2 s; ordinary dialogue .7 s;
-dramatic interventions .3 s; title fade 1 s; zone/balance confirmation 1 s; minimum
-environmental duration 5 s, measured from actual audible activation. Normal
-transitions align to a beat, environmental transitions to a bar, and dramatic
-interventions to the next quarter-beat for responsiveness. A higher-priority
-state bypasses environmental dwell. Pending transitions are cancelled on newer
-requests; ongoing fades change direction from their current levels.
+1. Prepare the destination while the current music continues playing.
+2. Fade the current source to silence over 2 seconds.
+3. For club-to-club transitions, take the bar the outgoing source reaches at the
+   end of that fade and enter the destination at the beginning of the corresponding
+   bar. Both tracks have 16 bars of 4/4, but each retains its own original BPM.
+4. Fade the destination in over 2 seconds. The two melodies do not overlap.
+5. **Title to gameplay is the exception:** Elias's Outstanding Debts always starts
+   from its beginning, regardless of the title waltz's current position. The 24-bar
+   3/4 title composition never supplies a club bar position.
 
-Game over (including victory) fades to silence over **three musical bars** using
-integrated musical time, including any tempo ramp already in progress. The title
-waltz uses three bars of 3/4. Restart and Return to Menu retain their existing reload
+This deliberately preserves approximate musical section, rather than forcing
+beat synchronization across different tempi. The outgoing position is calculated
+at handoff after synthesis and fade-out, not when the initial request was made.
+Repeated requests for the currently playing track never restart it. A newer
+request cancels an obsolete destination before it becomes audible and can restore
+the current source smoothly without replacing it. Source and gain nodes are
+released when their playback ends.
+
+`musicTiming.fadeOut` and `fadeIn` default to 2 seconds each. Environmental zone
+and balance confirmation remains 1 second; the minimum environmental duration
+remains 5 seconds from actual activation, except for higher-priority events.
+The priority mappings and gameplay triggers above are unchanged. Native looping
+runs without a recurring sample scheduler. A single cancellable control timeout
+finalizes each handoff; actual starts and fades are scheduled on the audio clock.
+
+Game over fades to silence over **three bars of the currently audible track at
+its original tempo**. Restart and Return to Menu retain their existing reload
 behaviour and persistent preferences.
+
+The inspected rendered loop endpoints had no large discontinuities: fifteen were
+zero and the remaining difference was about 0.000165 of full scale. Automated
+checks now guard all sixteen arrangements' loop boundaries. No approved waveform,
+reference recording or synthesis recipe was rewritten for this change. Starting
+at a bar within a waveform uses zero initial gain; interrupted fades begin from
+the current envelope value to avoid sudden volume jumps.
 
 ## Lifecycle, performance and settings
 
-The audio engine is optional. AudioWorklet needs a secure context: HTTPS on
-GitHub Pages, or localhost during development. Plain HTTP over a LAN may leave
-audio unavailable while the game remains playable. Contexts are created only on a user gesture; title
-music cannot bypass browser autoplay policy. New Game works without waiting for
-synthesis or audio initialization. Unsupported audio or failed modules/resources
-show a message in Audio Settings and leave the game playable. Tap a control to retry
-initialization after an interruption. Visibility changes suspend and resume the
-same AudioContext: its musical clock does not run ahead while suspended.
+Music is entirely browser-native JavaScript/Web Audio. The approved synthesis
+still runs in PCM workers or OfflineAudioContext; production does not stream the
+reference MP3s. Cold generation can take roughly .6–2.7 seconds on the tested Cloud
+desktop and may take longer on phones. The current track continues until the next
+one is ready. Only two completed buffers are cached, plus the active/fading native
+sources. Removing per-sample JavaScript playback also removes its worklet buffer
+copies and avoids grain alignment on the realtime audio thread.
 
-Audio Settings are available on the title and in the game. Master mute and master,
-music, ambience and effects levels persist in guarded localStorage access. The
-settings modal pauses game movement/updates while open and preserves the current
-conversation. Music continues for auditioning levels. Channels are separate gain
-nodes for master, music, ambience, gameplay effects and interface effects. The
-existing security-camera buzz now uses the effects channel. The last three are
-extension points; no new ambience or effects were added.
+Audio Settings are available **only on the main menu**. Master mute and master,
+music, ambience and effects levels persist in guarded localStorage access. There
+is no in-game Audio Settings button. The music, ambience, gameplay effects and
+interface effects channels remain independent; the existing camera buzz uses the
+effects channel. No new ambience or effects were added.
 
-There is one AudioContext and one worklet mixer per page. No per-song JS scheduler
-interval or growing oscillator graph is used. Cancelled workers terminate and
-obsolete voices are removed after their fade. Only two completed native buffers
-are cached, in addition to the active/fading worklet copies. Idle prewarming covers
-title/Elias and the default exploration arrangement; all 16 are not rendered at
-startup. A stereo loop consumes roughly 9–13 MB of Float32 PCM; synthesis temporarily
-uses additional Float64 mixing buffers. Render latency is roughly .6–2.7 s on the
-verified Cloud desktop and may be longer on phones. During a cold transition the
-current track continues until its replacement is ready and aligned. Waveform-similarity
-search is bounded; native-rate grains avoid unnecessary alignment work. No physical
-Firefox Android listening/performance claim is made; the implementation uses native
-module workers, AudioWorklet and Web Audio supported by modern Firefox Android.
+Contexts start after a permitted user gesture. Starting New Game does not wait
+for music synthesis. Unavailable audio or failed synthesis leaves the game
+playable; settings remain usable. A later gesture can resume a previously blocked
+context. Hidden tabs suspend the same context and its native source clock; a
+handoff timeout is paused while hidden. A closed context can be recreated using
+the corresponding club bar. Disposal cancels pending synthesis and releases nodes.
+Native playback no longer depends on AudioWorklet support.
+
+## Cache-safe deployment
+
+The previous packaging versioned only CSS, leaving browsers able to combine new
+HTML with cached old JavaScript. This could leave Audio Settings without a working
+handler or keep the obsolete audio engine running after an update. Pages staging
+now versions the entry module and all relative module/worker dependencies with
+the deployed Git revision. An import map keeps dynamically constructed imports
+on the same singleton instances. Workers are rewritten independently because they
+do not inherit the document's import map. Asset paths and authored source files
+are unchanged by staging. Root and `/dev/` use their own revision and relative paths.
 
 ## Verification
 
 `npm run test:all` runs Node, packaged browser, complete legacy browser and the
-16-arrangement audition browser checks. The packaged suite now also verifies real
-non-silent worklet output, the title-to-Elias switch, mobile settings, persistent
-preferences, master mute and the final game-over silence at both root and `/dev/`
-Pages paths. Unit tests cover all thresholds, priority/dwell, transport integration,
-looping, pitch, interrupted fades, node cleanup, lifecycle, disabled/missing audio,
-real Lin progression metadata and active wagering. Source/MP3 checksum tests and
-the ten exact Python-to-JavaScript PCM comparisons from Stage 1 are preserved.
+16-arrangement audition browser checks. Packaged checks verify real native music
+output, original playback rate, sequential fades, title-to-Elias starting at zero,
+menu-only settings, persistent mute/volume and final game-over silence at both
+root and `/dev/` paths. The cache regression warms an old deployment under year-long
+immutable JS caching, then verifies new settings, engine, dynamic modules and
+worker dependencies execute while the stale unversioned module remains cached.
+
+Node coverage includes every club-to-club bar conversion, title reset, interrupted
+fades, native looping and cleanup, lifecycle, missing resources, closed contexts,
+priority/dwell, all token thresholds, Lin's existing three stages and active wagers.
+The obsolete time-stretch tests have been replaced with native playback assertions.
+Approved reference/source checksum tests and the exact Python-port comparisons
+remain intact. Physical Firefox Android listening/performance testing remains
+outstanding; desktop Chromium and mobile viewport tests do not substitute for it.

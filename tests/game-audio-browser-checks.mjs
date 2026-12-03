@@ -11,16 +11,20 @@ export async function runGameAudioChecks({send,evaluate},entry){
   assert.equal(await evaluate("document.getElementById('audio-settings').open"),true);
   assert.equal(await evaluate("(()=>{const r=document.getElementById('audio-settings').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;})()"),true);
   await evaluate("(()=>{const a=audioProbe;globalThis.musicMeter=a.context.createAnalyser();a.channels.music.connect(musicMeter);return true;})()");
-  await wait("(()=>{const x=new Float32Array(musicMeter.fftSize);musicMeter.getFloatTimeDomainData(x);return x.some(v=>Math.abs(v)>.001);})()",'Worklet must output real non-silent music');
-  await evaluate("document.querySelector('#audio-settings button').click()");await click('new-game');
-  await wait("document.getElementById('conversation-title').textContent==='Elias' && !document.getElementById('conversation').hidden",'Elias opening missing');
-  await wait("audioProbe.status.audible==='outstanding_debts'",'Opening dialogue must play Elias theme');
-  assert.equal(await evaluate("audioProbe.status.desired"),'outstanding_debts');
-  await click('game-music-settings');
+  await wait("(()=>{const x=new Float32Array(musicMeter.fftSize);musicMeter.getFloatTimeDomainData(x);return x.some(v=>Math.abs(v)>.001);})()",'Native playback must output real non-silent music');
   await evaluate("(()=>{const i=document.getElementById('audio-music');i.value='.23';i.dispatchEvent(new Event('input'));document.getElementById('audio-muted').click();return true;})()");
   assert.equal(await evaluate("audioProbe.preferences.muted && audioProbe.preferences.music===.23"),true);
   await wait("Math.abs(audioProbe.channels.master.gain.value)<.0001",'Mute must silence master channel');
-  await evaluate("document.getElementById('audio-muted').click();document.querySelector('#audio-settings button').click()");
+  await evaluate("document.getElementById('audio-muted').click()");
+  await evaluate("document.querySelector('#audio-settings button').click()");await evaluate('globalThis.oldMusicVoice=audioProbe.player.active;true');await click('new-game');
+  await wait("document.getElementById('conversation-title').textContent==='Elias' && !document.getElementById('conversation').hidden",'Elias opening missing');
+  await wait("audioProbe.status.audible==='outstanding_debts'",'Opening dialogue must play Elias theme');
+  assert.equal(await evaluate("audioProbe.status.desired"),'outstanding_debts');
+  assert.equal(await evaluate('audioProbe.player.active.offset'),0,'Title to gameplay starts Elias from the beginning');
+  assert.equal(await evaluate('audioProbe.player.active.source.playbackRate.value'),1,'Playback stays at original tempo');
+  assert.equal(await evaluate('oldMusicVoice.fade.end <= audioProbe.player.active.when'),true,'Old melody fades out before the new one begins');
+  assert.equal(await evaluate("performance.getEntriesByType('resource').some(r=>/music-worklet|stretch\\.mjs|mixer\\.mjs/.test(r.name))"),false,'No realtime time-stretch modules are loaded');
+  assert.equal(await evaluate("document.getElementById('game-music-settings')"),null,'Audio controls are only available in the main menu');
   await evaluate("(async()=>{const {coinBalance}=await import('./src/main.mjs');coinBalance.change(-100);return true;})()");
   await wait("!document.getElementById('game-over').hidden && audioProbe.scheduled?.id===null",'Game over must fade music to silence');
   const seconds=await evaluate('audioProbe.scheduled.fade');assert.ok(seconds>5&&seconds<10,'Fade must last a few bars');
@@ -28,6 +32,6 @@ export async function runGameAudioChecks({send,evaluate},entry){
   await wait("(()=>{const x=new Float32Array(musicMeter.fftSize);musicMeter.getFloatTimeDomainData(x);return x.every(v=>Math.abs(v)<.00001);})()",'Game over must end in silence');
   await send('Page.reload');await wait("!!document.getElementById('music-settings')",'reload failed');
   assert.equal(await evaluate("(async()=>{const {audio}=await import('./src/audio/game-audio.mjs');return audio.preferences.music===.23;})()"),true,'Audio preferences persist');
-  console.log('Passed real adaptive audio, title/Elias themes, mobile settings, output, persistence and game-over fade at '+new URL(path,entry));
+  console.log('Passed native-tempo audio, title/Elias themes, mobile settings, output, persistence and game-over fade at '+new URL(path,entry));
  }
 }
