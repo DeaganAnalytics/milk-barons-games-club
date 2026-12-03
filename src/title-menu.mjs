@@ -1,0 +1,37 @@
+const menu = document.getElementById('title-menu');
+const game = document.querySelector('main.shell');
+const start = document.getElementById('new-game');
+const status = document.getElementById('title-status');
+const restartKey = 'milk-barons-restart:' + location.pathname;
+let starting = false;
+async function newGame() {
+  if (starting) return;
+  starting = true;
+  start.disabled = true;
+  status.textContent = 'Opening the club…';
+  try {
+    // Import only after selection: no gameplay or timers run behind the title menu.
+    await import('./main.mjs');
+    menu.hidden = true;
+    game.hidden = false;
+    document.body.classList.remove('at-title');
+  } catch (error) {
+    starting = false;
+    start.disabled = false;
+    status.textContent = 'The club could not load. Please try again.';
+    console.error(error);
+  }
+}
+start.addEventListener('click', newGame);
+document.getElementById('restart-game').addEventListener('click', () => {
+  sessionStorage.setItem(restartKey, 'true');
+  location.reload();
+});
+document.getElementById('return-to-menu').addEventListener('click', () => {
+  sessionStorage.removeItem(restartKey);
+  location.reload();
+});
+if (sessionStorage.getItem(restartKey) === 'true') {
+  sessionStorage.removeItem(restartKey);
+  newGame();
+}

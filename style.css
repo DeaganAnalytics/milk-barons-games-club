@@ -661,3 +661,77 @@ canvas {
 
 /* The dialog receives initial/touch focus without implying a selected response. */
 .conversation:focus { outline: none; }
+
+[hidden] { display: none !important; }
+body.at-title { padding: 0; }
+.title-menu {
+  position: relative;
+  min-height: 100svh;
+  overflow: hidden;
+  display: grid;
+  align-items: end;
+  background: #10251e;
+  isolation: isolate;
+}
+.title-art {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: url('./assets/title/club-welcome.webp') center 30% / cover no-repeat;
+}
+.title-menu::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(transparent 25%, #10251e66 48%, #10251ef5 85%);
+  box-shadow: inset 0 0 0 5px #b88b43, inset 0 0 0 9px #10251e;
+  pointer-events: none;
+}
+.title-menu-content {
+  text-align: center;
+  padding: 26vh 24px 18px;
+  width: min(100%, 760px);
+  margin: auto auto 0;
+}
+.title-crest { font-size: 38px; color: #efcb7f; }
+#title-name {
+  font-family: Georgia, serif;
+  font-size: clamp(36px, 6vw, 76px);
+  line-height: 1.05;
+  color: #fff0c5;
+  text-shadow: 0 3px 0 #573513, 0 0 18px #000;
+  margin: 4px 0 24px;
+}
+.title-buttons { display: grid; gap: 12px; max-width: 330px; margin: auto; }
+.title-buttons button {
+  min-height: 58px;
+  padding: 12px 20px;
+  border: 2px solid #e9c77f;
+  border-radius: 8px;
+  background: #d9b775;
+  color: #182d23;
+  font: bold 22px Georgia, serif;
+  cursor: pointer;
+}
+.title-buttons button:hover:not(:disabled) { background: #f4d99d; }
+.title-buttons button:focus-visible { outline: 3px solid #fff3cc; outline-offset: 4px; }
+.title-buttons button:disabled { background: #243e32; color: #c4c2ac; border-color: #8b8d68; cursor: default; }
+.title-buttons small { display: block; font: 13px system-ui, sans-serif; margin-top: 4px; }
+#title-status { min-height: 20px; font-size: 14px; color: #f3dfb4; }
+@media (max-width: 600px) {
+  .title-art { background-position: center top; background-size: auto 70svh; }
+  .title-menu-content { padding-top: 43svh; }
+  #title-name { font-size: clamp(32px, 9vw, 48px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .title-crest { animation: title-glow 5s ease-in-out infinite alternate; }
+  @keyframes title-glow { to { text-shadow: 0 0 16px #ffe4a1; } }
+}
+@media (min-width: 601px) and (max-height: 600px) {
+  .title-menu-content { padding-top: 24vh; padding-bottom: 8px; }
+  .title-crest { display: none; }
+  #title-name { font-size: 36px; margin-bottom: 14px; }
+  .title-buttons button { min-height: 44px; padding: 8px 16px; }
+  #title-status { margin: 8px 0 0; }
+}

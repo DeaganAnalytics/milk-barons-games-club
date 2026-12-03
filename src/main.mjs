@@ -94,7 +94,6 @@ let gateGuard;
 const ropeWarning = createRopeWarning();
 const gameOver = document.getElementById('game-over');
 const restart = document.getElementById('restart-game');
-restart.addEventListener('click', () => location.reload());
 const info = document.getElementById('info');
 const coinCount = document.getElementById('coin-count');
 const pokieCoinCount = document.getElementById('pokie-coin-count');

@@ -111,6 +111,8 @@ async function load(width, height, mobile, name, url = site) {
   await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile});
   await send('Emulation.setTouchEmulationEnabled', {enabled: mobile});
   await send('Page.navigate', {url});
+  await waitFor("document.readyState === 'complete' && document.getElementById('new-game')", 'Title menu did not load');
+  await evaluate("document.getElementById('new-game').click()");
   await waitFor('window.hasGameFrame && document.readyState === "complete"');
   await frames(65);
   assert.equal(await evaluate('document.querySelector("#conversation-title").textContent'), 'Elias');
@@ -136,6 +138,7 @@ async function load(width, height, mobile, name, url = site) {
     await reply("I didn't do it!", 'Zat is not a question.');
     await reply('Continue', 'Now, Master Pip, do you have any questions?');
     await reply('How did I get here?', 'Ah... one of ze great secrets of ze universe.');
+    await reply('I distinctly recall seeing bats...', 'A most peculiar thing to misremember, Master Pip.');
     await reply('Continue', 'Now, Master Pip, do you have any questions?');
     await reply('What is this place?', 'Ah! I am delighted you asked.');
     await reply('Continue', "It is ze Baron's pride and joy. A place vere ze finest members of ze Milk Aristocracy come to mingle, to vheel and deal.");
