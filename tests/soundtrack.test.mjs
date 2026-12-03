@@ -13,7 +13,7 @@ test('all 16 approved metadata and reference hashes remain intact',()=>{
  assert.equal(melody.length,16);assert.equal(chords.length,16);assert.equal(melody.flat().length,128);assert.equal(webAudioIds.length,6);
 });
 test('ten Python ports render finite non-silent loops at original sample and channel counts',()=>{
- for(const t of soundtrack.filter(t=>t.source.endsWith('.py'))){const r=renderPCM(t.id);assert.equal(r.sampleRate,44100);assert.equal(r.channels.length,t.beats_per_bar===3?1:2);assert.equal(r.channels[0].length,round(t.loop_seconds*44100));for(const ch of r.channels){let peak=0;for(const v of ch){assert.ok(Number.isFinite(v));peak=Math.max(peak,Math.abs(v));}assert.ok(peak>.1&&peak<=.881,t.id+' peak '+peak);}}
+ for(const t of soundtrack.filter(t=>t.source.endsWith('.py'))){const r=renderPCM(t.id);assert.equal(r.sampleRate,44100);assert.equal(r.channels.length,t.beats_per_bar===3?1:2);assert.equal(r.channels[0].length,round(t.loop_seconds*44100));for(const ch of r.channels){let peak=0;for(const v of ch){assert.ok(Number.isFinite(v));peak=Math.max(peak,Math.abs(v));}assert.ok(peak>.1&&peak<=.881,t.id+' peak '+peak);assert.ok(Math.abs(ch.at(-1)-ch[0])<.002,t.id+' loop boundary discontinuity');}}
 });
 test('port primitives preserve ties-to-even rounding and SOS filter state',()=>{
  assert.deepEqual([.5,1.5,2.5,-.5].map(round),[0,2,2,0]);assert.deepEqual([...sosFilter([1,0,0,0],[[1,0,0,1,-.5,0]])],[1,.5,.25,.125]);assert.throws(()=>renderPCM('missing'));assert.throws(()=>renderPCM('dairy_aristocracy'));

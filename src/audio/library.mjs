@@ -22,7 +22,7 @@ export async function renderTrack(id,{signal,OfflineContext=globalThis.OfflineAu
  }finally{signal?.removeEventListener('abort',abort);worker.terminate();}
 }
 // The development audition player is independent of the adaptive game engine.
-// Production playback uses engine.mjs and the shared transport/worklet mixer.
+// Production playback uses engine.mjs and native source/gain nodes.
 export class AuditionPlayer{
  constructor(context){this.context=context;this.gain=context.createGain();this.gain.connect(context.destination);this.gain.gain.value=.5;this.source=null;this.buffer=null;this.offset=0;this.started=0;this.loop=true;this.serial=0;}
  get position(){if(!this.buffer)return 0;const p=this.offset+(this.source?Math.max(0,this.context.currentTime-this.started):0);return this.loop?p%this.buffer.duration:Math.min(p,this.buffer.duration);}

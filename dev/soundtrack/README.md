@@ -18,7 +18,7 @@ it. Loop and volume apply to synthesis and the reference player. The display sho
 tempo, bar and beat. Play the approved reference to compare; it pauses synthesis.
 Manual switching preserves fractional club composition position after rendering
 its destination; waltz switches restart. This is an audition aid, **not** the
-future beat-aligned transition/tempo-ramp engine. State simulation selects the
+game native-tempo fade engine. State simulation selects the
 approved mapping; it does not yet resolve gameplay priorities or inspect flags.
 
 The browser starts audio only following a user action. Hidden tabs pause; select
