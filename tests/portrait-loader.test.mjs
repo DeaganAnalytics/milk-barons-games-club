@@ -44,6 +44,7 @@ test('decoded portrait cache respects byte budget and retains the displayed imag
   const load=(url,priority=1)=>new Promise(resolve=>request(url,priority,resolve));
   await load('displayed',0);await setImmediate();
   await load('old');await setImmediate();await load('new');await setImmediate();
-  await load('displayed',0);assert.equal(loads.filter(url=>url==='displayed').length,1);
+  request('urgent-preload',0);await setImmediate();
+  await load('displayed',0);assert.equal(loads.filter(url=>url==='displayed').length,1,'high-priority prewarming must not unpin the displayed image');
   await load('old');assert.equal(loads.filter(url=>url==='old').length,2,'evicted artwork must reload on demand');
 });

@@ -43,7 +43,7 @@ export function createPortraitLoader(load = (url, priority, setPromotion) => {
   }
 
   return function request(url, priority, ready) {
-    if (priority === 0) displayed = url;
+    if (priority === 0 && ready) displayed = url;
     let entry = entries.get(url);
     if (entry) { entries.delete(url); entries.set(url, entry); }
     if (entry?.image) {
