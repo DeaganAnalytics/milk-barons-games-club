@@ -418,6 +418,17 @@ try {
     await send('Emulation.setTouchEmulationEnabled', {enabled: development});
     await send('Page.navigate', {url: url.href});
     await waitFor("document.readyState === 'complete' && document.getElementById('new-game')", 'Title menu did not load');
+    assert.equal(await evaluate(`(() => {
+      const menu = document.getElementById('title-menu');
+      const art = document.querySelector('.title-art');
+      const button = document.getElementById('new-game');
+      const rect = button.getBoundingClientRect();
+      return getComputedStyle(menu).display === 'grid'
+        && getComputedStyle(art).backgroundImage.includes('club-welcome.webp')
+        && getComputedStyle(button).backgroundColor === 'rgb(217, 183, 117)'
+        && rect.width > 200 && rect.bottom <= innerHeight
+        && new URL(document.querySelector('link[rel="stylesheet"]').href).searchParams.has('v');
+    })()`), true, 'Title artwork, styled buttons and viewport layout must work on mobile and desktop');
     await evaluate("document.getElementById('new-game').click()");
     await waitFor(`location.href === ${JSON.stringify(url.href)} && !document.getElementById('conversation')?.hidden
       && document.getElementById('conversation-title')?.textContent === 'Elias'`, 'Elias did not open at ' + url);
