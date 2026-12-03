@@ -52,6 +52,7 @@ export class GameAudio {
   notify() { this.onStatus(this.status); }
 
   update(patch) {
+    if (patch.mode) this.loadingOpening = false;
     if (this.disposed) return;
     this.player?.flush();
     this.state = {...this.state, ...patch};
@@ -119,7 +120,7 @@ export class GameAudio {
       this.player.flush();
       this.player.armHandoff();
       this.error = null;
-      if (!this.pending && this.scheduled?.id !== this.wanted?.id) this.transition(this.wanted);
+      if (!this.loadingOpening && !this.pending && this.scheduled?.id !== this.wanted?.id) this.transition(this.wanted);
       this.notify();
       return this.context.state === 'running';
     } catch {
@@ -155,6 +156,20 @@ export class GameAudio {
       this.notify();
       throw error;
     }
+  }
+
+  async prepareOpening() {
+    this.loadingOpening = true;
+    // Never hold game startup behind a blocked autoplay/resume promise.
+    if (this.preferences.muted || this.context?.state !== 'running') return;
+    await this.initializing;
+    if (!this.player || this.disposed) return;
+    this.revision++;
+    this.pending?.abort();
+    this.pending = null;
+    await this.player.silenceForLoading();
+    try { await this.prepare('outstanding_debts'); }
+    catch { /* Music failure must not prevent New Game. */ }
   }
 
   async transition(cue) {
