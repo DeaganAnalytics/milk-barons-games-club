@@ -18,6 +18,7 @@ const greetingMoods = ['stern', 'skeptical', 'stern', 'skeptical', 'exasperated'
   'smug', 'smug', 'skeptical', 'exasperated', 'stern'];
 
 const reply = (label, next, playerMood = 'attentive') => ({label, next, playerMood});
+const flirtReply = (label, next, playerMood) => ({...reply(label, next, playerMood), musicCue: 'flirt'});
 const say = (text, mood = 'stern', replies = [], extras = {}) => ({
   text, mood, replies, mustContinue: replies.length > 0, ...extras
 });
@@ -36,10 +37,10 @@ export function createExecutiveConversation(getCoins, canOfferFreeNetworking = (
   function freeNetworking(text, afterward, finalReply) {
     freeNetworkingRedeemed = true;
     const goodbye = finalReply ? [reply(finalReply, null)] : [];
-    return say(text, 'smug', more(say('', 'smug', [], {
+    return {...say(text, 'smug', more(say('', 'smug', [], {
       mustContinue: true,
       fadeTo: say(afterward, 'tousled', goodbye)
-    })));
+    }))), musicCue: 'flirt'};
   }
 
   function wealthOutcome() {
@@ -99,12 +100,12 @@ export function createExecutiveConversation(getCoins, canOfferFreeNetworking = (
         ])));
       }
       choices.push(seductionComplete
-        ? reply('<Seduce> Interested in a little private networking?', say("Let's see your liquidity position.", 'skeptical', more(wealthOutcome)))
-        : reply('<Seduce> I thought a girl like you seemed lonely.', say("Are you hitting on me? I'm married, and you're not wealthy enough to cheat with.", 'skeptical', [
+        ? flirtReply('<Seduce> Interested in a little private networking?', say("Let's see your liquidity position.", 'skeptical', more(wealthOutcome)))
+        : flirtReply('<Seduce> I thought a girl like you seemed lonely.', say("Are you hitting on me? I'm married, and you're not wealthy enough to cheat with.", 'skeptical', [
           reply('Perhaps I should show you my coins.', wealthOutcome)
         ])));
       choices.push(reply("I'll leave you to it.", null));
-      return say('I am Lady Penelope Victoria Kensington-Frothingham, MBA, FAICD. Why are you talking to me?', 'skeptical', choices);
+      return {...say('I am Lady Penelope Victoria Kensington-Frothingham, MBA, FAICD. Why are you talking to me?', 'skeptical', choices), musicCue: null};
     }
 
     function departureReaction() {
@@ -153,7 +154,7 @@ export function createExecutiveConversation(getCoins, canOfferFreeNetworking = (
           freeNetworking('For you, darling? Absolutely.', 'Always a pleasure doing business with you.')));
       }
       choices.push(reply("I'll leave you to it.", null));
-      return say(greetings[index], greetingMoods[index], choices);
+      return {...say(greetings[index], greetingMoods[index], choices), musicCue: null};
     }
 
     if (!departureReactionSeen && canOfferFreeNetworking()) {

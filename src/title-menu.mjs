@@ -1,3 +1,5 @@
+import {audio} from './audio/game-audio.mjs';
+import './audio/settings.mjs';
 const menu = document.getElementById('title-menu');
 const game = document.querySelector('main.shell');
 const start = document.getElementById('new-game');
@@ -7,15 +9,19 @@ let starting = false;
 async function newGame() {
   if (starting) return;
   starting = true;
+  audio.update({mode: 'gameplay', intervention: 'elias'});
+  audio.unlock();
   start.disabled = true;
   status.textContent = 'Opening the club…';
   try {
     // Import only after selection: no gameplay or timers run behind the title menu.
     await import('./main.mjs');
+    audio.preload('dairy_aristocracy');
     menu.hidden = true;
     game.hidden = false;
     document.body.classList.remove('at-title');
   } catch (error) {
+    audio.update({mode: 'title', intervention: null});
     starting = false;
     start.disabled = false;
     status.textContent = 'The club could not load. Please try again.';

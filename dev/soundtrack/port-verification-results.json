@@ -1,0 +1,72 @@
+[
+  {
+    "id": "milk_baron_waltz_16bit",
+    "samples": 1642345,
+    "relative_rms_error": 0.0,
+    "max_absolute_error": 0.0,
+    "passed": true
+  },
+  {
+    "id": "the_house_always_wins",
+    "samples": 2288432,
+    "relative_rms_error": 0.0,
+    "max_absolute_error": 0.0,
+    "passed": true
+  },
+  {
+    "id": "the_cream_of_society_v2",
+    "samples": 2419200,
+    "relative_rms_error": 0.0,
+    "max_absolute_error": 0.0,
+    "passed": true
+  },
+  {
+    "id": "at_your_service_retro_v3",
+    "samples": 3136000,
+    "relative_rms_error": 0.0,
+    "max_absolute_error": 0.0,
+    "passed": true
+  },
+  {
+    "id": "a_little_more_than_milk_v2",
+    "samples": 3136000,
+    "relative_rms_error": 0.0,
+    "max_absolute_error": 0.0,
+    "passed": true
+  },
+  {
+    "id": "more_than_a_milkmaid",
+    "samples": 3136000,
+    "relative_rms_error": 0.0,
+    "max_absolute_error": 0.0,
+    "passed": true
+  },
+  {
+    "id": "the_divine_dairy_unsettling",
+    "samples": 2919724,
+    "relative_rms_error": 0.0,
+    "max_absolute_error": 0.0,
+    "passed": true
+  },
+  {
+    "id": "dairy_attraction_casanova_v5",
+    "samples": 2565818,
+    "relative_rms_error": 0.0,
+    "max_absolute_error": 0.0,
+    "passed": true
+  },
+  {
+    "id": "skimming_the_bottom",
+    "samples": 3024000,
+    "relative_rms_error": 0.0,
+    "max_absolute_error": 0.0,
+    "passed": true
+  },
+  {
+    "id": "udder_desperation_v2",
+    "samples": 3256616,
+    "relative_rms_error": 0.0,
+    "max_absolute_error": 0.0,
+    "passed": true
+  }
+]

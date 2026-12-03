@@ -114,6 +114,15 @@ async function load(width, height, mobile, name, url = site) {
   await waitFor("document.readyState === 'complete' && document.getElementById('new-game')", 'Title menu did not load');
   await evaluate("document.getElementById('new-game').click()");
   await waitFor('window.hasGameFrame && document.readyState === "complete"');
+  // This runner advances RAF synchronously. Decode the visible guard artwork
+  // before fast-forwarding the opening, so the guard-dependent question is based
+  // on an actually rendered guard rather than network/decode timing.
+  await evaluate(`(async () => {
+    await Promise.all(['concealed', 'rifle'].map(async name => {
+      const image = new Image(); image.src = new URL('./assets/guards/' + name + '.webp', document.baseURI);
+      await image.decode();
+    })); return true;
+  })()`, true);
   await frames(65);
   assert.equal(await evaluate('document.querySelector("#conversation-title").textContent'), 'Elias');
   assert.equal(await evaluate('document.querySelector("#coin-counter").hidden'), true);

@@ -1,0 +1,162 @@
+[
+  {
+    "id": "milk_baron_waltz_16bit",
+    "correlation": 0.9999999606790339,
+    "relative_rms_error": 0.030917801571217544,
+    "minimum_correlation": 0.998,
+    "passed": true,
+    "samples": 1642345,
+    "js_samples": 1642345,
+    "reference_samples": 1642345
+  },
+  {
+    "id": "dairy_aristocracy",
+    "correlation": 0.9999991020508578,
+    "relative_rms_error": 0.05295418431249641,
+    "minimum_correlation": 0.998,
+    "passed": true,
+    "samples": 930910,
+    "js_samples": 930910,
+    "reference_samples": 930910
+  },
+  {
+    "id": "skimmy_dipping",
+    "correlation": 0.9987378721018653,
+    "relative_rms_error": 0.07390902510834167,
+    "minimum_correlation": 0.998,
+    "passed": true,
+    "samples": 930910,
+    "js_samples": 930910,
+    "reference_samples": 930910
+  },
+  {
+    "id": "pasteurised_disco",
+    "correlation": 0.9438482924527543,
+    "relative_rms_error": 0.348021772834092,
+    "minimum_correlation": 0.93,
+    "passed": true,
+    "samples": 877715,
+    "js_samples": 877715,
+    "reference_samples": 877715
+  },
+  {
+    "id": "outstanding_debts",
+    "correlation": 0.9999998364675265,
+    "relative_rms_error": 0.052971572072640395,
+    "minimum_correlation": 0.998,
+    "passed": true,
+    "samples": 1228800,
+    "js_samples": 1228800,
+    "reference_samples": 1228800
+  },
+  {
+    "id": "his_dairy_majesty",
+    "correlation": 0.9980124968551681,
+    "relative_rms_error": 0.08367947252627504,
+    "minimum_correlation": 0.998,
+    "passed": true,
+    "samples": 1024000,
+    "js_samples": 1024000,
+    "reference_samples": 1024000
+  },
+  {
+    "id": "the_house_always_wins",
+    "correlation": 0.9995739903339055,
+    "relative_rms_error": 0.060612472740567615,
+    "minimum_correlation": 0.998,
+    "passed": true,
+    "samples": 2288432,
+    "js_samples": 2288432,
+    "reference_samples": 2288432
+  },
+  {
+    "id": "the_dairy_guard_baron_variant",
+    "correlation": 0.9988860443882299,
+    "relative_rms_error": 0.0718026102199053,
+    "minimum_correlation": 0.998,
+    "passed": true,
+    "samples": 1024000,
+    "js_samples": 1024000,
+    "reference_samples": 1024000
+  },
+  {
+    "id": "at_your_service_retro_v3",
+    "correlation": 0.9999552277549288,
+    "relative_rms_error": 0.05354196560296436,
+    "minimum_correlation": 0.998,
+    "passed": true,
+    "samples": 3136000,
+    "js_samples": 3136000,
+    "reference_samples": 3136000
+  },
+  {
+    "id": "the_divine_dairy_unsettling",
+    "correlation": 0.9996607720227002,
+    "relative_rms_error": 0.05927516002639924,
+    "minimum_correlation": 0.998,
+    "passed": true,
+    "samples": 2919724,
+    "js_samples": 2919724,
+    "reference_samples": 2919724
+  },
+  {
+    "id": "dairy_attraction_casanova_v5",
+    "correlation": 0.9999965394096729,
+    "relative_rms_error": 0.031065694621833357,
+    "minimum_correlation": 0.998,
+    "passed": true,
+    "samples": 2565818,
+    "js_samples": 2565818,
+    "reference_samples": 2565818
+  },
+  {
+    "id": "a_little_more_than_milk_v2",
+    "correlation": 0.9999753697270661,
+    "relative_rms_error": 0.053153937091073605,
+    "minimum_correlation": 0.998,
+    "passed": true,
+    "samples": 3136000,
+    "js_samples": 3136000,
+    "reference_samples": 3136000
+  },
+  {
+    "id": "more_than_a_milkmaid",
+    "correlation": 0.9999706659891839,
+    "relative_rms_error": 0.05320099879118336,
+    "minimum_correlation": 0.998,
+    "passed": true,
+    "samples": 3136000,
+    "js_samples": 3136000,
+    "reference_samples": 3136000
+  },
+  {
+    "id": "the_cream_of_society_v2",
+    "correlation": 0.9997255378257266,
+    "relative_rms_error": 0.05769211193646137,
+    "minimum_correlation": 0.998,
+    "passed": true,
+    "samples": 2419200,
+    "js_samples": 2419200,
+    "reference_samples": 2419200
+  },
+  {
+    "id": "skimming_the_bottom",
+    "correlation": 0.99999995774402,
+    "relative_rms_error": 0.030948488891257647,
+    "minimum_correlation": 0.998,
+    "passed": true,
+    "samples": 3024000,
+    "js_samples": 3024000,
+    "reference_samples": 3024000
+  },
+  {
+    "id": "udder_desperation_v2",
+    "correlation": 0.9999999480832757,
+    "relative_rms_error": 0.030963889095695588,
+    "minimum_correlation": 0.998,
+    "passed": true,
+    "samples": 3256616,
+    "js_samples": 3256616,
+    "reference_samples": 3256616
+  }
+]
