@@ -1,4 +1,5 @@
-export const musicTiming={fadeOut:2,fadeIn:2,confirmation:1,minimumEnvironment:5,gameOverBars:3};
+import {soundtrack} from './manifest.mjs';
+export const musicTiming={fadeOut:2,fadeIn:2,confirmation:1,visibilityConfirmation:3,characterTailBars:4,minimumEnvironment:5,gameOverBars:3};
 export const themes={title:'milk_baron_waltz_16bit',normal:'dairy_aristocracy',pool:'skimmy_dipping',dance:'pasteurised_disco',elias:'outstanding_debts',baron:'his_dairy_majesty',gambling:'the_house_always_wins',guard:'the_dairy_guard_baron_variant',staff:'at_your_service_retro_v3',mystic:'the_divine_dairy_unsettling',flirt:'dairy_attraction_casanova_v5',linInitial:'a_little_more_than_milk_v2',linAdvanced:'more_than_a_milkmaid',rich:'the_cream_of_society_v2',poor:'skimming_the_bottom',desperate:'udder_desperation_v2'};
 const staff=new Set(['lin-waitress','blonde-waitress','female-waiter','male-waiter','handlebar-waiter','martini-waiter','creamery-bartender','edmund-vale','pipe','pillory-attendant']);
 export function characterTheme(id){if(id==='dance')return themes.dance;if(id==='elias')return themes.elias;if(id==='baron')return themes.baron;if(id==='milk-mystic')return themes.mystic;if(id==='guard'||id==='lifeguard'||id==='dancer-guard'||id?.startsWith('practice-guard'))return themes.guard;if(staff.has(id))return themes.staff;return null;}
@@ -21,10 +22,52 @@ export function resolveMusic(state){
  if(state.zone==='dance')return cue(themes.dance,5);
  return cue(explorationTheme(state.coins??100),6);
 }
+const metadata=new Map(soundtrack.map(track=>[track.id,track]));
 export class MusicDirector{
- constructor({confirmation=musicTiming.confirmation,minimumEnvironment=musicTiming.minimumEnvironment}={}){this.confirmation=confirmation;this.minimumEnvironment=minimumEnvironment;this.current=null;this.since=0;this.candidate=null;this.candidateSince=0;}
- update(state,time){const next=resolveMusic(state);if(next.id===this.current?.id){this.candidate=null;return null;}
-  if(next.priority>=5&&this.current?.priority>=5){if(this.candidate?.id!==next.id){this.candidate=next;this.candidateSince=time;}
+ constructor({confirmation=musicTiming.confirmation,visibilityConfirmation=musicTiming.visibilityConfirmation,characterTailBars=musicTiming.characterTailBars,minimumEnvironment=musicTiming.minimumEnvironment}={}){
+  Object.assign(this,{confirmation,visibilityConfirmation,characterTailBars,minimumEnvironment});
+  this.current=null;this.since=0;this.candidate=null;this.candidateSince=0;
+  this.visibleSince=new Map();this.lastDialogue=null;this.tail=null;
+ }
+ update(state,time,musicTime=time){
+  // AudioContext time freezes in the background. Reset visibility if audio is
+  // enabled late and its new clock starts behind the pre-audio fallback clock.
+  if(musicTime<this.lastMusicTime){this.visibleSince.clear();this.tail=null;}
+  this.lastMusicTime=musicTime;
+  let effective=state;
+  if(state.visibleZones!==undefined){
+   const eligible=[];
+   for(const zone of ['dance','pool']){
+    if(state.visibleZones[zone]){
+     if(!this.visibleSince.has(zone))this.visibleSince.set(zone,musicTime);
+     if(musicTime-this.visibleSince.get(zone)>this.visibilityConfirmation)eligible.push(zone);
+    }else this.visibleSince.delete(zone);
+   }
+   // Keep an eligible current area if overlapping areas are ever introduced.
+   const currentZone=this.current?.id===themes.dance?'dance':this.current?.id===themes.pool?'pool':null;
+   effective={...state,zone:eligible.includes(currentZone)?currentZone:eligible[0]??null};
+  }
+  let next=resolveMusic(effective);
+  const dialogue=state.dialogue;
+  const characterCue=dialogue?resolveMusic({...state,intervention:null,gambling:false,zone:null}):null;
+  const isCharacter=characterCue&&characterCue.priority<=4&&characterCue.id!==themes.gambling;
+  if(state.mode!=='gameplay'){this.tail=null;this.lastDialogue=null;this.visibleSince.clear();}
+  else {
+   if(!dialogue&&this.lastDialogue){
+    const track=metadata.get(this.lastDialogue.id);
+    if(track)this.tail={cue:this.lastDialogue,until:musicTime+this.characterTailBars*track.beats_per_bar*60/track.bpm};
+   }
+   this.lastDialogue=isCharacter?characterCue:null;
+   if(isCharacter||(next.priority<5&&next.id!==this.tail?.cue.id))this.tail=null;
+   if(this.tail){
+    if(musicTime>=this.tail.until)this.tail=null;
+    else if(next.priority>=5)next=this.tail.cue;
+   }
+  }
+  if(next.id===this.current?.id){this.current=next;this.candidate=null;return null;}
+  const confirmedArea=state.visibleZones!==undefined&&next.priority===5;
+  if(!confirmedArea&&next.priority>=5&&this.current?.priority>=5){
+   if(this.candidate?.id!==next.id){this.candidate=next;this.candidateSince=time;}
    if(time-this.candidateSince<this.confirmation||time-this.since<this.minimumEnvironment)return null;
   }
   this.current=next;this.since=time;this.candidate=null;return next;

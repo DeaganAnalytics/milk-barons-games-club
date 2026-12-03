@@ -33,8 +33,9 @@ test('zone confirmation, minimum duration and rapid boundary or balance changes 
  assert.equal(d.update({...base,zone:'pool'},.1),null);assert.equal(d.update(base,.5),null);
  assert.equal(d.update({...base,zone:'pool'},1),null);assert.equal(d.update({...base,zone:'pool'},4),null);assert.equal(d.update({...base,zone:'pool'},5).id,themes.pool);
  assert.equal(d.update({...base,dialogue:{character:'elias'}},5.1).id,themes.elias);
- assert.equal(d.update({...base,coins:24},5.2).id,themes.desperate,'re-evaluates current balance after intervention');
- assert.equal(d.update({...base,coins:25},5.3),null);assert.equal(d.update({...base,coins:24},6),null);
+ assert.equal(d.update({...base,coins:24},5.2),null,'character theme holds after dialogue');
+ assert.equal(d.update({...base,coins:25},5.3),null);
+ assert.equal(d.update({...base,coins:24},14.81).id,themes.desperate,'re-evaluates current balance after four bars');
 });
 function fakeAudio() {
  const sources=[],nodes=[];
@@ -184,4 +185,50 @@ test('loading silence fades and releases the title source before resolving',asyn
  const voice=p.active;let done=false;const silence=p.silenceForLoading().then(()=>{done=true;});
  assert.equal(done,false);near(voice.fade.to,0);near(voice.fade.end,4.25);
  voice.source.onended();await silence;assert.equal(p.active,null);assert.equal(p.voices.size,0);assert.equal(done,true);p.dispose();
+});
+
+test('visible pool and dance areas require more than three continuous seconds, independently of player position',()=>{
+ for(const zone of ['pool','dance']){
+  const d=new MusicDirector(),base={mode:'gameplay',coins:100,visibleZones:{}};
+  assert.equal(d.update(base,0).id,themes.normal);
+  assert.equal(d.update({...base,visibleZones:{[zone]:true}},.1),null);
+  assert.equal(d.update({...base,visibleZones:{[zone]:true}},3.1),null);
+  assert.equal(d.update({...base,visibleZones:{[zone]:true}},3.101).id,themes[zone],'three-second eligibility must not wait for the old five-second exploration minimum');
+ }
+ const d=new MusicDirector(),base={mode:'gameplay',coins:100};d.update({...base,visibleZones:{pool:true}},0);
+ d.update({...base,visibleZones:{}},2.9);d.update({...base,visibleZones:{pool:true}},3);
+ assert.equal(d.update({...base,visibleZones:{pool:true}},6),null,'leaving the screen resets the continuous dwell');
+ assert.equal(d.update({...base,visibleZones:{pool:true}},6.01).id,themes.pool);
+});
+
+test('character dialogue holds its theme for four bars at that track tempo, then resolves current state',()=>{
+ const choices=[['elias',themes.elias,100],['baron',themes.baron,120],['lin-waitress',themes.staff,108],['lifeguard',themes.guard,120],['milk-mystic',themes.mystic,116]];
+ for(const [character,id,bpm] of choices){
+  const d=new MusicDirector(),base={mode:'gameplay',coins:100};d.update({...base,dialogue:{character}},0);
+  assert.equal(d.update({...base,coins:24,dialogue:null},1),null);
+  const until=1+16*60/bpm;
+  assert.equal(d.update({...base,coins:176},until-.001),null,id);
+  assert.equal(d.update({...base,coins:176},until).id,themes.rich,'use present balance, not the old baseline');
+ }
+});
+
+test('new encounters and game over override tails; reopening dialogue restarts the four-bar hold',()=>{
+ const d=new MusicDirector(),base={mode:'gameplay',coins:100};
+ d.update({...base,dialogue:{character:'elias'}},0);d.update(base,1);
+ assert.equal(d.update({...base,dialogue:{character:'baron'}},2).id,themes.baron);
+ d.update(base,3);assert.equal(d.update({...base,mode:'gameover'},4).id,null);
+ const repeat=new MusicDirector();repeat.update({...base,dialogue:{character:'elias'}},0);repeat.update(base,1);
+ repeat.update({...base,dialogue:{character:'elias'}},5);repeat.update(base,6);
+ assert.equal(repeat.update(base,15.59),null);assert.equal(repeat.update(base,15.6).id,themes.normal);
+ const same=new MusicDirector();same.update({...base,dialogue:{character:'elias'}},0);same.update({...base,intervention:'elias'},1);
+ same.update({...base,intervention:'elias'},3);assert.equal(same.update(base,4),null,'same-character departure must preserve the original hold');
+ assert.equal(same.update(base,10.6).id,themes.normal);
+});
+
+test('tail and visibility dwell use suspended musical time instead of background wall time',()=>{
+ const d=new MusicDirector(),base={mode:'gameplay',coins:100};d.update({...base,dialogue:{character:'elias'}},0,0);d.update(base,1,1);
+ assert.equal(d.update({...base,visibleZones:{pool:true}},100,1),null);
+ assert.equal(d.update({...base,visibleZones:{pool:true}},200,1),null);
+ assert.equal(d.update({...base,visibleZones:{pool:true}},209,10.59),null);
+ assert.equal(d.update({...base,visibleZones:{pool:true}},210,10.6).id,themes.pool);
 });

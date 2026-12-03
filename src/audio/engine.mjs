@@ -57,7 +57,7 @@ export class GameAudio {
     if (this.disposed) return;
     this.player?.flush();
     this.state = {...this.state, ...patch};
-    const next = this.director.update(this.state, this.clock());
+    const next = this.director.update(this.state, this.clock(), this.context?.currentTime ?? this.clock());
     if (next) { this.wanted = next; if (this.player) this.transition(next); }
     return this.wanted;
   }
