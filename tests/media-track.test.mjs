@@ -46,3 +46,13 @@ test('consumed media descriptors reload before reuse, and cache eviction release
  first.media=null;await audio.prepare('a');assert.equal(loads,2,'used elements must not be connected twice');
  await audio.prepare('b');await audio.prepare('c');assert.equal(releases,1);await audio.dispose();assert.equal(releases,3);
 });
+
+test('late media playing events cannot revive an interrupted outgoing fade',async()=>{
+ const {NativeMusicPlayer}=await import('../src/audio/native-player.mjs');
+ const context={state:'running',currentTime:0,createMediaElementSource:()=>({connect(){},disconnect(){}}),createGain:()=>({connect(){},disconnect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){},cancelScheduledValues(){}}})};
+ const player=new NativeMusicPlayer(context,{}, {setTimer:()=>0,clearTimer:()=>{}}),firstMedia=new Media();firstMedia.play=()=>Promise.resolve();
+ const meta=id=>({id,bars:16,beats_per_bar:4,bpm:120});
+ player.change({url:'a',media:firstMedia,duration:32},meta('a'));context.currentTime=.03;player.flush();
+ const outgoing=player.active;player.change({url:'b',media:new Media(),duration:32},meta('b'));
+ firstMedia.onplaying();assert.equal(outgoing.fade.to,0,'late playback must retain the outgoing fade');assert.equal(outgoing.startedPlaying,undefined);player.dispose();
+});

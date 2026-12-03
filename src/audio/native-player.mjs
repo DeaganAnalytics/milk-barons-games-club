@@ -42,6 +42,7 @@ export class NativeMusicPlayer {
   }
 
   ramp(voice, target, when, duration) {
+    voice.retiring = target === 0;
     const value = this.level(voice, when);
     const param = voice.gain.gain;
     if (typeof param.cancelAndHoldAtTime === 'function') {
@@ -133,7 +134,7 @@ export class NativeMusicPlayer {
     if (buffer.url) {
       voice.fade = {from:0,to:0,start:when,end:when};
       source.onplaying = () => {
-        if (voice.startedPlaying) return;
+        if (voice.startedPlaying || voice.retiring) return;
         voice.startedPlaying = true;
         this.ramp(voice, 1, this.context.currentTime, fadeIn);
       };
