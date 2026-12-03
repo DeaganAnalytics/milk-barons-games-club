@@ -1,11 +1,11 @@
 // Playback is delegated to Web Audio's native source and gain nodes. No custom
 // sample processing, time stretching, pitch shifting or continuously running timer.
-export function correspondingBarOffset(position, from, to) {
+export function nextBarOffset(position, from, to) {
   if (!from || from.beats_per_bar !== 4 || to.beats_per_bar !== 4) return 0;
   const length = from.bars * from.beats_per_bar * 60 / from.bpm;
   const seconds = ((position % length) + length) % length;
   const bar = Math.floor(seconds * from.bpm / (60 * from.beats_per_bar) + 1e-9);
-  return (bar % to.bars) * to.beats_per_bar * 60 / to.bpm;
+  return ((bar + 1) % to.bars) * to.beats_per_bar * 60 / to.bpm;
 }
 
 export class NativeMusicPlayer {
@@ -41,8 +41,17 @@ export class NativeMusicPlayer {
   ramp(voice, target, when, duration) {
     const value = this.level(voice, when);
     const param = voice.gain.gain;
-    param.cancelScheduledValues(when);
-    param.setValueAtTime(value, when);
+    if (typeof param.cancelAndHoldAtTime === 'function') {
+      param.cancelAndHoldAtTime(when);
+      param.setValueAtTime(value, when);
+    }
+    else {
+      param.cancelScheduledValues(when);
+      // Reconstruct the ramp up to the interruption instead of deleting its
+      // endpoint and replacing the preceding ramp with a held-value step.
+      if (when > voice.fade.start && when < voice.fade.end) param.linearRampToValueAtTime(value, when);
+      else param.setValueAtTime(value, when);
+    }
     param.linearRampToValueAtTime(target, when + duration);
     voice.fade = {from: value, to: target, start: when, end: when + duration};
   }
@@ -102,8 +111,8 @@ export class NativeMusicPlayer {
     const when = now + (this.active ? fadeOut : .02);
     const from = this.active ? {meta: this.active.meta, position: this.position(this.active, when)} : origin;
     // Title -> gameplay is always a fresh start. Club -> club selects the
-    // beginning of the outgoing track's bar, not its beat/tempo or a saved intro.
-    const offset = correspondingBarOffset(from?.position ?? 0, from?.meta, meta);
+    // beginning of the NEXT bar after the outgoing bar at fade-out completion.
+    const offset = nextBarOffset(from?.position ?? 0, from?.meta, meta);
     const source = this.context.createBufferSource();
     const gain = this.context.createGain();
     source.buffer = buffer;

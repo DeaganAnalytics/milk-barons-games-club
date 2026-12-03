@@ -19,7 +19,7 @@ The Stage 1 audition tool remains at `dev/soundtrack/` when serving the reposito
 | On the actual dance floor or scripted invitation dance | Pasteurised Disco | 140 |
 | Elias dialogue, initial welcome, approach, departure, fees/tax/other interventions | Outstanding Debts | 100 |
 | Baron dialogue and scripted karma audience | His Dairy Majesty | 120 |
-| Successful wager through leaving the talking pokie session | The House Always Wins | 148 |
+| Opening the talking pokie interaction through leaving its session | The House Always Wins | 148 |
 | Guard, lifeguard, practice guard, off-duty guard dialogue and guard interventions | The Dairy Guard — Baron's Authority | 120 |
 | Ordinary waiter, waitress, Pipe, bartender, Skim and pillory-attendant dialogue | At Your Service — Retro V3 | 108 |
 | Milk Mystic dialogue | The Divine Dairy — Unsettling | 116 |
@@ -36,9 +36,9 @@ Decisions where the original mapping did not name an exact branch:
 - General romantic music begins on selecting the relevant question or seduction
   choice; it clears on returning to that character's ordinary menu. No text matching
   is used to detect romance in the soundtrack resolver.
-- Active gambling begins after a successful `placeWager`, including a losing spin,
-  and lasts until the session closes. Looking at or opening the machine alone is
-  insufficient. A failed wager does not enter this state.
+- Gambling music begins when Pip opens the talking pokie interaction, before
+  selecting a bet, and lasts until the session closes. Walking past the machine
+  does not trigger it. Losing or failing a wager does not change that session cue.
 - The pool zone uses the same +/-305 x +/-165 neighbourhood already used by
   `visitedMilkPool`. The dance zone uses `onDanceFloor`; actual five-second
   invitation dances are scripted overrides so environmental dwell cannot suppress them.
@@ -68,8 +68,8 @@ The user-approved transition rules are:
 1. Prepare the destination while the current music continues playing.
 2. Fade the current source to silence over 2 seconds.
 3. For club-to-club transitions, take the bar the outgoing source reaches at the
-   end of that fade and enter the destination at the beginning of the corresponding
-   bar. Both tracks have 16 bars of 4/4, but each retains its own original BPM.
+   end of that fade and enter the destination at the beginning of the **next**
+   bar (wrapping bar 16 to bar 1). Both tracks have 16 bars of 4/4, but each retains its own original BPM.
 4. Fade the destination in over 2 seconds. The two melodies do not overlap.
 5. **Title to gameplay is the exception:** Elias's Outstanding Debts always starts
    from its beginning, regardless of the title waltz's current position. The 24-bar
@@ -99,14 +99,18 @@ zero and the remaining difference was about 0.000165 of full scale. Automated
 checks now guard all sixteen arrangements' loop boundaries. No approved waveform,
 reference recording or synthesis recipe was rewritten for this change. Starting
 at a bar within a waveform uses zero initial gain; interrupted fades begin from
-the current envelope value to avoid sudden volume jumps.
+the current envelope value to avoid sudden volume jumps. Native cancel-and-hold
+is used where available; the compatibility path reconstructs the interrupted
+linear ramp up to its held value instead of deleting that endpoint.
 
 ## Lifecycle, performance and settings
 
 Music is entirely browser-native JavaScript/Web Audio. The approved synthesis
 still runs in PCM workers or OfflineAudioContext; production does not stream the
 reference MP3s. Cold generation can take roughly .6–2.7 seconds on the tested Cloud
-desktop and may take longer on phones. The current track continues until the next
+desktop and may take longer on phones. Synthesis runs through a single queue: foreground theme requests precede queued
+idle prewarming, and cancelled jobs never start a second renderer concurrently.
+The current track continues until the next
 one is ready. Only two completed buffers are cached, plus the active/fading native
 sources. Removing per-sample JavaScript playback also removes its worklet buffer
 copies and avoids grain alignment on the realtime audio thread.
@@ -117,12 +121,15 @@ is no in-game Audio Settings button. The music, ambience, gameplay effects and
 interface effects channels remain independent; the existing camera buzz uses the
 effects channel. No new ambience or effects were added.
 
+The context requests `latencyHint: 'playback'` so browsers can choose a larger
+audio buffer than their low-latency interactive default. The hint may be ignored
+by a browser/device. Already-running contexts are not resumed again on each input.
 Contexts start after a permitted user gesture. Starting New Game does not wait
 for music synthesis. Unavailable audio or failed synthesis leaves the game
 playable; settings remain usable. A later gesture can resume a previously blocked
 context. Hidden tabs suspend the same context and its native source clock; a
 handoff timeout is paused while hidden. A closed context can be recreated using
-the corresponding club bar. Disposal cancels pending synthesis and releases nodes.
+the next club bar. Disposal cancels pending synthesis and releases nodes.
 Native playback no longer depends on AudioWorklet support.
 
 ## Cache-safe deployment
@@ -153,3 +160,7 @@ The obsolete time-stretch tests have been replaced with native playback assertio
 Approved reference/source checksum tests and the exact Python-port comparisons
 remain intact. Physical Firefox Android listening/performance testing remains
 outstanding; desktop Chromium and mobile viewport tests do not substitute for it.
+
+Remaining physical-device crackle cannot be conclusively diagnosed by offline
+rendering. These safeguards reduce render contention, device-buffer underrun risk
+and abrupt gain changes without filtering or changing approved music.
