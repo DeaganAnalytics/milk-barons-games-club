@@ -459,7 +459,7 @@ export function createDialogue(baron, {onMusicState, onAction, tallies, placePok
     const variants = existing ?? (facial ? [new URL('../' + facial, import.meta.url)] : []);
     const variant = artwork.select(character, key, variants.length + 1, speaking, preview);
     const selected = variants[variant - 1] ?? base ?? portraitAtlas;
-    return {mood, url: selected.href, standalone: Boolean(base), injuredPortrait, reportPortrait};
+    return {mood, urls: [...new Set([base ?? portraitAtlas, ...variants].map(url => url.href))], url: selected.href, standalone: Boolean(base), injuredPortrait, reportPortrait};
   }
 
   function setPortrait(element, character, node, withoutMilk) {
@@ -502,13 +502,17 @@ export function createDialogue(baron, {onMusicState, onAction, tallies, placePok
   }
 
   function preloadNext(node, character, withoutMilk, replies, priority = 1) {
+    // Optional declarative hints cover dynamic factories without executing them.
+    for (const mood of [...(node.preloadPortraits ?? []), ...replies.flatMap(reply => reply.preloadPortraits ?? [])]) {
+      for (const url of resolvePortrait(character, mood, withoutMilk, false, true).urls) requestPortrait(url, priority);
+    }
     const destinations = [node.advanceTo, node.fadeTo, ...replies.map(reply => reply.selectPipLine ?? reply.next)];
     for (let next of destinations) {
       // Preview authored destinations only. Dynamic replies can mutate dialogue or game state.
       if (next?.speaker === 'Pip') next = next.replies?.length === 1 ? next.replies[0].next : null;
       if (!next || typeof next !== 'object' || next.exitAction) continue;
-      const {url} = resolveNodePortrait(next, next.character ?? character, withoutMilk, true);
-      requestPortrait(url, priority);
+      const {urls} = resolveNodePortrait(next, next.character ?? character, withoutMilk, true);
+      for (const url of urls) requestPortrait(url, priority);
     }
   }
 
@@ -519,8 +523,8 @@ export function createDialogue(baron, {onMusicState, onAction, tallies, placePok
         : !withoutMilk && extraPortraitMoods.get(target.id)?.includes('welcoming') ? 'welcoming'
           : npcExpressions.get(target.id)?.[0];
       if (!mood) return;
-      const {url} = resolvePortrait(target.id, mood, withoutMilk, false, true);
-      requestPortrait(url, priority);
+      const moods = [mood, ...(npcExpressions.get(target.id) ?? [])].filter((value, index, all) => all.indexOf(value) === index).slice(0, 3);
+      for (const expression of moods) for (const url of resolvePortrait(target.id, expression, withoutMilk, false, true).urls) requestPortrait(url, priority);
     }
     if (nearest) preload(nearest, 2);
     for (const target of visible) preload(target, 3);

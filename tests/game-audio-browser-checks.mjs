@@ -8,6 +8,7 @@ export async function runGameAudioChecks({send,evaluate},entry){
   await evaluate("localStorage.removeItem('milk-barons-audio-v1')");
   await evaluate("(async()=>{globalThis.audioProbe=(await import('./src/audio/game-audio.mjs')).audio;return true;})()");
   assert.equal(await evaluate("!!audioProbe.context"),true,'Title must attempt audio initialization before any interaction');
+  assert.equal(await evaluate("performance.getEntriesByType('resource').some(entry=>entry.name.includes('/assets/hall/coin-counter.webp'))"),true,'Token artwork must be requested before gameplay reveals the HUD');
   // A gesture anywhere on the title must unlock music without opening settings.
   await send('Input.dispatchKeyEvent',{type:'keyDown',key:'a',code:'KeyA',windowsVirtualKeyCode:65});
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'a',code:'KeyA',windowsVirtualKeyCode:65});

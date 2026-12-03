@@ -5,10 +5,20 @@ export function createPortraitLoader(load = (url, priority, setPromotion) => {
   setPromotion(() => { image.fetchPriority = 'high'; });
   image.src = url;
   return image.decode().then(() => image);
-}) {
+}, {maxBytes = 32 * 1024 * 1024, maxEntries = 32} = {}) {
   const entries = new Map();
   const pending = [];
   let active = 0;
+  let displayed;
+  function trim() {
+    let bytes = [...entries.values()].reduce((sum, entry) => sum + (entry.bytes ?? 0), 0);
+    for (const [url, entry] of entries) {
+      if (bytes <= maxBytes && entries.size <= maxEntries) break;
+      if (!entry.image && !entry.failed || url === displayed) continue;
+      bytes -= entry.bytes ?? 0;
+      entries.delete(url);
+    }
+  }
 
   function pump() {
     pending.sort((a, b) => a.priority - b.priority);
@@ -18,6 +28,7 @@ export function createPortraitLoader(load = (url, priority, setPromotion) => {
       entry.started = true;
       load(entry.url, entry.priority, promote => { entry.promote = promote; }).then(image => {
         entry.image = image;
+        entry.bytes = (image.naturalWidth ?? 512) * (image.naturalHeight ?? 512) * 4;
         for (const ready of entry.callbacks) ready();
       }, () => {
         entry.failed = true;
@@ -25,15 +36,19 @@ export function createPortraitLoader(load = (url, priority, setPromotion) => {
         entry.callbacks.length = 0;
         entry.promote = null;
         active--;
+        trim();
         pump();
       });
     }
   }
 
   return function request(url, priority, ready) {
+    if (priority === 0) displayed = url;
     let entry = entries.get(url);
+    if (entry) { entries.delete(url); entries.set(url, entry); }
     if (entry?.image) {
       ready?.();
+      trim();
       return;
     }
     if (entry?.failed && priority !== 0) return;

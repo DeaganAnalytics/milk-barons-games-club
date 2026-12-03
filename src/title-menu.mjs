@@ -5,6 +5,10 @@ const game = document.querySelector('main.shell');
 const start = document.getElementById('new-game');
 const status = document.getElementById('title-status');
 const restartKey = 'milk-barons-restart:' + location.pathname;
+// Keep the HUD image decoded while the title is visible, before hidden CSS needs it.
+const tokenArtwork = new Image();
+tokenArtwork.src = new URL('../assets/hall/coin-counter.webp', import.meta.url);
+tokenArtwork.decode().catch(() => {});
 let starting = false;
 async function newGame() {
   if (starting) return;

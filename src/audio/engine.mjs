@@ -60,16 +60,35 @@ export class GameAudio {
     return this.wanted;
   }
 
-  async preload(id) {
-    if (this.preferences.muted || this.disposed || this.cache.has(id)) return;
-    if (this.preloads.has(id)) return this.preloads.get(id).task;
+  prepare(id, {signal, priority = 0} = {}) {
+    if (this.cache.has(id)) return Promise.resolve(this.cache.get(id));
+    const existing = this.preloads.get(id);
+    if (existing && !existing.controller.signal.aborted) {
+      if (priority === 0) this.synthesis.promote(id);
+      return existing.task;
+    }
     const controller = new AbortController();
-    const task = this.synthesis.render(id, {signal: controller.signal, priority: 1}).then(buffer => {
-      if (!this.disposed) this.remember(id, buffer);
+    const abort = () => controller.abort();
+    signal?.addEventListener('abort', abort, {once: true});
+    if (signal?.aborted) abort();
+    const entry = {controller};
+    entry.task = this.synthesis.render(id, {signal: controller.signal, priority}).then(buffer => {
+      if (!this.disposed && !controller.signal.aborted) this.remember(id, buffer);
       return buffer;
-    }).catch(() => undefined).finally(() => this.preloads.delete(id));
-    this.preloads.set(id, {task, controller});
-    return task;
+    }).finally(() => {
+      signal?.removeEventListener('abort', abort);
+      if (this.preloads.get(id) === entry) this.preloads.delete(id);
+    });
+    this.preloads.set(id, entry);
+    return entry.task;
+  }
+
+  async preload(id) {
+    if (this.preferences.muted || this.disposed) return;
+    // Join demand generation, but never start speculative synthesis over music.
+    if (!this.preloads.has(id) && (this.player?.active || this.player?.pending)) return;
+    try { return await this.prepare(id, {priority: 1}); }
+    catch { return undefined; }
   }
 
   remember(id, buffer) {
@@ -153,9 +172,7 @@ export class GameAudio {
     try {
       let buffer = this.cache.get(cue.id);
       if (!buffer) {
-        this.synthesis.promote(cue.id);
-        buffer = this.preloads.has(cue.id) ? await this.preloads.get(cue.id).task
-          : await this.synthesis.render(cue.id, {signal: controller.signal});
+        buffer = await this.prepare(cue.id, {signal: controller.signal});
         if (!buffer) throw new Error('Missing soundtrack arrangement');
         if (revision !== this.revision || this.disposed) return;
         this.remember(cue.id, buffer);
