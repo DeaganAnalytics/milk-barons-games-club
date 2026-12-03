@@ -68,7 +68,8 @@ const partyChatter = createPartyChatter();
 const milkPool = createMilkPool();
 let seenCowGuard = false;
 let heardJadeCowGuard = false;
-const render = createRenderer(document.getElementById('game'), () => { seenCowGuard = true; }, sleepingGambler, mystic, () => !staff.includes(lin), (visible) => { heardJadeCowGuard = visible; });
+let musicVisibility = {pool: false, dance: false};
+const render = createRenderer(document.getElementById('game'), () => { seenCowGuard = true; }, sleepingGambler, mystic, () => !staff.includes(lin), (visible) => { heardJadeCowGuard = visible; }, visible => { musicVisibility = visible; });
 let eliasApproaching = true;
 let eliasDeparture = null;
 let eliasScene = null;
@@ -763,8 +764,7 @@ function frame(timestamp) {
   lastFrame = timestamp;
   if (!gameOver.hidden) return;
   audio.update({mode: 'gameplay', coins: coinBalance.count,
-    zone: invitationDance || onDanceFloor(player.x, player.y) ? 'dance'
-      : Math.abs(player.x - MILK_POOL.x) <= 305 && Math.abs(player.y - MILK_POOL.y) <= 165 ? 'pool' : null,
+    visibleZones: dialogue.isOpen() ? {} : musicVisibility,
     intervention: invitationDance ? 'dance' : eliasScene?.conversation?.baronKarma ? 'baron'
       : eliasApproaching || eliasDeparture || eliasScene ? 'elias'
       : linConfrontation || linKindness?.approaching ? 'lin-waitress'

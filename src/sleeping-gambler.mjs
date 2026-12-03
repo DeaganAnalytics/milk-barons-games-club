@@ -29,7 +29,7 @@ export function sleepingGamblerDialogue(gambler) {
   const reply = (label, next) => ({label, next, playerMood: 'attentive'});
   if (!gambler.hasTokens) return {
     text: 'The man is fast asleep.', speaker: 'Narrator', mood: 'asleep',
-    mustContinue: true, replies: [reply('Leave him alone', null)]
+    mustContinue: true, replies: [{...reply('Leave him alone', null), conversationExit: true}]
   };
   const awake = (text, replies, action, mood = 'awake') => ({
     text, mood, replies, action, mustContinue: replies.length > 0
@@ -46,7 +46,7 @@ export function sleepingGamblerDialogue(gambler) {
         ], undefined, 'dismayed'))
       ])),
       reply('Steal the tokens', {exitAction: 'stealSleepingGamblerTokens'}),
-      reply('Leave him alone', null)
+      {...reply('Leave him alone', null), conversationExit: true}
     ]
   };
 }

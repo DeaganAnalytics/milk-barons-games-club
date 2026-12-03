@@ -285,7 +285,7 @@ function drawBartender(ctx, sprite, elapsed) {
   ctx.drawImage(sprite, x, sill - bustHeight, width * 82 / 384, bustHeight);
 }
 
-export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, hasLinLeft = () => false, onJadeCowGuardHeard = () => {}) {
+export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, hasLinLeft = () => false, onJadeCowGuardHeard = () => {}, onMusicVisibility = () => {}) {
   let seenCowGuard = false;
   const danceGuardIndex = dancers.findIndex(dancer => dancer.id === 'guard');
   const ctx = canvas.getContext('2d');
@@ -367,6 +367,7 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
       && DANCE_FLOOR.x + 235 > cameraX && DANCE_FLOOR.x - 235 < cameraX + ROOM_WIDTH;
     const poolVisible = isReady(poolArt) && MILK_POOL.x + 239 > cameraX && MILK_POOL.x - 297 < cameraX + ROOM_WIDTH
       && MILK_POOL.y + 64 > cameraY && MILK_POOL.y - 202 < cameraY + ROOM_HEIGHT;
+    onMusicVisibility({dance: Boolean(danceVisible), pool: Boolean(poolVisible)});
     const rangeVisible = PRACTICE_RANGE.west <= cameraX + ROOM_WIDTH && PRACTICE_RANGE.east >= cameraX
       && PRACTICE_RANGE.north - 48 <= cameraY + ROOM_HEIGHT && PRACTICE_RANGE.south >= cameraY;
     if (onCowGuardSeen && !seenCowGuard) {

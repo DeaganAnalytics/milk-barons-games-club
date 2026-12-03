@@ -2081,6 +2081,7 @@ test('the sleeping gambler allows exactly one token choice and only waking plays
     assert.equal(opening.mood, 'asleep');
     assert.equal(opening.replies[2].next, null);
     assert.equal(sleepingGamblerDialogue(man).replies.length, 3);
+    assert.equal(opening.replies.find(reply => reply.label === 'Leave him alone').conversationExit, true);
     assert.equal(opening.replies[0].next.mood, 'awake');
     assert.equal(opening.replies[1].next.exitAction, 'stealSleepingGamblerTokens');
     assert.equal(man.takeTokens(wake, 10), true);
@@ -2091,6 +2092,7 @@ test('the sleeping gambler allows exactly one token choice and only waking plays
     assert.equal(man.pose(16).awake, false);
     assert.equal(man.pose(16).tokens, false);
     assert.equal(sleepingGamblerDialogue(man).text, 'The man is fast asleep.');
+    assert.equal(sleepingGamblerDialogue(man).replies[0].conversationExit, true);
   }
 });
 

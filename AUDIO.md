@@ -17,8 +17,8 @@ runtime dependency is required; root and `/dev/` work on static GitHub Pages.
 | Exploration, >=176 tokens | The Cream of Society V2 | 140 |
 | Exploration, 25–49 tokens | Skimming the Bottom | 112 |
 | Exploration, <25 tokens | Udder Desperation V2 | 104 |
-| Inside the milk-pool neighbourhood | Skimmy Dipping | 132 |
-| On the actual dance floor or scripted invitation dance | Pasteurised Disco | 140 |
+| Milk pool artwork on screen continuously for more than 3 seconds | Skimmy Dipping | 132 |
+| Dance-floor artwork on screen continuously for more than 3 seconds, or scripted invitation dance | Pasteurised Disco | 140 |
 | Elias dialogue, initial welcome, approach, departure, fees/tax/other interventions | Outstanding Debts | 100 |
 | Baron dialogue and scripted karma audience | His Dairy Majesty | 120 |
 | Opening the talking pokie interaction through leaving its session | The House Always Wins | 148 |
@@ -41,9 +41,10 @@ Decisions where the original mapping did not name an exact branch:
 - Gambling music begins when Pip opens the talking pokie interaction, before
   selecting a bet, and lasts until the session closes. Walking past the machine
   does not trigger it. Losing or failing a wager does not change that session cue.
-- The pool zone uses the same +/-305 x +/-165 neighbourhood already used by
-  `visitedMilkPool`. The dance zone uses `onDanceFloor`; actual five-second
-  invitation dances are scripted overrides so environmental dwell cannot suppress them.
+- Pool and dance zones use actual rendered artwork visibility, including partial
+  visibility, after more than three continuous seconds. Leaving the screen resets
+  dwell; dialogue portraits do not count as the world being on screen. Actual
+  invitation dances remain immediate scripted overrides.
 - Professor, ordinary guests, swimmers, dancer conversations and DJ conversation
   have no additional character theme assigned; they retain the environmental or
   financial baseline unless a higher-priority event actually occurs. The off-duty
@@ -66,6 +67,12 @@ track out over two seconds, enter the next composition bar (wrapping 16 to 1),
 then fade in over two seconds. Title-to-gameplay starts Elias at zero. Melodies do
 not overlap. Gain ramps remain on the audio clock; media playback starts at zero
 gain and fades only after its `playing` event, avoiding a volume step after a stall.
+After a character conversation closes, its theme remains for four bars at that
+arrangement’s native BPM before an ordinary exploration/environment fade can
+begin. Current state is re-evaluated at expiry; new character encounters, active
+gambling, scripted interventions with another theme, title and game over override
+the hold immediately. Reopening dialogue restarts the hold on its next close.
+AudioContext time keeps holds and visibility dwell frozen while backgrounded.
 Interrupted transitions discard obsolete sources. Game over fades to silence over
 three bars. Native MP3 looping and gapless metadata are used, rather than JS loop
 restarts; precise decoder behaviour still requires physical Firefox Android listening.
