@@ -1,5 +1,6 @@
 import {SynthesisQueue} from './synthesis-queue.mjs';
-import {renderTrack, soundtrack} from './library.mjs';
+import {soundtrack} from './manifest.mjs';
+import {loadMediaTrack} from './media-track.mjs';
 import {NativeMusicPlayer} from './native-player.mjs';
 import {MusicDirector, musicTiming} from './music-state.mjs';
 
@@ -25,7 +26,7 @@ export function cleanPreferences(values) {
 export class GameAudio {
   constructor({contextFactory = createMusicContext,
     playerFactory = (context, destination, options) => new NativeMusicPlayer(context, destination, options),
-    renderer = renderTrack, storage, timing = {}, clock = () => performance.now() / 1000, onStatus = () => {}} = {}) {
+    renderer = loadMediaTrack, storage, timing = {}, clock = () => performance.now() / 1000, onStatus = () => {}} = {}) {
     Object.assign(this, {contextFactory, playerFactory, renderer, storage, clock, onStatus});
     this.preferences = readAudioPreferences(storage);
     this.state = {mode: 'title', coins: 100};
@@ -62,7 +63,9 @@ export class GameAudio {
   }
 
   prepare(id, {signal, priority = 0} = {}) {
-    if (this.cache.has(id)) return Promise.resolve(this.cache.get(id));
+    const cached = this.cache.get(id);
+    if (cached && (!cached.url || cached.media)) return Promise.resolve(cached);
+    if (cached) this.cache.delete(id);
     const existing = this.preloads.get(id);
     if (existing && !existing.controller.signal.aborted) {
       if (priority === 0) this.synthesis.promote(id);
@@ -94,7 +97,11 @@ export class GameAudio {
 
   remember(id, buffer) {
     this.cache.delete(id);
-    while (this.cache.size >= 2) this.cache.delete(this.cache.keys().next().value);
+    while (this.cache.size >= 2) {
+      const oldest = this.cache.keys().next().value;
+      this.cache.get(oldest)?.release?.();
+      this.cache.delete(oldest);
+    }
     this.cache.set(id, buffer);
   }
 
@@ -117,6 +124,7 @@ export class GameAudio {
       await this.initializing;
       if (!this.context || !this.player) return false;
       await resume;
+      this.player.setHidden(false);
       this.player.flush();
       this.player.armHandoff();
       this.error = null;
@@ -141,7 +149,11 @@ export class GameAudio {
       this.applyPreferences();
       await context.resume();
       if (this.disposed) { await context.close(); return; }
-      this.player = this.playerFactory(context, this.channels.music, {onActive: id => {
+      this.player = this.playerFactory(context, this.channels.music, {onError: () => {
+        this.scheduled = null;
+        this.error = 'Tap a control to retry music.';
+        this.notify();
+      }, onActive: id => {
         if (id === this.wanted?.id && this.wanted.priority >= 5) this.director.since = this.clock();
         this.notify();
       }});
@@ -186,6 +198,7 @@ export class GameAudio {
     this.pending = controller;
     try {
       let buffer = this.cache.get(cue.id);
+      if (buffer?.url && !buffer.media) { this.cache.delete(cue.id); buffer = null; }
       if (!buffer) {
         buffer = await this.prepare(cue.id, {signal: controller.signal});
         if (!buffer) throw new Error('Missing soundtrack arrangement');
@@ -230,7 +243,7 @@ export class GameAudio {
   async setHidden(hidden) {
     if (!this.context) return;
     try {
-      if (hidden) { this.player?.clearHandoff(); await this.context.suspend(); }
+      if (hidden) { this.player?.setHidden(true); this.player?.clearHandoff(); await this.context.suspend(); }
       else if (!this.preferences.muted) await this.unlock();
     } catch { this.error = 'Tap a control to resume audio.'; this.notify(); }
   }
@@ -258,6 +271,7 @@ export class GameAudio {
     for (const preload of this.preloads.values()) preload.controller.abort();
     this.preloads.clear();
     this.synthesis.dispose();
+    for (const track of this.cache.values()) track.release?.();
     this.cache.clear();
     this.player?.dispose();
     for (const channel of Object.values(this.channels ?? {})) channel.disconnect();

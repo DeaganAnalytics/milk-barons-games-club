@@ -1,7 +1,7 @@
 # Stage 1 soundtrack listening review
 
 This separate audition interface preserves the Stage 1 listening-review workflow.
-The repository now also integrates the approved soundtrack into gameplay; see
+Production now plays 64 kbps MP3s rendered offline from these compositions; see
 [adaptive audio documentation](../../AUDIO.md). No dialogue wording, artwork,
 relationship rules or fees were changed for the integration.
 
@@ -104,3 +104,7 @@ exploration only. All fifteen club arrangements share 16 bars of 4/4; title musi
 uses a separate 24-bar 3/4 composition. Exact Lin branch boundaries, gambling-active definitions and scripted-event
 priority mappings used by the game are documented in AUDIO.md.
 Game over is approved to fade to silence over a configurable few musical bars.
+
+## Production MP3 build
+
+Run `CHROMIUM_NO_SANDBOX=1 node dev/soundtrack/build-music.mjs` from the repository root. Requires the existing Node/browser development tools and FFmpeg with libmp3lame. This renders all 16 JavaScript compositions, verifies MP3 channels/bitrate/decoded length, and writes `assets/music/` with checksums. The six Web Audio tracks use fixed random percussion seed 42. Retain and edit the JavaScript sources, then regenerate assets; the game never synthesizes these tracks on the player’s device.

@@ -1,3 +1,4 @@
+import {createMediaVoice} from './media-track.mjs';
 // Playback is delegated to Web Audio's native source and gain nodes. No custom
 // sample processing, time stretching, pitch shifting or continuously running timer.
 export function nextBarOffset(position, from, to) {
@@ -9,10 +10,11 @@ export function nextBarOffset(position, from, to) {
 }
 
 export class NativeMusicPlayer {
-  constructor(context, destination, {onActive = () => {}, setTimer = (callback, delay) => setTimeout(callback, delay), clearTimer = timer => clearTimeout(timer)} = {}) {
+  constructor(context, destination, {onActive = () => {}, onError = () => {}, setTimer = (callback, delay) => setTimeout(callback, delay), clearTimer = timer => clearTimeout(timer)} = {}) {
     this.context = context;
     this.destination = destination;
     this.onActive = onActive;
+    this.onError = onError;
     this.setTimer = setTimer;
     this.clearTimer = clearTimer;
     this.active = null;
@@ -23,6 +25,7 @@ export class NativeMusicPlayer {
 
   position(voice = this.active, time = this.context.currentTime) {
     if (!voice) return 0;
+    if (voice.source.media) return (voice.source.media.currentTime + Math.max(0, time - this.context.currentTime)) % voice.buffer.duration;
     return (voice.offset + Math.max(0, time - voice.when)) % voice.buffer.duration;
   }
 
@@ -39,6 +42,7 @@ export class NativeMusicPlayer {
   }
 
   ramp(voice, target, when, duration) {
+    voice.retiring = target === 0;
     const value = this.level(voice, when);
     const param = voice.gain.gain;
     if (typeof param.cancelAndHoldAtTime === 'function') {
@@ -72,6 +76,8 @@ export class NativeMusicPlayer {
     if (previous) this.stop(previous);
     this.onActive(voice.id);
   }
+
+  setHidden(hidden) { for (const voice of this.voices) voice.source.setHidden?.(hidden); }
 
   clearHandoff() {
     if (this.timer !== null) this.clearTimer(this.timer);
@@ -113,7 +119,7 @@ export class NativeMusicPlayer {
     // Title -> gameplay is always a fresh start. Club -> club selects the
     // beginning of the NEXT bar after the outgoing bar at fade-out completion.
     const offset = nextBarOffset(from?.position ?? 0, from?.meta, meta);
-    const source = this.context.createBufferSource();
+    const source = buffer.url ? createMediaVoice(this.context, buffer, this.onError) : this.context.createBufferSource();
     const gain = this.context.createGain();
     source.buffer = buffer;
     source.loop = true;
@@ -122,9 +128,17 @@ export class NativeMusicPlayer {
     gain.connect(this.destination);
     gain.gain.setValueAtTime(0, now);
     gain.gain.setValueAtTime(0, when);
-    gain.gain.linearRampToValueAtTime(1, when + fadeIn);
+    if (!buffer.url) gain.gain.linearRampToValueAtTime(1, when + fadeIn);
     const voice = {id: meta.id, meta, buffer, source, gain, when, offset,
       fade: {from: 0, to: 1, start: when, end: when + fadeIn}};
+    if (buffer.url) {
+      voice.fade = {from:0,to:0,start:when,end:when};
+      source.onplaying = () => {
+        if (voice.startedPlaying || voice.retiring) return;
+        voice.startedPlaying = true;
+        this.ramp(voice, 1, this.context.currentTime, fadeIn);
+      };
+    }
     this.voices.add(voice);
     source.onended = () => {
       source.disconnect();
