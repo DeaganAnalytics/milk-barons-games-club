@@ -744,3 +744,7 @@ body.at-title { padding: 0; }
 #audio-settings input[type="checkbox"] { accent-color: #d9b775; }
 #audio-settings button { border: 1px solid #d9b775; background: #36533f; color: #f4edd9; border-radius: .5rem; padding: .6rem 1rem; font: inherit; cursor: pointer; }
 #audio-status { font-size: .85rem; }
+
+.title-version { margin: 0 0 1rem; color: #f3dfb4; font-size: 1rem; }
+#audio-settings .audio-unavailable { color: #a1a7a1; opacity: .65; }
+#audio-settings input:disabled { cursor: not-allowed; filter: grayscale(1); }

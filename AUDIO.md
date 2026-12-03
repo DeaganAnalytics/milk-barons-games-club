@@ -164,3 +164,5 @@ outstanding; desktop Chromium and mobile viewport tests do not substitute for it
 Remaining physical-device crackle cannot be conclusively diagnosed by offline
 rendering. These safeguards reduce render contention, device-buffer underrun risk
 and abrupt gain changes without filtering or changing approved music.
+
+Title entry attempts autoplay immediately and retries on any ordinary tap or keypress if browser policy blocks it. Music Settings is not required to start music. Ambience and sound-effect sliders are disabled placeholders for now; master and music controls remain active. The title and game heading show the PR version plus DEV for development builds; commit hashes remain in cache-busting URLs only.

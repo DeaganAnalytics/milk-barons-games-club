@@ -124,7 +124,7 @@ When instructions conflict, prioritise:
 
 ## Game version
 
-- Set the displayed game version to `v<PR number>` when preparing a pull request for `develop`. Update both the page title and the game heading in `index.html` once the PR number is known.
+- Set the displayed game version to `v<PR number>` when preparing a pull request for `develop`. Update the page title, title-menu version and game heading in `index.html` once the PR number is known.
 
 ## Established in-universe language conventions
 

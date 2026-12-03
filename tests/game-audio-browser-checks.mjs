@@ -7,7 +7,14 @@ export async function runGameAudioChecks({send,evaluate},entry){
   await send('Page.navigate',{url:new URL(path,entry).href});await wait("!!document.getElementById('music-settings')",'title missing');
   await evaluate("localStorage.removeItem('milk-barons-audio-v1')");
   await evaluate("(async()=>{globalThis.audioProbe=(await import('./src/audio/game-audio.mjs')).audio;return true;})()");
-  await click('music-settings');await wait("audioProbe.status.context==='running' && audioProbe.status.audible==='milk_baron_waltz_16bit'",'Title waltz did not start from a user gesture');
+  assert.equal(await evaluate("!!audioProbe.context"),true,'Title must attempt audio initialization before any interaction');
+  // A gesture anywhere on the title must unlock music without opening settings.
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'a',code:'KeyA',windowsVirtualKeyCode:65});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'a',code:'KeyA',windowsVirtualKeyCode:65});
+  await wait("audioProbe.status.context==='running' && audioProbe.status.audible==='milk_baron_waltz_16bit'",'Title waltz must start without Music Settings');
+  assert.equal(await evaluate("document.getElementById('audio-settings').open"),false);
+  assert.equal(await evaluate("!!audioProbe.context"),true,'Title initializes audio before settings are opened');
+  await click('music-settings');
   assert.equal(await evaluate("document.getElementById('audio-settings').open"),true);
   assert.equal(await evaluate("(()=>{const r=document.getElementById('audio-settings').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;})()"),true);
   await evaluate("(()=>{const a=audioProbe;globalThis.musicMeter=a.context.createAnalyser();a.channels.music.connect(musicMeter);return true;})()");

@@ -30,14 +30,13 @@ export function stageSite(source, destination, environment, revision) {
   }
   const file = join(destination, 'index.html');
   const html = readFileSync(file, 'utf8');
-  if (!html.includes('</h1>')) throw new Error('Cannot attach the revision to the game title');
-  const label = (environment === 'development' ? 'DEV BUILD · ' : '') + revision.slice(0, 10);
+  if (!html.includes('</h1>')) throw new Error('Cannot find the game title');
   // Aliases keep dynamically constructed imports and diagnostic imports on the
   // same singleton modules as the versioned entry graph. Worker imports above
   // are rewritten separately because import maps do not apply inside workers.
   const map = `<script type="importmap">${JSON.stringify({imports})}</script>\n`;
   writeFileSync(file, html
-    .replace('</h1>', ` <small class="game-version" title="${revision}">${label}</small></h1>`)
+    .replace(/(class="[^"]*\bgame-version\b[^"]*">)(v\d+)/g, (_, prefix, version) => prefix + version + (environment === 'development' ? ' DEV' : ''))
     .replace(/href=(["'])\.\/style\.css(?:\?[^"']*)?\1/, `href="./style.css?v=${revision}"`)
     .replace(/src=(["'])(\.\/src\/[^"'?]+\.(?:mjs|js))(?:\?[^"']*)?\1/g, (_, quote, path) => `src=${quote}${path}?v=${revision}${quote}`)
     .replace(/<script\b/, map + '<script'));
