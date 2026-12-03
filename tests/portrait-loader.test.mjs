@@ -37,3 +37,14 @@ test('failed portrait decodes can be retried on demand', async () => {
   await new Promise(resolve => request('portrait', 0, resolve));
   assert.equal(attempts, 2);
 });
+
+test('decoded portrait cache respects byte budget and retains the displayed image', async () => {
+  const loads=[];
+  const request=createPortraitLoader(async url=>{loads.push(url);return {naturalWidth:512,naturalHeight:512};},{maxBytes:2*1024*1024,maxEntries:2});
+  const load=(url,priority=1)=>new Promise(resolve=>request(url,priority,resolve));
+  await load('displayed',0);await setImmediate();
+  await load('old');await setImmediate();await load('new');await setImmediate();
+  request('urgent-preload',0);await setImmediate();
+  await load('displayed',0);assert.equal(loads.filter(url=>url==='displayed').length,1,'high-priority prewarming must not unpin the displayed image');
+  await load('old');assert.equal(loads.filter(url=>url==='old').length,2,'evicted artwork must reload on demand');
+});

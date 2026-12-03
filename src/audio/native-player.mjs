@@ -148,6 +148,19 @@ export class NativeMusicPlayer {
     return {id: meta.id, when, offset, fadeOut: this.active ? fadeOut : 0, fadeIn, restarted: true};
   }
 
+  async silenceForLoading() {
+    this.cancelTransition();
+    const voice = this.active;
+    if (!voice) return;
+    if (this.context.state !== 'running') { this.dispose(); return; }
+    const ended = voice.source.onended;
+    await new Promise(resolve => {
+      voice.source.onended = event => { ended?.(event); resolve(); };
+      this.ramp(voice, 0, this.context.currentTime, .25);
+      this.stop(voice, this.context.currentTime + .25);
+    });
+  }
+
   fadeOutBars(bars) {
     this.cancelTransition();
     const now = this.context.currentTime;

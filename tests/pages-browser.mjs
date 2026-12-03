@@ -310,7 +310,8 @@ try {
   const professorPortraits = await evaluate(`(async () => {
     const {createDialogue} = await import('./src/dialogue.mjs');
     const {professor} = await import('./src/professor.mjs');
-    const dialogue = createDialogue();
+    const {createPortraitLoader} = await import('./src/portrait-loader.mjs');
+    const dialogue = createDialogue(undefined, {portraitLoader: createPortraitLoader()});
     const portrait = document.getElementById('conversation-npc');
     const waitForPaint = ${waitForPortrait};
     const capture = async () => {
@@ -322,38 +323,32 @@ try {
     };
     const click = label => [...document.querySelectorAll('#conversation-replies button, #conversation-advance button')]
       .find(button => button.textContent === label).click();
-    dialogue.open(professor);
-    const firstThinking = await capture();
-    click('My name is Pip.');
+    // Delay before opening: lookahead now preloads all variants of each beat.
     const originalDecode = Image.prototype.decode;
-    let releaseSmirk;
+    let releaseSmirk, releaseCondescending, condescendingDecode;
     const smirkDelay = new Promise(resolve => { releaseSmirk = resolve; });
-    Image.prototype.decode = function () {
-      const decoded = originalDecode.call(this);
-      return this.src.endsWith('/professor/self-assured-smirk-alt.webp')
-        ? Promise.all([decoded, smirkDelay]) : decoded;
-    };
-    click("And what's your name?");
-    const firstSmirk = await capture();
-    click("That's quite a long name.");
-    const heldSmirk = portrait.dataset.paintedPortrait.endsWith('/professor/self-assured-smirk.webp')
-      && document.getElementById('conversation-line').textContent === 'Naturally. We can afford the additional syllables.';
-    releaseSmirk();
-    Image.prototype.decode = originalDecode;
-    const secondSmirk = await capture();
-    click('Can I just call you Professor?');
-    click('Continue →');
-    let releaseCondescending;
     const condescendingDelay = new Promise(resolve => { releaseCondescending = resolve; });
-    let condescendingDecode;
     Image.prototype.decode = function () {
       const decoded = originalDecode.call(this);
       if (this.src.endsWith('/professor/condescending-alt.webp')) {
         condescendingDecode = Promise.all([decoded, condescendingDelay]);
         return condescendingDecode;
       }
-      return decoded;
+      return this.src.endsWith('/professor/self-assured-smirk-alt.webp')
+        ? Promise.all([decoded, smirkDelay]) : decoded;
     };
+    dialogue.open(professor);
+    const firstThinking = await capture();
+    click('My name is Pip.');
+    click("And what's your name?");
+    const firstSmirk = await capture();
+    click("That's quite a long name.");
+    const heldSmirk = portrait.dataset.paintedPortrait.endsWith('/professor/self-assured-smirk.webp')
+      && document.getElementById('conversation-line').textContent === 'Naturally. We can afford the additional syllables.';
+    releaseSmirk();
+    const secondSmirk = await capture();
+    click('Can I just call you Professor?');
+    click('Continue →');
     click('Can I have some money?');
     click('Continue →');
     click('Continue →');

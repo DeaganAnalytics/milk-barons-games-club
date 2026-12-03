@@ -156,3 +156,32 @@ test('gambling music is selected on the greeting before a bet is placed',async()
  const {createPokieConversation}=await import('../src/pokie-dialogue.mjs');let wagers=0;const opening=createPokieConversation(()=>{wagers++;return null;})();
  assert.equal(wagers,0);assert.equal(resolveMusic({mode:'gameplay',zone:'pool',dialogue:{character:'talking-pokie',cue:opening.musicCue},gambling:opening.musicCue==='gambling'}).id,themes.gambling);
 });
+
+test('foreground and speculative music preparation share one render and failures can retry',async()=>{
+ const f=fakeAudio();let renders=0,finish;
+ const a=new GameAudio({...f,contextFactory:()=>f.context,renderer:()=>{renders++;return new Promise(resolve=>{finish=resolve;});}});
+ const first=a.prepare(themes.title),second=a.preload(themes.title);
+ assert.equal(renders,1);finish(buffer);await Promise.all([first,second]);assert.equal(renders,1);
+ await a.unlock();f.context.advance(1);a.player.flush();
+ await a.preload(themes.elias);assert.equal(renders,1,'audible playback must not launch speculative synthesis');
+ await a.dispose();
+ let attempts=0;const retry=new GameAudio({renderer:async()=>{if(++attempts===1)throw Error('failed');return buffer;}});
+ await retry.preload(themes.title);await retry.preload(themes.title);assert.equal(attempts,2);await retry.dispose();
+});
+
+test('opening preparation waits for title silence and never waits on blocked autoplay',async()=>{
+ const f=fakeAudio(),renders=[];const a=new GameAudio({...f,contextFactory:()=>f.context,renderer:async id=>{renders.push(id);return buffer;}});
+ await a.unlock();await new Promise(resolve=>setImmediate(resolve));
+ let silence; a.player.silenceForLoading=()=>new Promise(resolve=>{silence=resolve;});
+ const preparing=a.prepareOpening();await new Promise(resolve=>setImmediate(resolve));assert.ok(!renders.includes(themes.elias));
+ silence();await preparing;assert.ok(renders.includes(themes.elias));await a.dispose();
+ const blocked=new GameAudio();blocked.context={state:'suspended'};blocked.initializing=new Promise(()=>{});
+ await blocked.prepareOpening();blocked.context=null;await blocked.dispose();
+});
+
+test('loading silence fades and releases the title source before resolving',async()=>{
+ const f=fakeAudio(),p=player(f);await f.context.resume();activate(p,f);f.context.advance(4);
+ const voice=p.active;let done=false;const silence=p.silenceForLoading().then(()=>{done=true;});
+ assert.equal(done,false);near(voice.fade.to,0);near(voice.fade.end,4.25);
+ voice.source.onended();await silence;assert.equal(p.active,null);assert.equal(p.voices.size,0);assert.equal(done,true);p.dispose();
+});

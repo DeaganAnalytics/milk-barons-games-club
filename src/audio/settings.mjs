@@ -10,5 +10,5 @@ document.addEventListener('visibilitychange',()=>audio.setHidden(document.hidden
 window.addEventListener('pageshow',()=>{if(!document.hidden&&audio.context)audio.unlock();});
 window.addEventListener('pagehide',event=>{if(event.persisted)audio.setHidden(true);else audio.dispose();});
 // Idle prewarming does not open an audible AudioContext or bypass autoplay.
-const prewarm=async()=>{if(audio.state.mode==='title')await audio.preload('milk_baron_waltz_16bit');await audio.preload('outstanding_debts');};
+const prewarm=async()=>{if(audio.state.mode==='title'&&!document.getElementById('title-menu').hasAttribute('aria-busy'))await audio.preload('milk_baron_waltz_16bit');};
 if(globalThis.requestIdleCallback)requestIdleCallback(prewarm,{timeout:3000});else setTimeout(prewarm,500);
