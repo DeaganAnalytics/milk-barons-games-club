@@ -14,7 +14,9 @@ export function stageSite(source, destination, environment, revision) {
   const html = readFileSync(file, 'utf8');
   if (!html.includes('</h1>')) throw new Error('Cannot attach the revision to the game title');
   const label = (environment === 'development' ? 'DEV BUILD · ' : '') + revision.slice(0, 10);
-  writeFileSync(file, html.replace('</h1>', ` <small class="game-version" title="${revision}">${label}</small></h1>`));
+  writeFileSync(file, html
+    .replace('</h1>', ` <small class="game-version" title="${revision}">${label}</small></h1>`)
+    .replace(/href=(["'])\.\/style\.css(?:\?[^"']*)?\1/, `href="./style.css?v=${revision}"`));
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
