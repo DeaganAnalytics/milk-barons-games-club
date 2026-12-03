@@ -164,7 +164,7 @@ const reportPortraits = new Map(['guard-angry', 'guard-radio', 'guard-listening'
   [name, new URL('../assets/dialogue/' + name + '.webp', import.meta.url)]));
 const injuredMiloPortraits = new Map(['worried', 'sad', 'relieved', 'angry', 'defiant'].map(mood =>
   [mood, new URL('../assets/dialogue/milo-injured/' + mood + '.webp', import.meta.url)]));
-const requestPortrait = createPortraitLoader();
+const sharedPortraitLoader = createPortraitLoader();
 const portraitAtlas = new URL('../assets/dialogue/portraits.webp', import.meta.url);
 
 const pipePortraitMoods = [
@@ -313,7 +313,7 @@ function portraitArtworkKey(base, character, mood) {
   return base ? base.pathname.split('/assets/').at(-1) : 'atlas:' + character + '/' + mood;
 }
 
-export function createDialogue(baron, {onMusicState, onAction, tallies, placePokieWager, transactMysticMoney, sleepingGambler, baronStanding, baronDiscoveries, hasSeenCowGuard, hasKarmaChanged, hasPlayedMilkBalloon, isCommissionerSplattered, getStolenClothing, canReportMilo, canReportPillory, canReportPool, canReportPoolClothes, takeMiloInjury, hasDjAccess, hasSeenDjDairy, hasSeducedExecutive, hasReceivedLinGift, hasVisitedMilkPool, hasLinLeft, hasHeardJadeCowGuard, canDeliverDjGift} = {}) {
+export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, onMusicState, onAction, tallies, placePokieWager, transactMysticMoney, sleepingGambler, baronStanding, baronDiscoveries, hasSeenCowGuard, hasKarmaChanged, hasPlayedMilkBalloon, isCommissionerSplattered, getStolenClothing, canReportMilo, canReportPillory, canReportPool, canReportPoolClothes, takeMiloInjury, hasDjAccess, hasSeenDjDairy, hasSeducedExecutive, hasReceivedLinGift, hasVisitedMilkPool, hasLinLeft, hasHeardJadeCowGuard, canDeliverDjGift} = {}) {
 
   const panel = document.getElementById('conversation');
   panel.tabIndex = -1;
@@ -434,6 +434,7 @@ export function createDialogue(baron, {onMusicState, onAction, tallies, placePok
     return miloMenu(miloGreeting(miloWasInjured), slappedByBaron, injuryReply, miloWasInjured, hasSeenCowGuard?.());
   }
 
+  const requestPortrait = portraitLoader;
   const pipHistory = {};
   const artwork = createPortraitRotation();
 

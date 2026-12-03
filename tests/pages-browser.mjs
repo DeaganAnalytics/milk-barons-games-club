@@ -310,7 +310,8 @@ try {
   const professorPortraits = await evaluate(`(async () => {
     const {createDialogue} = await import('./src/dialogue.mjs');
     const {professor} = await import('./src/professor.mjs');
-    const dialogue = createDialogue();
+    const {createPortraitLoader} = await import('./src/portrait-loader.mjs');
+    const dialogue = createDialogue(undefined, {portraitLoader: createPortraitLoader()});
     const portrait = document.getElementById('conversation-npc');
     const waitForPaint = ${waitForPortrait};
     const capture = async () => {
