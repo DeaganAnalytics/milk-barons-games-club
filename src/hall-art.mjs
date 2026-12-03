@@ -15,7 +15,7 @@ export function loadHallArt() {
     return [name === floor ? 'floor' : name, image];
   }));
   art.centerRug = new Image();
-  art.centerRug.src = new URL('../assets/club.png', import.meta.url);
+  art.centerRug.src = new URL('../assets/hall/milk-token-rug.webp', import.meta.url);
   art.wingRug = new Image();
   art.wingRug.src = new URL('../assets/wing-rug.webp', import.meta.url);
   return art;
@@ -99,7 +99,8 @@ export function composeHall(art) {
 
   for (const rug of RUGS) {
     if (rug.x === HALL_CENTER.x && rug.y === HALL_CENTER.y) {
-      ctx.drawImage(art.centerRug, 274, 256, 143, 224, rug.x - 143 / 2, rug.y - 112, 143, 224);
+      // A 202-pixel circle occupies approximately the old 143 × 224 rug area.
+      ctx.drawImage(art.centerRug, rug.x - 101, rug.y - 101, 202, 202);
       continue;
     }
     ctx.save();
