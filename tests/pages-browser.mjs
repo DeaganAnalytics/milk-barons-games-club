@@ -20,6 +20,11 @@ try {
   await send('Network.enable');
   // Render the real encounter nodes through the same dialogue controller as gameplay.
   await send('Page.navigate', {url: entry.href});
+  await waitFor("document.readyState === 'complete' && document.getElementById('new-game')", 'Title menu did not load');
+  assert.equal(await evaluate("document.querySelector('main.shell').hidden && !document.getElementById('title-menu').hidden && document.getElementById('music-settings').disabled"), true);
+  const titleShot = await send('Page.captureScreenshot', {format: 'png'});
+  (await import('node:fs')).writeFileSync('/tmp/milk-title-preview.png', Buffer.from(titleShot.data, 'base64'));
+  await evaluate("document.getElementById('new-game').click()");
   await waitFor("document.readyState === 'complete' && document.getElementById('conversation')", 'Game did not load');
   assert.equal(await evaluate(`(async () => {
     const {createDialogue} = await import('./src/dialogue.mjs');
@@ -375,6 +380,8 @@ try {
     ['Why do you dress like that?', 'I find that a suitably ominous appearance encourages prompt repayment of outstanding debts, Master Pip.', 'self-assured-smirk', 'thinking']
   ]) {
     await send('Page.navigate', {url: entry.href});
+    await waitFor("document.readyState === 'complete' && document.getElementById('new-game')", 'Title menu did not load');
+    await evaluate("document.getElementById('new-game').click()");
     await waitFor("!document.getElementById('conversation')?.hidden && document.getElementById('conversation-title')?.textContent === 'Elias'", 'Elias welcome did not open');
     const click = async label => {
       assert.ok(await evaluate(`[...document.querySelectorAll('#conversation-replies button, #conversation-advance button')]
@@ -410,6 +417,8 @@ try {
       : {width: 1100, height: 900, deviceScaleFactor: 1, mobile: false});
     await send('Emulation.setTouchEmulationEnabled', {enabled: development});
     await send('Page.navigate', {url: url.href});
+    await waitFor("document.readyState === 'complete' && document.getElementById('new-game')", 'Title menu did not load');
+    await evaluate("document.getElementById('new-game').click()");
     await waitFor(`location.href === ${JSON.stringify(url.href)} && !document.getElementById('conversation')?.hidden
       && document.getElementById('conversation-title')?.textContent === 'Elias'`, 'Elias did not open at ' + url);
     assert.equal(await evaluate('document.querySelector("h1").textContent.includes("DEV BUILD")'), development);
@@ -479,6 +488,13 @@ try {
     assert.ok(await evaluate(`document.getElementById('conversation').hidden
       && !document.getElementById('coin-counter').hidden
       && document.activeElement.id === 'interact'`), 'Ending dialogue should restore the game and interaction focus');
+    await evaluate(`(async () => { const {health} = await import('./src/main.mjs'); health.change(-100); })()`);
+    await waitFor("!document.getElementById('game-over').hidden", 'Game over did not appear');
+    await evaluate("document.getElementById('restart-game').click()");
+    await waitFor("document.readyState === 'complete' && document.getElementById('title-menu').hidden && !document.querySelector('main.shell').hidden && document.getElementById('game-over').hidden", 'Restart did not start a fresh game');
+    await evaluate(`(async () => { const {health} = await import('./src/main.mjs'); health.change(-100); })()`);
+    await evaluate("document.getElementById('return-to-menu').click()");
+    await waitFor("document.readyState === 'complete' && !document.getElementById('title-menu').hidden && document.querySelector('main.shell').hidden", 'Return to Menu did not show the title');
     const failures = events.filter(({method, params}) => method === 'Runtime.exceptionThrown'
       || (method === 'Network.responseReceived' && /\/(assets|src)\//.test(params.response.url) && params.response.status >= 400));
     assert.deepEqual(failures, [], 'Runtime or asset errors for ' + url);

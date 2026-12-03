@@ -6,8 +6,20 @@
   <title>Milk Baron's Games Club — v121</title>
   <link rel="stylesheet" href="./style.css">
 </head>
-<body>
-  <main class="shell">
+<body class="at-title">
+  <section id="title-menu" class="title-menu" aria-labelledby="title-name">
+    <div class="title-art" role="img" aria-label="The Milk Baron welcomes Pip to his lavish club"></div>
+    <div class="title-menu-content">
+      <div class="title-crest" aria-hidden="true">♛</div>
+      <h2 id="title-name">Milk Baron's<br>Games Club</h2>
+      <div class="title-buttons">
+        <button id="new-game" type="button">New Game</button>
+        <button id="music-settings" type="button" disabled>Music Settings <small>Coming soon</small></button>
+      </div>
+      <p id="title-status" role="status"></p>
+    </div>
+  </section>
+  <main class="shell" hidden>
     <header>
       <h1>MILK BARON'S GAMES CLUB <span class="game-version">v121</span></h1>
     </header>
@@ -30,6 +42,7 @@
         <h2 id="end-title">Game Over</h2>
         <p id="end-message">You have displeased the Baron!</p>
         <button id="restart-game" type="button">Restart</button>
+        <button id="return-to-menu" type="button">Return to Menu</button>
       </div>
     </section>
     <section class="panel status-panel" aria-live="polite">
@@ -66,6 +79,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./src/main.mjs"></script>
+  <script type="module" src="./src/title-menu.mjs"></script>
 </body>
 </html>
