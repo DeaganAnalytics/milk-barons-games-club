@@ -1,3 +1,4 @@
+import {runGameAudioChecks} from './game-audio-browser-checks.mjs';
 import {installPipDialogueCheck} from './pip-dialogue-check.mjs';
 import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -21,7 +22,7 @@ try {
   // Render the real encounter nodes through the same dialogue controller as gameplay.
   await send('Page.navigate', {url: entry.href});
   await waitFor("document.readyState === 'complete' && document.getElementById('new-game')", 'Title menu did not load');
-  assert.equal(await evaluate("document.querySelector('main.shell').hidden && !document.getElementById('title-menu').hidden && document.getElementById('music-settings').disabled"), true);
+  assert.equal(await evaluate("document.querySelector('main.shell').hidden && !document.getElementById('title-menu').hidden && !document.getElementById('music-settings').disabled && document.getElementById('audio-settings') instanceof HTMLDialogElement"), true);
   const titleShot = await send('Page.captureScreenshot', {format: 'png'});
   (await import('node:fs')).writeFileSync('/tmp/milk-title-preview.png', Buffer.from(titleShot.data, 'base64'));
   await evaluate("document.getElementById('new-game').click()");
@@ -511,6 +512,7 @@ try {
     assert.deepEqual(failures, [], 'Runtime or asset errors for ' + url);
     console.log('Passed packaged game startup and dialogue input at ' + url);
   }
+  await runGameAudioChecks(browser, entry);
 } finally {
   browser.close();
 }

@@ -1,3 +1,4 @@
+import {audio} from './audio/game-audio.mjs';
 import {dancers} from './dancers.mjs';
 import {createInvitationDance, advanceInvitationDance} from './dance-invitation.mjs';
 import {divingBoard, divingBoardHint, divingBoardDeath, createDive, advanceDive} from './diving-board.mjs';
@@ -109,6 +110,7 @@ function endGame(title, message) {
   document.getElementById('end-title').textContent = title;
   document.getElementById('end-message').textContent = message;
   gameOver.hidden = false;
+  audio.update({mode: 'gameover'});
   restart.focus();
 }
 
@@ -247,6 +249,7 @@ let receivedLinGift = false;
 let compassionFineCollected = 0;
 
 const dialogue = createDialogue(baron, {
+  onMusicState: state => audio.update({dialogue: state, gambling: state?.cue === 'gambling'}),
   tallies,
   placePokieWager(stake, rollMultiplier) {
     if (pokieProfit.banned) return null;
@@ -703,7 +706,7 @@ function warnAtGuestGate() {
 
 
 const {readMovement, clearInput} = bindControls({
-  isPaused: () => Boolean(invitationDance || diveScene) || eliasApproaching || Boolean(eliasDeparture || eliasScene) || !gameOver.hidden || dialogue.isOpen() || Boolean(guestEscort || ropeWarning.scene || rangeFall),
+  isPaused: () => document.getElementById('audio-settings').open || Boolean(invitationDance || diveScene) || eliasApproaching || Boolean(eliasDeparture || eliasScene) || !gameOver.hidden || dialogue.isOpen() || Boolean(guestEscort || ropeWarning.scene || rangeFall),
   nudge: (dx, dy) => {
     if (invitationDance || diveScene || eliasApproaching || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
     if (dx < 0 && nearGuestGate(player) && ropeWarning.talks < 2) warnAtGuestGate();
@@ -714,6 +717,7 @@ const {readMovement, clearInput} = bindControls({
     }
   },
   interact: () => {
+    if (document.getElementById('audio-settings').open) return;
     if (dialogue.isOpen() || guestEscort || ropeWarning.scene) return;
     if (invitationDance || diveScene || eliasApproaching || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
     const nearbyGuests = interactionGuests();
@@ -738,6 +742,8 @@ const {readMovement, clearInput} = bindControls({
   }
 });
 
+document.addEventListener('audio-settings-open', clearInput);
+
 function checkPracticeRange(previous, previousTime) {
   if (!practiceRangeHit(previous, player, previousTime, elapsed)) return false;
   clearInput();
@@ -756,6 +762,15 @@ function frame(timestamp) {
   const dt = Math.min((timestamp - lastFrame) / 1000 || 0, 0.05);
   lastFrame = timestamp;
   if (!gameOver.hidden) return;
+  audio.update({mode: 'gameplay', coins: coinBalance.count,
+    zone: invitationDance || onDanceFloor(player.x, player.y) ? 'dance'
+      : Math.abs(player.x - MILK_POOL.x) <= 305 && Math.abs(player.y - MILK_POOL.y) <= 165 ? 'pool' : null,
+    intervention: invitationDance ? 'dance' : eliasScene?.conversation?.baronKarma ? 'baron'
+      : eliasApproaching || eliasDeparture || eliasScene ? 'elias'
+      : linConfrontation || linKindness?.approaching ? 'lin-waitress'
+      : guestEscort || ropeWarning.scene || diveScene || rangeFall ? 'guard' : brieCurdActions.musicIntervention(),
+    dialogue: dialogue.musicState(), gambling: dialogue.musicState()?.cue === 'gambling'});
+  if (document.getElementById('audio-settings').open) { requestAnimationFrame(frame); return; }
   if (invitationDance) {
     invitationElapsed += dt;
     const finished = advanceInvitationDance(invitationDance, dt);

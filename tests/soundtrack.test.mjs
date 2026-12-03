@@ -26,8 +26,8 @@ test('audition playback preserves paused position, loops, stops and cleans sourc
  const sources=[],context={currentTime:0,destination:{},async resume(){},async close(){this.closed=true;},createGain(){return {connect(){},disconnect(){},gain:{value:0,setTargetAtTime(v){this.value=v;}}};},createBufferSource(){const s={connect(){},disconnect(){this.disconnected=true;},start(t,offset){this.offset=offset;},stop(){this.stopped=true;}};sources.push(s);return s;}};
  const p=new AuditionPlayer(context);await p.play({duration:32},30);context.currentTime=5;assert.equal(p.position,3);p.pause();assert.equal(p.position,3);assert.ok(sources[0].stopped);await p.play();assert.equal(sources[1].offset,3);context.currentTime=7;p.setLoop(false);p.setVolume(.2);assert.equal(p.gain.gain.value,.2);assert.throws(()=>p.setVolume(NaN));p.stop();assert.equal(p.position,0);await p.dispose();assert.ok(context.closed);
 });
-test('audition stays out of shipped Pages bundle and game does not import audio yet',()=>{
- assert.ok(!readFileSync(new URL('../scripts/stage-site.mjs',import.meta.url),'utf8').includes("'dev'"));for(const path of ['../index.html','../src/main.mjs','../src/title-menu.mjs'])assert.ok(!readFileSync(new URL(path,import.meta.url),'utf8').includes('audio/library'));
+test('audition references stay out of shipped Pages bundle while the game imports optional audio',()=>{
+ assert.ok(!readFileSync(new URL('../scripts/stage-site.mjs',import.meta.url),'utf8').includes("'dev'"));for(const path of ['../src/main.mjs','../src/title-menu.mjs'])assert.ok(readFileSync(new URL(path,import.meta.url),'utf8').includes('audio/game-audio'));assert.ok(!readFileSync(new URL('../index.html',import.meta.url),'utf8').includes('.mp3'));
 });
 
 test('manual audition switches preserve club composition fraction and reset waltz',async()=>{

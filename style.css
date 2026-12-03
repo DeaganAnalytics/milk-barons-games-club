@@ -735,3 +735,13 @@ body.at-title { padding: 0; }
   .title-buttons button { min-height: 44px; padding: 8px 16px; }
   #title-status { margin: 8px 0 0; }
 }
+
+/* Audio controls remain usable on small Firefox Android viewports. */
+#audio-settings { box-sizing: border-box; width: min(92vw, 30rem); max-height: 90dvh; overflow: auto; color: #f4edd9; background: #243c2c; border: 3px solid #637e65; border-radius: 1rem; padding: 1.25rem; }
+#audio-settings::backdrop { background: #07120cbb; }
+#audio-settings label { display: block; margin: 1rem 0; }
+#audio-settings input[type="range"] { display: block; width: 100%; margin-top: .5rem; accent-color: #d9b775; }
+#audio-settings input[type="checkbox"] { accent-color: #d9b775; }
+#audio-settings button, #game-music-settings { border: 1px solid #d9b775; background: #36533f; color: #f4edd9; border-radius: .5rem; padding: .6rem 1rem; font: inherit; cursor: pointer; }
+#game-music-settings { margin: 0 0 .6rem; font-size: .8rem; }
+#audio-status { font-size: .85rem; }

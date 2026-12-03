@@ -21,8 +21,8 @@ export async function renderTrack(id,{signal,OfflineContext=globalThis.OfflineAu
   const buffer=context.createBuffer(result.channels.length,result.channels[0].length,result.sampleRate);result.channels.forEach((c,i)=>buffer.copyToChannel(c,i));return buffer;
  }finally{signal?.removeEventListener('abort',abort);worker.terminate();}
 }
-// Stage 1 audition playback only. Adaptive transport and game integration are
-// deliberately deferred until the converted arrangements receive listening approval.
+// The development audition player is independent of the adaptive game engine.
+// Production playback uses engine.mjs and the shared transport/worklet mixer.
 export class AuditionPlayer{
  constructor(context){this.context=context;this.gain=context.createGain();this.gain.connect(context.destination);this.gain.gain.value=.5;this.source=null;this.buffer=null;this.offset=0;this.started=0;this.loop=true;this.serial=0;}
  get position(){if(!this.buffer)return 0;const p=this.offset+(this.source?Math.max(0,this.context.currentTime-this.started):0);return this.loop?p%this.buffer.duration:Math.min(p,this.buffer.duration);}

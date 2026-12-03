@@ -1,8 +1,9 @@
 # Stage 1 soundtrack listening review
 
-Stage 1 only. This branch does not connect music to gameplay or modify dialogue,
-artwork, relationship flags, fees, movement, title-menu settings or game-over logic.
-Stage 2 (adaptive transport) and Stage 3 (gameplay integration) require listening approval.
+This separate audition interface preserves the Stage 1 listening-review workflow.
+The repository now also integrates the approved soundtrack into gameplay; see
+[adaptive audio documentation](../../AUDIO.md). No dialogue wording, artwork,
+relationship rules or fees were changed for the integration.
 
 ## Audition
 
@@ -57,7 +58,7 @@ so its RMS errors are not a measure of arrangement changes. Correlations exceed
 to browser differences and their original `Math.random()` noise: in this run
 Disco correlation is approximately 0.944, comparable to the supplied recovery
 report. No replacement music, generic instrument substitution or recorded-audio
-fallback is used. Manual listening approval is outstanding; no subjective listening
+fallback is used. The user approved proceeding with gameplay integration; no subjective listening
 verification or physical Firefox Android testing is claimed.
 
 ## Verification commands
@@ -94,14 +95,12 @@ On this Cloud desktop: Node ports render in roughly 0.6–2.5 seconds per full l
 Chromium original recipes render in roughly 1–2 seconds. Mobile hardware may be
 slower. A stereo 44100 Hz loop needs about 9–13 MB of decoded PCM; Float64 synthesis
 and temporary instrument buffers add transient memory. Two decoded loops are
-cached; all sixteen are never retained by the audition UI. Production scheduling,
-prewarming, transitions and memory strategy remain Stage 2 work. Simply changing
+cached; all sixteen are never retained by the audition UI. Production scheduling, prewarming, transitions and memory strategy are documented in AUDIO.md. Simply changing
 AudioBuffer playbackRate would change pitch and is **not** an acceptable tempo engine.
 
 Approved BPMs, meters, bar counts and triggers agree with the supplied manifest.
 The future financial thresholds are <25, 25–49, 50–175, and >=176; they affect
 exploration only. All fifteen club arrangements share 16 bars of 4/4; title music
-uses a separate 24-bar 3/4 composition. Proposed exact Lin branch boundaries,
-gambling-active definitions and scripted-event priority mappings must be reviewed
-against game state before integration. No new interpretation has been implemented.
+uses a separate 24-bar 3/4 composition. Exact Lin branch boundaries, gambling-active definitions and scripted-event
+priority mappings used by the game are documented in AUDIO.md.
 Game over is approved to fade to silence over a configurable few musical bars.

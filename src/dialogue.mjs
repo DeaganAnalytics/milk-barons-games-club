@@ -1,3 +1,4 @@
+import {audio} from './audio/game-audio.mjs';
 import {divingBoardDialogue} from './diving-board.mjs';
 import {createPortraitLoader} from './portrait-loader.mjs';
 import {facialPortraitAlternates} from './portrait-alternates.mjs';
@@ -312,7 +313,7 @@ function portraitArtworkKey(base, character, mood) {
   return base ? base.pathname.split('/assets/').at(-1) : 'atlas:' + character + '/' + mood;
 }
 
-export function createDialogue(baron, {onAction, tallies, placePokieWager, transactMysticMoney, sleepingGambler, baronStanding, baronDiscoveries, hasSeenCowGuard, hasKarmaChanged, hasPlayedMilkBalloon, isCommissionerSplattered, getStolenClothing, canReportMilo, canReportPillory, canReportPool, canReportPoolClothes, takeMiloInjury, hasDjAccess, hasSeenDjDairy, hasSeducedExecutive, hasReceivedLinGift, hasVisitedMilkPool, hasLinLeft, hasHeardJadeCowGuard, canDeliverDjGift} = {}) {
+export function createDialogue(baron, {onMusicState, onAction, tallies, placePokieWager, transactMysticMoney, sleepingGambler, baronStanding, baronDiscoveries, hasSeenCowGuard, hasKarmaChanged, hasPlayedMilkBalloon, isCommissionerSplattered, getStolenClothing, canReportMilo, canReportPillory, canReportPool, canReportPoolClothes, takeMiloInjury, hasDjAccess, hasSeenDjDairy, hasSeducedExecutive, hasReceivedLinGift, hasVisitedMilkPool, hasLinLeft, hasHeardJadeCowGuard, canDeliverDjGift} = {}) {
 
   const panel = document.getElementById('conversation');
   panel.tabIndex = -1;
@@ -332,6 +333,9 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
   const playerPortrait = document.getElementById('conversation-player');
   const playerArt = playerPortrait.querySelector('canvas');
   const npcPortrait = document.getElementById('conversation-npc');
+  let musicState = null;
+  let musicCue = null;
+  let musicScripted = false;
   let greetingIndex = 0;
   let bartenderGreetingIndex = 0;
   let metDancingBaron = false;
@@ -625,6 +629,8 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     const finishedAction = action ?? (activeTarget?.postEscort ? 'secureGuests' : null);
     const finishedTarget = activeTarget;
     activeTarget = null;
+    musicState = null;
+    onMusicState?.(null);
     action = null;
     if (runAction && finishedAction) finishAction(finishedAction, finishedTarget);
   }
@@ -655,6 +661,10 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
   }
 
   function show(node, character, playerMood, withoutMilk, pipSelected = false) {
+    if (node.musicCue !== undefined) musicCue = node.musicCue;
+    const musicCharacter = node.character ?? ((node.speaker === 'Pip' || !node.text) ? musicState?.character ?? character : character);
+    musicState = {character: musicCharacter, cue: musicCue, scripted: musicScripted || musicCharacter !== activeTarget?.id};
+    onMusicState?.(musicState);
     if (node.speaker === 'Pip' && node.text) {
       const line = node;
       node = {text: '', mood: line.mood, playerMood: line.playerMood, mustContinue: true,
@@ -748,6 +758,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
       };
       brieTopic = politicalDispositions.communist ? brieCurdTopic(true, node, state)
         : brieBoyfriendTopic.option(false, returningToBrie, state);
+      if (brieTopic && !politicalDispositions.communist) brieTopic = {...brieTopic, musicCue: 'flirt'};
     }
     const mysticSingle = character === milkMysticId && node.linDepartureMenu
       && !usedMysticSingle && finishedBrieBoyfriend && finishedGenevieveSingle
@@ -791,6 +802,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
       button.textContent = isContinue ? 'Continue →' : pipLine && reply.label === 'Continue' ? pipLine.text : reply.label;
       if (isExit({...reply, label: button.textContent})) button.classList.add('conversation-exit');
       button.addEventListener('click', () => {
+        if (reply.musicCue !== undefined) musicCue = reply.musicCue;
         if (cowGuardQuestions.has(reply.label)) {
           askedAboutCowGuards.add(activeTarget?.guard ?? (activeTarget?.practiceGuard ? activeTarget.x + ',' + activeTarget.y : character));
         }
@@ -840,8 +852,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     if (node.enterAction) finishAction(node.enterAction, activeTarget);
     if (node.advanceTo) {
       if (node.mood === 'toward') {
-        const buzz = new Audio(new URL('../assets/dialogue/security-camera-buzz.wav', import.meta.url));
-        buzz.play().catch(() => {});
+        audio.playEffect(new URL('../assets/dialogue/security-camera-buzz.wav', import.meta.url));
       }
       autoClose = setTimeout(() => show(node.advanceTo, character, playerMood, withoutMilk), 900);
     } else if (node.fadeTo) {
@@ -925,6 +936,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     spokeToDjDairy ||= target.id === djTarget.id;
     pipHistory.mood = null;
     activeTarget = target;
+    musicCue = null;
     passThroughAvailableAtOpen = target.id === elias.id && eliasPassThroughAvailable(elias);
     spokeToProfessor ||= target.id === professor.id;
     pokieCounter.hidden = target.id !== pokieId;
@@ -995,6 +1007,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
       || target.welcome || target.pokieBan || target.pokieRefusal || target.tax || target.danceFee
       || target.baronKarma || target.executiveFraud || target.poolClothesThanks || target.pilloryThanks
       || target.postEscort || target.guestGate || target.summoned || target.withoutMilk;
+    musicScripted = Boolean(scripted && !target.withoutMilk);
     brieMenu = target.id === 'blonde-waitress' && !target.withoutMilk && !target.slotReaction && !target.brieMysticIntervention ? opening : null;
     returningToBrie = Boolean(brieMenu) && brieBoyfriendTopic.meet();
     departureMenu = !scripted && !opening.linBrieReferral && target.id !== skimId && target.id !== milkMysticId && target.id !== 'pipe'
@@ -1005,7 +1018,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     show(opening, target.id, (target.id === 'milo' && miloWasInjured) || target.summoned || target.guestGate || target.postEscort ? 'worried' : 'attentive', target.withoutMilk);
   }
 
-  return {open, preloadNearby, hasAskedPoolEntry: () => askedPoolEntry, linWillConfront: waiterOpening.willConfront, linRelationship: waiterOpening.relationship, linCanOfferKindness: waiterOpening.canOfferKindness, dismiss: () => close(false), isOpen: () => !panel.hidden};
+  return {open, preloadNearby, musicState: () => musicState, hasAskedPoolEntry: () => askedPoolEntry, linWillConfront: waiterOpening.willConfront, linRelationship: waiterOpening.relationship, linCanOfferKindness: waiterOpening.canOfferKindness, dismiss: () => close(false), isOpen: () => !panel.hidden};
 }
 
 // Read-only inventory for the asset checks and creative tools.

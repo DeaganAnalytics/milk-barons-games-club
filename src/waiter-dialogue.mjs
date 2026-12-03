@@ -196,7 +196,7 @@ export function createWaiterConversation(getCoins, askedAboutCowGuards = () => f
       if (nameAvailable) personal.push(exchange(isLin && linCold ? linColdNameLines : waiterNameLines[id],
         nameEnding, isLin ? 'worried' : 'thinking'));
       if (canAskGenevieveSingle && !genevieveSingleUsed) personal.push({
-        label: 'So... are you single?', playerMood: 'thinking', next: () => {
+        label: 'So... are you single?', playerMood: 'thinking', musicCue: 'flirt', next: () => {
           genevieveSingleUsed = true;
           return genevieveSingleDialogue();
         }
@@ -222,15 +222,15 @@ export function createWaiterConversation(getCoins, askedAboutCowGuards = () => f
             return menu();
           });
           const flirt = exchange(linCrushLines[linStage], [finishChat], 'worried', completeChat);
-          personal.push({...flirt, next: () => {
+          personal.push({...flirt, musicCue: linStage >= 3 ? 'lin-advanced' : 'lin-initial', next: () => {
             linFlirtingStarted = true;
             return flirt.next;
           }});
         } else {
           const delighted = {...say('Likewise!', [back]), speaker: 'Pip', playerMood: 'happy', direction: 'Pip looks visibly delighted.'};
-          personal.push(reply('Hello, Lin!', say('Hello, Pip. Lovely to see you again.', [
+          personal.push({...reply('Hello, Lin!', say('Hello, Pip. Lovely to see you again.', [
             reply('Continue', delighted)
-          ], undefined, 'pleased')));
+          ], undefined, 'pleased')), musicCue: 'lin-advanced'});
         }
       }
 
@@ -256,6 +256,7 @@ export function createWaiterConversation(getCoins, askedAboutCowGuards = () => f
         ...personal,
         {...reply("I'll leave you to it.", say(isLin && linCold ? 'Very well.' : 'Enjoy your evening, sir.')), conversationExit: true}
       ], undefined, index === 2 || index === 8 ? 'hurried' : 'welcoming');
+      currentMenu.musicCue = null;
       if (isLin) currentMenu.mysticVisibilityMenu = true;
       return currentMenu;
     }
