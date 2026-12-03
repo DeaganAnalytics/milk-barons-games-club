@@ -108,4 +108,3 @@ Game over is approved to fade to silence over a configurable few musical bars.
 ## Production MP3 build
 
 Run `CHROMIUM_NO_SANDBOX=1 node dev/soundtrack/build-music.mjs` from the repository root. Requires the existing Node/browser development tools and FFmpeg with libmp3lame. This renders all 16 JavaScript compositions, verifies MP3 channels/bitrate/decoded length, and writes `assets/music/` with checksums. The six Web Audio tracks use fixed random percussion seed 42. Retain and edit the JavaScript sources, then regenerate assets; the game never synthesizes these tracks on the player’s device.
-
