@@ -30,9 +30,16 @@ export async function runGameAudioChecks({send,evaluate},entry){
   assert.equal(await evaluate("audioProbe.status.desired"),'outstanding_debts');
   assert.equal(await evaluate('audioProbe.player.active.offset'),0,'Title to gameplay starts Elias from the beginning');
   assert.equal(await evaluate('audioProbe.player.active.source.playbackRate.value'),1,'Playback stays at original tempo');
+  assert.equal(await evaluate("audioProbe.player.active.source.media instanceof HTMLAudioElement && !(audioProbe.player.active.buffer instanceof AudioBuffer)"),true,'Music uses browser-managed media rather than full decoded track buffers');
   assert.equal(await evaluate('oldMusicVoice.fade.end <= audioProbe.player.active.when'),true,'Old melody fades out before the new one begins');
-  assert.equal(await evaluate("performance.getEntriesByType('resource').some(r=>/music-worklet|stretch\\.mjs|mixer\\.mjs/.test(r.name))"),false,'No realtime time-stretch modules are loaded');
+  assert.equal(await evaluate("performance.getEntriesByType('resource').some(r=>/music-worklet|stretch\\.mjs|mixer\\.mjs|pcm-worker|original-webaudio|\\/pcm\\.mjs/.test(r.name))"),false,'No realtime stretching or synthesis modules are loaded');
   assert.equal(await evaluate("document.getElementById('game-music-settings')"),null,'Audio controls are only available in the main menu');
+  await evaluate("audioProbe.setHidden(true)");
+  assert.equal(await evaluate("audioProbe.player.active.source.media.paused && audioProbe.context.state==='suspended'"),true,'Backgrounding pauses the media element and audio clock');
+  await evaluate("audioProbe.setHidden(false)");
+  await wait("!audioProbe.player.active.source.media.paused && audioProbe.context.state==='running'",'Media did not resume after backgrounding');
+  await evaluate("(()=>{const m=audioProbe.player.active.source.media;m.currentTime=m.duration-.12;return true;})()");
+  await wait("audioProbe.player.active.source.media.currentTime<1 && !audioProbe.player.active.source.media.paused",'Native MP3 loop did not wrap');
   await evaluate("(async()=>{const {coinBalance}=await import('./src/main.mjs');coinBalance.change(-100);return true;})()");
   await wait("!document.getElementById('game-over').hidden && audioProbe.scheduled?.id===null",'Game over must fade music to silence');
   const seconds=await evaluate('audioProbe.scheduled.fade');assert.ok(seconds>5&&seconds<10,'Fade must last a few bars');
@@ -59,5 +66,15 @@ export async function runGameAudioChecks({send,evaluate},entry){
   const dialogue=createDialogue(undefined,{placePokieWager:()=>{wagers++;return null;}});dialogue.open(openSlot);const selected=dialogue.musicState()?.cue==='gambling'&&wagers===0;dialogue.dismiss();return selected;
  })()`),true,'Opening gambling must select its music before any response is chosen');
  console.log('Passed rendered gain continuity and gambling-entry music checks');
+ const mediaChecks=await evaluate(`(async()=>{
+  const {loadMediaTrack,releaseMedia}=await import('./src/audio/media-track.mjs');
+  const {soundtrack}=await import('./src/audio/manifest.mjs');const rows=[];
+  for(const track of soundtrack){
+   const loaded=await loadMediaTrack(track.id);const media=loaded.media;
+   rows.push({id:track.id,ready:media.readyState>=3,duration:media.duration,rate:media.playbackRate});loaded.release();
+  }return rows;
+ })()`);
+ assert.equal(mediaChecks.length,16);for(const row of mediaChecks){assert.ok(row.ready,row.id);assert.ok(row.duration>25&&row.duration<39,row.id);assert.equal(row.rate,1);}
+ console.log('Passed all 16 pre-rendered media loads and cleanup');
 
 }
