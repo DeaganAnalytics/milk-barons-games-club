@@ -28,7 +28,11 @@ server_port=${TEST_HTTP_PORT:-18183}
 debug_port=${TEST_DEBUG_PORT:-19283}
 flags=()
 if [[ ${CHROMIUM_NO_SANDBOX:-0} == 1 ]]; then flags+=(--no-sandbox); fi
-python3 -m http.server "$server_port" --bind 127.0.0.1 --directory "${BROWSER_TEST_ROOT:-.}" >"$scratch/http.log" 2>&1 &
+if [[ -n ${BROWSER_TEST_SERVER:-} ]]; then
+  python3 "$BROWSER_TEST_SERVER" "$server_port" "${BROWSER_TEST_ROOT:-.}" >"$scratch/http.log" 2>&1 &
+else
+  python3 -m http.server "$server_port" --bind 127.0.0.1 --directory "${BROWSER_TEST_ROOT:-.}" >"$scratch/http.log" 2>&1 &
+fi
 server_pid=$!
 setsid "$browser" "${flags[@]}" --headless --disable-dev-shm-usage --remote-debugging-port="$debug_port" --user-data-dir="$scratch/chrome" about:blank >"$scratch/chrome.log" 2>&1 &
 chrome_pid=$!

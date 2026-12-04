@@ -23,10 +23,10 @@ import {staffFrame, staffIds} from './staff.mjs';
 import {speechBubbleLayout} from './speech-layout.mjs';
 import {TURN} from './directions.mjs';
 import {isBaronDancing, isOnscreen, speechOpacity} from './baron.mjs';
-import {DANCE_FLOOR, guestEnclosure, MILK_BAG_BASKET, MILK_FOUNTAIN, MILK_POOL, NORTH_EDGE, PILLORY, PILLORY_ATTENDANT, PRACTICE_RANGE, pipeHatch, professorFeet, ROOM_WIDTH, ROOM_HEIGHT, SLOT_STATIONS, WEST_EDGE} from './room.mjs';
+import {DANCE_FLOOR, HALL_PLANTS, HALL_PLANT_WIDTH, HALL_PLANT_HEIGHT, guestEnclosure, MILK_BAG_BASKET, MILK_FOUNTAIN, MILK_POOL, NORTH_EDGE, PILLORY, PILLORY_ATTENDANT, PRACTICE_RANGE, pipeHatch, professorFeet, ROOM_WIDTH, ROOM_HEIGHT, SLOT_STATIONS, WEST_EDGE} from './room.mjs';
 import {composeHall, loadHallArt} from './hall-art.mjs';
 
-function loadSprite(name, extension = "png") {
+function loadSpriteImage(name, extension = "png") {
   const image = new Image();
   image.src = new URL('../assets/' + name + '.' + extension, import.meta.url);
   return image;
@@ -285,7 +285,9 @@ function drawBartender(ctx, sprite, elapsed) {
   ctx.drawImage(sprite, x, sill - bustHeight, width * 82 / 384, bustHeight);
 }
 
-export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, hasLinLeft = () => false, onJadeCowGuardHeard = () => {}) {
+export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, hasLinLeft = () => false, onJadeCowGuardHeard = () => {}, onMusicVisibility = () => {}) {
+  const ownedImages = [];
+  const loadSprite = (...args) => { const image=loadSpriteImage(...args); ownedImages.push(image); return image; };
   let seenCowGuard = false;
   const danceGuardIndex = dancers.findIndex(dancer => dancer.id === 'guard');
   const ctx = canvas.getContext('2d');
@@ -313,6 +315,7 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
     {position: MILK_BAG_BASKET, width: 46, height: 50, depth: 10, art: loadSprite('hall/milk-bag-basket', 'webp')}
   ];
   const fountainArt = loadSprite('hall/milk-fountain', 'webp');
+  const plantArt = loadSprite('hall/potted-plant', 'webp');
   const poolArt = loadSprite('pool/milk-pool', 'webp');
   const lifeguardArt = loadSprite('pool/lifeguard', 'webp');
   const poolClothes = {
@@ -348,7 +351,7 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
   const mysticSpeech = createMilkMysticSpeech();
   const professorSpeech = createProfessorSpeech();
   let world;
-  return (player, baron, milo, guards, cameraX, cameraY, elapsed, staff = [], milkScene = null, chatter = null, guestEscort = null, ropeWarning = null, gateGuard = null, milkPool = idlePool, milkBalloon = null, attendantMilk = null, rangeFall = null) => {
+  const render = (player, baron, milo, guards, cameraX, cameraY, elapsed, staff = [], milkScene = null, chatter = null, guestEscort = null, ropeWarning = null, gateGuard = null, milkPool = idlePool, milkBalloon = null, attendantMilk = null, rangeFall = null) => {
     if (!isOnscreen(dancers.find(dancer => dancer.id === 'jade'), cameraX, cameraY)) onJadeCowGuardHeard(false);
     ctx.clearRect(0, 0, ROOM_WIDTH, ROOM_HEIGHT);
     if (world || hallImages.every(isReady)) {
@@ -367,6 +370,7 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
       && DANCE_FLOOR.x + 235 > cameraX && DANCE_FLOOR.x - 235 < cameraX + ROOM_WIDTH;
     const poolVisible = isReady(poolArt) && MILK_POOL.x + 239 > cameraX && MILK_POOL.x - 297 < cameraX + ROOM_WIDTH
       && MILK_POOL.y + 64 > cameraY && MILK_POOL.y - 202 < cameraY + ROOM_HEIGHT;
+    onMusicVisibility({dance: Boolean(danceVisible), pool: Boolean(poolVisible)});
     const rangeVisible = PRACTICE_RANGE.west <= cameraX + ROOM_WIDTH && PRACTICE_RANGE.east >= cameraX
       && PRACTICE_RANGE.north - 48 <= cameraY + ROOM_HEIGHT && PRACTICE_RANGE.south >= cameraY;
     if (onCowGuardSeen && !seenCowGuard) {
@@ -431,6 +435,14 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
       }},
       {depth: milo.y + 20, draw: () => drawMilo(ctx, miloSprite, milo, elapsed)}
     ];
+    if(isReady(plantArt))for(const plant of HALL_PLANTS){
+      if(plant.x+HALL_PLANT_WIDTH/2<cameraX||plant.x-HALL_PLANT_WIDTH/2>cameraX+ROOM_WIDTH
+        ||plant.y<cameraY||plant.y-HALL_PLANT_HEIGHT>cameraY+ROOM_HEIGHT)continue;
+      actors.push({depth:plant.y,draw:()=>{
+        ctx.fillStyle='#25202a40';ctx.beginPath();ctx.ellipse(plant.x,plant.y,15,3,0,0,TURN);ctx.fill();
+        ctx.drawImage(plantArt,plant.x-HALL_PLANT_WIDTH/2,plant.y-HALL_PLANT_HEIGHT,HALL_PLANT_WIDTH,HALL_PLANT_HEIGHT);
+      }});
+    }
     if (mystic && isReady(mysticSprite)) {
       actors.push({depth: mystic.y + 20, draw: () => {
         const lift = mystic.walking ? Math.abs(Math.sin(mystic.stride)) * 1.7 : 0;
@@ -694,4 +706,10 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
       speech.guest.x, speech.guest.y - 68, speech.guest.y, cameraX, cameraY);
     ctx.restore();
   };
+  render.dispose = () => {
+    if(world){world.width=0;world.height=0;world=null;}
+    for(const image of [...hallImages,...ownedImages])image.removeAttribute('src');
+    canvas.width=0;canvas.height=0;
+  };
+  return render;
 }

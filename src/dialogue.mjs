@@ -1,3 +1,8 @@
+import {mainEntrance, mainEntrancePortrait, createEntranceDialogue} from './main-entrance.mjs';
+import {createArtworkDialogue} from './artwork-dialogue.mjs';
+import {HALL_ARTWORKS, hallArtworkById} from './hall-artwork.mjs';
+import {createPlantDialogue} from './pot-plant-dialogue.mjs';
+import {audio} from './audio/game-audio.mjs';
 import {divingBoardDialogue} from './diving-board.mjs';
 import {createPortraitLoader} from './portrait-loader.mjs';
 import {facialPortraitAlternates} from './portrait-alternates.mjs';
@@ -163,7 +168,8 @@ const reportPortraits = new Map(['guard-angry', 'guard-radio', 'guard-listening'
   [name, new URL('../assets/dialogue/' + name + '.webp', import.meta.url)]));
 const injuredMiloPortraits = new Map(['worried', 'sad', 'relieved', 'angry', 'defiant'].map(mood =>
   [mood, new URL('../assets/dialogue/milo-injured/' + mood + '.webp', import.meta.url)]));
-const requestPortrait = createPortraitLoader();
+const sharedPortraitLoader = createPortraitLoader();
+export function disposeDialoguePortraits(){sharedPortraitLoader.dispose();}
 const portraitAtlas = new URL('../assets/dialogue/portraits.webp', import.meta.url);
 
 const pipePortraitMoods = [
@@ -176,6 +182,9 @@ const npcExpressions = new Map([
   [djTarget.id, djMoods],
   [milkMysticId, milkMysticMoods],
   ['pipe', pipePortraitMoods],
+  ['pot-plant', ['attentive']],
+  [mainEntrance.id, ['attentive']],
+  ...HALL_ARTWORKS.map(({id}) => [id, ['attentive']]),
   ...dancerTargets.map(({id}) => [id, dancerMoods]),
   ...partyGuests.map(({id}) => [id, ['attentive', 'annoyed']]),
   [skimId, ['attentive', 'distressed']],
@@ -266,6 +275,9 @@ const pipReactions = {
 const cameraPortrait = new URL('../assets/dialogue/security-camera.webp', import.meta.url);
 
 function standalonePortraitUrl(id, withoutMilk = false, mood, splattered = false, tousled = false) {
+  if (hallArtworkById.has(id)) return hallArtworkById.get(id).portrait;
+  if (id === mainEntrance.id) return mainEntrancePortrait;
+  if (id === 'pot-plant') return new URL('../assets/hall/potted-plant.webp', import.meta.url);
   if (id === 'diving-board') return new URL('../assets/dialogue/diving-board.webp', import.meta.url);
   if (id === 'pipe') return new URL('../assets/dialogue/pipe/' + (mood ?? 'attentive') + '.webp', import.meta.url);
   if (id === milkMysticId) return new URL('../assets/dialogue/milk-mystic/' + mood + '.webp', import.meta.url);
@@ -312,7 +324,7 @@ function portraitArtworkKey(base, character, mood) {
   return base ? base.pathname.split('/assets/').at(-1) : 'atlas:' + character + '/' + mood;
 }
 
-export function createDialogue(baron, {onAction, tallies, placePokieWager, transactMysticMoney, sleepingGambler, baronStanding, baronDiscoveries, hasSeenCowGuard, hasKarmaChanged, hasPlayedMilkBalloon, isCommissionerSplattered, getStolenClothing, canReportMilo, canReportPillory, canReportPool, canReportPoolClothes, takeMiloInjury, hasDjAccess, hasSeenDjDairy, hasSeducedExecutive, hasReceivedLinGift, hasVisitedMilkPool, hasLinLeft, hasHeardJadeCowGuard, canDeliverDjGift} = {}) {
+export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, onMusicState, onAction, tallies, placePokieWager, transactMysticMoney, sleepingGambler, baronStanding, baronDiscoveries, hasSeenCowGuard, hasKarmaChanged, hasPlayedMilkBalloon, isCommissionerSplattered, getStolenClothing, canReportMilo, canReportPillory, canReportPool, canReportPoolClothes, takeMiloInjury, hasDjAccess, hasSeenDjDairy, hasSeducedExecutive, hasReceivedLinGift, hasVisitedMilkPool, hasLinLeft, hasHeardJadeCowGuard, canDeliverDjGift} = {}) {
 
   const panel = document.getElementById('conversation');
   panel.tabIndex = -1;
@@ -332,6 +344,9 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
   const playerPortrait = document.getElementById('conversation-player');
   const playerArt = playerPortrait.querySelector('canvas');
   const npcPortrait = document.getElementById('conversation-npc');
+  let musicState = null;
+  let musicCue = null;
+  let musicScripted = false;
   let greetingIndex = 0;
   let bartenderGreetingIndex = 0;
   let metDancingBaron = false;
@@ -430,6 +445,10 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     return miloMenu(miloGreeting(miloWasInjured), slappedByBaron, injuryReply, miloWasInjured, hasSeenCowGuard?.());
   }
 
+  const entranceOpening = createEntranceDialogue({balance: () => baronStanding?.().coins ?? 100});
+  const artworkOpening = createArtworkDialogue({balance: () => baronStanding?.().coins ?? 100});
+  const plantOpening = createPlantDialogue({balance: () => baronStanding?.().coins ?? 100});
+  const requestPortrait = portraitLoader;
   const pipHistory = {};
   const artwork = createPortraitRotation();
 
@@ -455,7 +474,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     const variants = existing ?? (facial ? [new URL('../' + facial, import.meta.url)] : []);
     const variant = artwork.select(character, key, variants.length + 1, speaking, preview);
     const selected = variants[variant - 1] ?? base ?? portraitAtlas;
-    return {mood, url: selected.href, standalone: Boolean(base), injuredPortrait, reportPortrait};
+    return {mood, urls: [...new Set([base ?? portraitAtlas, ...variants].map(url => url.href))], url: selected.href, standalone: Boolean(base), injuredPortrait, reportPortrait};
   }
 
   function setPortrait(element, character, node, withoutMilk) {
@@ -498,13 +517,17 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
   }
 
   function preloadNext(node, character, withoutMilk, replies, priority = 1) {
+    // Optional declarative hints cover dynamic factories without executing them.
+    for (const mood of [...(node.preloadPortraits ?? []), ...replies.flatMap(reply => reply.preloadPortraits ?? [])]) {
+      for (const url of resolvePortrait(character, mood, withoutMilk, false, true).urls) requestPortrait(url, priority);
+    }
     const destinations = [node.advanceTo, node.fadeTo, ...replies.map(reply => reply.selectPipLine ?? reply.next)];
     for (let next of destinations) {
       // Preview authored destinations only. Dynamic replies can mutate dialogue or game state.
       if (next?.speaker === 'Pip') next = next.replies?.length === 1 ? next.replies[0].next : null;
       if (!next || typeof next !== 'object' || next.exitAction) continue;
-      const {url} = resolveNodePortrait(next, next.character ?? character, withoutMilk, true);
-      requestPortrait(url, priority);
+      const {urls} = resolveNodePortrait(next, next.character ?? character, withoutMilk, true);
+      for (const url of urls) requestPortrait(url, priority);
     }
   }
 
@@ -515,8 +538,8 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
         : !withoutMilk && extraPortraitMoods.get(target.id)?.includes('welcoming') ? 'welcoming'
           : npcExpressions.get(target.id)?.[0];
       if (!mood) return;
-      const {url} = resolvePortrait(target.id, mood, withoutMilk, false, true);
-      requestPortrait(url, priority);
+      const moods = [mood, ...(npcExpressions.get(target.id) ?? [])].filter((value, index, all) => all.indexOf(value) === index).slice(0, 3);
+      for (const expression of moods) for (const url of resolvePortrait(target.id, expression, withoutMilk, false, true).urls) requestPortrait(url, priority);
     }
     if (nearest) preload(nearest, 2);
     for (const target of visible) preload(target, 3);
@@ -625,6 +648,8 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     const finishedAction = action ?? (activeTarget?.postEscort ? 'secureGuests' : null);
     const finishedTarget = activeTarget;
     activeTarget = null;
+    musicState = null;
+    onMusicState?.(null);
     action = null;
     if (runAction && finishedAction) finishAction(finishedAction, finishedTarget);
   }
@@ -655,6 +680,10 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
   }
 
   function show(node, character, playerMood, withoutMilk, pipSelected = false) {
+    if (node.musicCue !== undefined) musicCue = node.musicCue;
+    const musicCharacter = node.character ?? ((node.speaker === 'Pip' || !node.text) ? musicState?.character ?? character : character);
+    musicState = {character: musicCharacter, cue: musicCue, scripted: musicScripted || musicCharacter !== activeTarget?.id};
+    onMusicState?.(musicState);
     if (node.speaker === 'Pip' && node.text) {
       const line = node;
       node = {text: '', mood: line.mood, playerMood: line.playerMood, mustContinue: true,
@@ -748,6 +777,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
       };
       brieTopic = politicalDispositions.communist ? brieCurdTopic(true, node, state)
         : brieBoyfriendTopic.option(false, returningToBrie, state);
+      if (brieTopic && !politicalDispositions.communist) brieTopic = {...brieTopic, musicCue: 'flirt'};
     }
     const mysticSingle = character === milkMysticId && node.linDepartureMenu
       && !usedMysticSingle && finishedBrieBoyfriend && finishedGenevieveSingle
@@ -789,8 +819,9 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = isContinue ? 'Continue →' : pipLine && reply.label === 'Continue' ? pipLine.text : reply.label;
-      if (reply.conversationExit) button.classList.add('conversation-exit');
+      if (isExit({...reply, label: button.textContent})) button.classList.add('conversation-exit');
       button.addEventListener('click', () => {
+        if (reply.musicCue !== undefined) musicCue = reply.musicCue;
         if (cowGuardQuestions.has(reply.label)) {
           askedAboutCowGuards.add(activeTarget?.guard ?? (activeTarget?.practiceGuard ? activeTarget.x + ',' + activeTarget.y : character));
         }
@@ -840,8 +871,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     if (node.enterAction) finishAction(node.enterAction, activeTarget);
     if (node.advanceTo) {
       if (node.mood === 'toward') {
-        const buzz = new Audio(new URL('../assets/dialogue/security-camera-buzz.wav', import.meta.url));
-        buzz.play().catch(() => {});
+        audio.playEffect(new URL('../assets/dialogue/security-camera-buzz.wav', import.meta.url));
       }
       autoClose = setTimeout(() => show(node.advanceTo, character, playerMood, withoutMilk), 900);
     } else if (node.fadeTo) {
@@ -925,6 +955,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     spokeToDjDairy ||= target.id === djTarget.id;
     pipHistory.mood = null;
     activeTarget = target;
+    musicCue = null;
     passThroughAvailableAtOpen = target.id === elias.id && eliasPassThroughAvailable(elias);
     spokeToProfessor ||= target.id === professor.id;
     pokieCounter.hidden = target.id !== pokieId;
@@ -934,7 +965,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     if (['lin-waitress', 'blonde-waitress', 'female-waiter'].includes(target.id)
         && !target.slotReaction && !target.brieMysticIntervention) spokenToMysticStaff.add(target.id);
     panel.classList.toggle('diving-board-conversation', target.id === 'diving-board');
-    const opening = target.id === 'diving-board' ? divingBoardDialogue : target.brieMysticIntervention ? brieMysticIntervention() : target.waiterTipBan ? waiterTippingIntervention() : target.linDepartureRegret ? {
+    const opening = target.id === mainEntrance.id ? entranceOpening(target) : hallArtworkById.has(target.id) ? artworkOpening(target) : target.id === 'pot-plant' ? plantOpening(target) : target.id === 'diving-board' ? divingBoardDialogue : target.brieMysticIntervention ? brieMysticIntervention() : target.waiterTipBan ? waiterTippingIntervention() : target.linDepartureRegret ? {
       text: 'Oh, milkin hell.', speaker: 'Pip', mood: 'hurt', playerMood: 'exasperated'
     } : target.linKindness ? linKindnessDialogue() : target.linAftermath ? {
       text: "Oh, I've really messed this up.", speaker: 'Pip', mood: 'attentive', playerMood: 'sad', mustContinue: true,
@@ -995,9 +1026,10 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
       || target.welcome || target.pokieBan || target.pokieRefusal || target.tax || target.danceFee
       || target.baronKarma || target.executiveFraud || target.poolClothesThanks || target.pilloryThanks
       || target.postEscort || target.guestGate || target.summoned || target.withoutMilk;
+    musicScripted = Boolean(scripted && !target.withoutMilk);
     brieMenu = target.id === 'blonde-waitress' && !target.withoutMilk && !target.slotReaction && !target.brieMysticIntervention ? opening : null;
     returningToBrie = Boolean(brieMenu) && brieBoyfriendTopic.meet();
-    departureMenu = !scripted && !opening.linBrieReferral && target.id !== skimId && target.id !== milkMysticId && target.id !== 'pipe'
+    departureMenu = !scripted && !opening.linBrieReferral && target.id !== skimId && target.id !== milkMysticId && target.id !== 'pipe' && target.id !== 'pot-plant' && target.id !== mainEntrance.id && !hallArtworkById.has(target.id)
       && !(target.id === 'baron' && isBaronDancing(baron)) ? opening : null;
     if (target.id === skimId) skimSpillFollowupPending = false;
     map.hidden = info.hidden = controls.hidden = true;
@@ -1005,7 +1037,7 @@ export function createDialogue(baron, {onAction, tallies, placePokieWager, trans
     show(opening, target.id, (target.id === 'milo' && miloWasInjured) || target.summoned || target.guestGate || target.postEscort ? 'worried' : 'attentive', target.withoutMilk);
   }
 
-  return {open, preloadNearby, hasAskedPoolEntry: () => askedPoolEntry, linWillConfront: waiterOpening.willConfront, linRelationship: waiterOpening.relationship, linCanOfferKindness: waiterOpening.canOfferKindness, dismiss: () => close(false), isOpen: () => !panel.hidden};
+  return {open, preloadNearby, musicState: () => musicState, hasAskedPoolEntry: () => askedPoolEntry, linWillConfront: waiterOpening.willConfront, linRelationship: waiterOpening.relationship, linCanOfferKindness: waiterOpening.canOfferKindness, dismiss: () => close(false), isOpen: () => !panel.hidden};
 }
 
 // Read-only inventory for the asset checks and creative tools.

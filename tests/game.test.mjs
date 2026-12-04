@@ -357,7 +357,7 @@ test('either guard triggers an escape in Milo’s square without triggering Baro
     assert.equal(updateMilo(milo, baron, 2, 0.05, guards), false);
     assert.equal(milo.fleeing, true);
     assert.ok(milo.x > startX);
-    assert.ok(milo.route[0].x > HALL_CENTER.x);
+    assert.equal(milo.route.at(-1).x, 1264, 'escape destination stays east while intermediate waypoints avoid the plants');
     assert.equal(baron.speech, null);
   }
 });
@@ -2081,6 +2081,7 @@ test('the sleeping gambler allows exactly one token choice and only waking plays
     assert.equal(opening.mood, 'asleep');
     assert.equal(opening.replies[2].next, null);
     assert.equal(sleepingGamblerDialogue(man).replies.length, 3);
+    assert.equal(opening.replies.find(reply => reply.label === 'Leave him alone').conversationExit, true);
     assert.equal(opening.replies[0].next.mood, 'awake');
     assert.equal(opening.replies[1].next.exitAction, 'stealSleepingGamblerTokens');
     assert.equal(man.takeTokens(wake, 10), true);
@@ -2091,6 +2092,7 @@ test('the sleeping gambler allows exactly one token choice and only waking plays
     assert.equal(man.pose(16).awake, false);
     assert.equal(man.pose(16).tokens, false);
     assert.equal(sleepingGamblerDialogue(man).text, 'The man is fast asleep.');
+    assert.equal(sleepingGamblerDialogue(man).replies[0].conversationExit, true);
   }
 });
 
@@ -2978,7 +2980,7 @@ test('all Elias introduction branches converge and the final questions have inde
   }
   for (const question of questions) assert.equal(question.consumeOnSelect, true);
   assert.deepEqual(questions.map(question => countPathsToMenu(question.next)),
-    [1, 1, 4, 1, 1, 1, 1, 12, 1, 1, 6]);
+    [1, 3, 4, 1, 1, 1, 1, 12, 1, 1, 6]);
   for (const exit of exits) {
     const closing = follow(exit.next);
     assert.equal(closing.action, 'finishEliasWelcome');

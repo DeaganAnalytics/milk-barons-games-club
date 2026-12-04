@@ -1,3 +1,4 @@
+import {runGameAudioChecks} from './game-audio-browser-checks.mjs';
 import {installPipDialogueCheck} from './pip-dialogue-check.mjs';
 import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -20,7 +21,25 @@ try {
   await send('Network.enable');
   // Render the real encounter nodes through the same dialogue controller as gameplay.
   await send('Page.navigate', {url: entry.href});
+  await waitFor("document.readyState === 'complete' && document.getElementById('new-game')", 'Title menu did not load');
+  assert.equal(await evaluate("document.querySelector('main.shell').hidden && !document.getElementById('title-menu').hidden && !document.getElementById('music-settings').disabled && document.getElementById('audio-settings') instanceof HTMLDialogElement"), true);
+  const titleShot = await send('Page.captureScreenshot', {format: 'png'});
+  (await import('node:fs')).writeFileSync('/tmp/milk-title-preview.png', Buffer.from(titleShot.data, 'base64'));
+  await evaluate("document.getElementById('new-game').click()");
   await waitFor("document.readyState === 'complete' && document.getElementById('conversation')", 'Game did not load');
+  assert.equal(await evaluate(`(async () => {
+    const {createDialogue} = await import('./src/dialogue.mjs');
+    const dialogue = createDialogue();
+    for (const guard of [{creamery: true, drunk: true}, {creamery: true}]) {
+      dialogue.open({id: 'guard', title: 'Bull Guard', guard});
+      const farewell = [...document.querySelectorAll('#conversation-replies button')]
+        .find(button => button.textContent === "I'll leave you to it.");
+      if (farewell && !farewell.classList.contains('conversation-exit')) return false;
+      if (guard.drunk && !farewell) return false;
+      dialogue.dismiss();
+    }
+    return true;
+  })()`), true);
   assert.equal(await evaluate(`(async () => {
     const {createDialogue} = await import('./src/dialogue.mjs');
     const dialogue = createDialogue();
@@ -57,6 +76,151 @@ try {
     }
     return true;
   })()`), true);
+  const plantsCheck = await evaluate(`(async () => {
+    const {createDialogue} = await import('./src/dialogue.mjs');
+    const {plantOutcomes} = await import('./src/pot-plant-dialogue.mjs');
+    const originalRandom = Math.random;
+    const choices = () => [...document.querySelectorAll('#conversation-replies button')];
+    const click = label => choices().find(b => b.textContent === label)?.click();
+    let actions = 0, roll = 0;
+    Math.random = () => roll;
+    const dialogue = createDialogue(undefined, {baronStanding: () => ({coins: 100}), onAction: (action, target) => {
+      if (action === 'searchPotPlant') {actions++; delete target.plantResult;}
+    }});
+    try {
+      let threshold = 0;
+      for (const [index, row] of plantOutcomes.entries()) {
+        roll = 0;
+        const target = {id: 'pot-plant', plantId: String(index), title: 'Pot Plant'};
+        dialogue.open(target);
+        if (choices().length !== 2 || !choices()[1].classList.contains('conversation-exit')) return false;
+        click('Leave it alone.');
+        if (dialogue.isOpen() || actions !== index) return false;
+        dialogue.open(target);
+        roll = (threshold + row[0] / 2) / 100;
+        threshold += row[0];
+        click('Try to pull it out.');
+        if (actions !== index + 1 || choices().length !== 1
+          || !document.getElementById('conversation-line').textContent.startsWith(row[1])
+          || !document.getElementById('conversation-close').hidden
+          || document.getElementById('conversation-title').textContent !== 'Pot Plant'
+          || document.getElementById('conversation-npc').dataset.portrait !== 'pot-plant'
+          || getComputedStyle(document.querySelector('.conversation-portraits figure')).display === 'none') return {stage: 'result', index, actions, choices: choices().map(b => b.textContent), text: document.getElementById('conversation-line').textContent};
+        const expectedMood = index === 15 ? 'thinking' : row[3];
+        if (!document.getElementById('conversation-player').dataset.expression.startsWith(expectedMood + ':')) return {stage: 'mood', index, expectedMood, actual: document.getElementById('conversation-player').dataset.expression};
+        choices()[0].click();
+        if (dialogue.isOpen() || actions !== index + 1) return false;
+        dialogue.open({...target});
+        if (choices().length !== 1 || choices()[0].textContent !== 'Moving on.'
+          || document.getElementById('conversation-line').textContent !== "You've already searched this pot plant.") return false;
+        click('Moving on.');
+      }
+      dialogue.open({id: 'pot-plant', plantId: 'portrait-check', title: 'Pot Plant'});
+      return true;
+    } finally {Math.random = originalRandom;}
+  })()`);
+  assert.equal(plantsCheck, true, 'plant outcomes, actions, exit buttons and Pip portraits');
+  await waitFor("document.getElementById('conversation-npc').dataset.paintedPortrait?.includes('/assets/hall/potted-plant.webp')", 'Shared plant portrait did not load');
+  await send('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
+  assert.equal(await evaluate(`(() => {
+    const figures = [...document.querySelectorAll('.conversation-portraits figure')];
+    return figures.length === 2 && figures.every(f => getComputedStyle(f).display !== 'none')
+      && figures[0].getBoundingClientRect().right <= figures[1].getBoundingClientRect().left + 1
+      && document.documentElement.scrollWidth <= 390;
+  })()`), true, 'plant keeps Pip and the plant side by side on mobile without horizontal overflow');
+  const plantShot = await send('Page.captureScreenshot', {format: 'png'});
+  (await import('node:fs')).writeFileSync('/tmp/milk-plant-mobile.png', Buffer.from(plantShot.data, 'base64'));
+  await send('Emulation.clearDeviceMetricsOverride');
+  const artworks = await evaluate("(async()=>{const {HALL_ARTWORKS}=await import('./src/hall-artwork.mjs');return HALL_ARTWORKS.map(({id,title,kind})=>({id,title,kind}));})()");
+  for (const mobile of [false, true]) {
+    await send('Emulation.setDeviceMetricsOverride', {width: mobile ? 390 : 1100, height: mobile ? 844 : 950, deviceScaleFactor: 1, mobile});
+    await evaluate(`(async()=>{
+      const {createDialogue}=await import('./src/dialogue.mjs');
+      window.artworkActions=0;
+      window.artworkInspection=createDialogue(undefined,{onAction:action=>{if(action==='searchArtwork')artworkActions++;}});
+    })()`);
+    for (const [index,artwork] of artworks.entries()) {
+      assert.equal(await evaluate(`(()=>{
+        artworkInspection.open(${JSON.stringify(artwork)});
+        const replies=[...document.querySelectorAll('#conversation-replies button')];
+        return document.getElementById('conversation-title').textContent===${JSON.stringify(artwork.title)}
+          && replies.length===2 && replies[0].textContent===${JSON.stringify(artwork.kind==='banner'?'Have a look behind it.':'Examine it more closely.')}
+          && replies[1].textContent==='Leave it alone.' && replies[1].classList.contains('conversation-exit')
+          && document.getElementById('conversation-close').hidden
+          && getComputedStyle(document.querySelector('.conversation-portraits figure')).display!=='none';
+      })()`),true,'Artwork opening: '+artwork.id);
+      await waitFor(`document.getElementById('conversation-npc').dataset.paintedPortrait?.includes('/assets/dialogue/artwork/${artwork.kind}.webp')`,'Shared artwork portrait did not load: '+artwork.id);
+      assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth"),true,'Artwork mobile overflow');
+      await evaluate("document.querySelectorAll('#conversation-replies button')[1].click()");
+      assert.equal(await evaluate(`(()=>{
+        artworkInspection.open(${JSON.stringify(artwork)});
+        document.querySelector('#conversation-replies button').click();
+        return artworkActions===${index+1} && document.querySelectorAll('#conversation-replies button').length===1
+          && document.getElementById('conversation-close').hidden && document.querySelectorAll('#conversation-advance button').length===0;
+      })()`),true,'Artwork search applies once and shows a single Pip response');
+      if(mobile){
+        const shot=await send('Page.captureScreenshot',{format:'png'});
+        (await import('node:fs')).writeFileSync('/tmp/milk-'+artwork.id+'-mobile.png',Buffer.from(shot.data,'base64'));
+      }
+      assert.equal(await evaluate(`(()=>{
+        document.querySelector('#conversation-replies button').click();
+        if(artworkInspection.isOpen())return false;
+        artworkInspection.open(${JSON.stringify(artwork)});
+        const response=document.querySelector('#conversation-replies button');
+        if(document.getElementById('conversation-line').textContent!==${JSON.stringify(artwork.kind==='banner'?"You've already looked behind this banner.":"You've already examined this tapestry.")}
+          ||response.textContent!=='Moving on.'||artworkActions!==${index+1})return false;
+        response.click();return !artworkInspection.isOpen();
+      })()`),true,'Searched artwork stays consumed');
+    }
+  }
+  await send('Emulation.clearDeviceMetricsOverride');
+  const entranceRows=await evaluate("(async()=>{const {entranceOutcomes}=await import('./src/main-entrance.mjs');return entranceOutcomes;})()");
+  for(const mobile of [false,true]){
+    await send('Emulation.setDeviceMetricsOverride',{width:mobile?390:1100,height:mobile?844:950,deviceScaleFactor:1,mobile});
+    let threshold=0;
+    for(const [index,row] of entranceRows.entries()){
+      const roll=(threshold+row[0]/2)/100;threshold+=row[0];
+      assert.equal(await evaluate(`(async()=>{
+        const {createDialogue}=await import('./src/dialogue.mjs'),{mainEntrance}=await import('./src/main-entrance.mjs');
+        const original=Math.random;let roll=0;Math.random=()=>roll;
+        try{
+          window.entranceActions=0;window.entranceTarget={...mainEntrance};
+          window.entranceInspection=createDialogue(undefined,{baronStanding:()=>({coins:100}),onAction:(action,target)=>{
+            if(action==='searchEntrance'){entranceActions++;window.entranceEffect={...target.entranceResult};delete target.entranceResult;}
+          }});
+          entranceInspection.open(entranceTarget);
+          const before=[...document.querySelectorAll('#conversation-replies button')];
+          if(before.length!==2||before[0].textContent!=='Try the door.'||before[1].textContent!=='Keep gambling.'||!before[1].classList.contains('conversation-exit'))return false;
+          before[1].click();if(entranceInspection.isOpen()||entranceActions!==0)return false;
+          entranceInspection.open(entranceTarget);roll=${roll};
+          document.querySelector('#conversation-replies button').click();
+          const replies=[...document.querySelectorAll('#conversation-replies button')];
+          return entranceActions===1 && document.getElementById('conversation-title').textContent==='Main Entrance'
+            && document.getElementById('conversation-line').textContent.startsWith(${JSON.stringify(row[1])})
+            && replies.length===1 && replies[0].textContent===${JSON.stringify(row[2])}
+            && document.getElementById('conversation-player').dataset.expression.startsWith(${JSON.stringify(row[3]+':')})
+            && document.getElementById('conversation-close').hidden && !document.querySelector('#conversation-advance button')
+            && getComputedStyle(document.querySelector('.conversation-portraits figure')).display!=='none'
+            && entranceEffect.coins===${row[4]??0} && entranceEffect.hearts===${row[5]??0};
+        }finally{Math.random=original;}
+      })()`),true,'Entrance outcome '+index);
+      await waitFor("document.getElementById('conversation-npc').dataset.paintedPortrait?.includes('/assets/dialogue/main-entrance.webp')",'Entrance portrait did not load');
+      assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth"),true,'Entrance horizontal overflow');
+      if(mobile&&index===6){
+        const shot=await send('Page.captureScreenshot',{format:'png'});
+        (await import('node:fs')).writeFileSync('/tmp/milk-main-entrance-mobile.png',Buffer.from(shot.data,'base64'));
+      }
+      assert.equal(await evaluate(`(()=>{
+        document.querySelector('#conversation-replies button').click();if(entranceInspection.isOpen()||entranceActions!==1)return false;
+        entranceInspection.open({...entranceTarget});
+        const replies=[...document.querySelectorAll('#conversation-replies button')];
+        if(document.getElementById('conversation-line').textContent!=='The door remains locked.'||replies.length!==1
+          ||replies[0].textContent!=='Back to gambling, then.'||!replies[0].classList.contains('conversation-exit')||entranceActions!==1)return false;
+        replies[0].click();return !entranceInspection.isOpen();
+      })()`),true,'Entrance remains consumed after outcome '+index);
+    }
+  }
+  await send('Emulation.clearDeviceMetricsOverride');
   const boardCheck = await evaluate(`(async () => {
     const {createDialogue} = await import('./src/dialogue.mjs');
     const dialogue = createDialogue();
@@ -291,7 +455,8 @@ try {
   const professorPortraits = await evaluate(`(async () => {
     const {createDialogue} = await import('./src/dialogue.mjs');
     const {professor} = await import('./src/professor.mjs');
-    const dialogue = createDialogue();
+    const {createPortraitLoader} = await import('./src/portrait-loader.mjs');
+    const dialogue = createDialogue(undefined, {portraitLoader: createPortraitLoader()});
     const portrait = document.getElementById('conversation-npc');
     const waitForPaint = ${waitForPortrait};
     const capture = async () => {
@@ -303,38 +468,32 @@ try {
     };
     const click = label => [...document.querySelectorAll('#conversation-replies button, #conversation-advance button')]
       .find(button => button.textContent === label).click();
-    dialogue.open(professor);
-    const firstThinking = await capture();
-    click('My name is Pip.');
+    // Delay before opening: lookahead now preloads all variants of each beat.
     const originalDecode = Image.prototype.decode;
-    let releaseSmirk;
+    let releaseSmirk, releaseCondescending, condescendingDecode;
     const smirkDelay = new Promise(resolve => { releaseSmirk = resolve; });
-    Image.prototype.decode = function () {
-      const decoded = originalDecode.call(this);
-      return this.src.endsWith('/professor/self-assured-smirk-alt.webp')
-        ? Promise.all([decoded, smirkDelay]) : decoded;
-    };
-    click("And what's your name?");
-    const firstSmirk = await capture();
-    click("That's quite a long name.");
-    const heldSmirk = portrait.dataset.paintedPortrait.endsWith('/professor/self-assured-smirk.webp')
-      && document.getElementById('conversation-line').textContent === 'Naturally. We can afford the additional syllables.';
-    releaseSmirk();
-    Image.prototype.decode = originalDecode;
-    const secondSmirk = await capture();
-    click('Can I just call you Professor?');
-    click('Continue →');
-    let releaseCondescending;
     const condescendingDelay = new Promise(resolve => { releaseCondescending = resolve; });
-    let condescendingDecode;
     Image.prototype.decode = function () {
       const decoded = originalDecode.call(this);
       if (this.src.endsWith('/professor/condescending-alt.webp')) {
         condescendingDecode = Promise.all([decoded, condescendingDelay]);
         return condescendingDecode;
       }
-      return decoded;
+      return this.src.endsWith('/professor/self-assured-smirk-alt.webp')
+        ? Promise.all([decoded, smirkDelay]) : decoded;
     };
+    dialogue.open(professor);
+    const firstThinking = await capture();
+    click('My name is Pip.');
+    click("And what's your name?");
+    const firstSmirk = await capture();
+    click("That's quite a long name.");
+    const heldSmirk = portrait.dataset.paintedPortrait.endsWith('/professor/self-assured-smirk.webp')
+      && document.getElementById('conversation-line').textContent === 'Naturally. We can afford the additional syllables.';
+    releaseSmirk();
+    const secondSmirk = await capture();
+    click('Can I just call you Professor?');
+    click('Continue →');
     click('Can I have some money?');
     click('Continue →');
     click('Continue →');
@@ -362,6 +521,8 @@ try {
     ['Why do you dress like that?', 'I find that a suitably ominous appearance encourages prompt repayment of outstanding debts, Master Pip.', 'self-assured-smirk', 'thinking']
   ]) {
     await send('Page.navigate', {url: entry.href});
+    await waitFor("document.readyState === 'complete' && document.getElementById('new-game')", 'Title menu did not load');
+    await evaluate("document.getElementById('new-game').click()");
     await waitFor("!document.getElementById('conversation')?.hidden && document.getElementById('conversation-title')?.textContent === 'Elias'", 'Elias welcome did not open');
     const click = async label => {
       assert.ok(await evaluate(`[...document.querySelectorAll('#conversation-replies button, #conversation-advance button')]
@@ -397,10 +558,25 @@ try {
       : {width: 1100, height: 900, deviceScaleFactor: 1, mobile: false});
     await send('Emulation.setTouchEmulationEnabled', {enabled: development});
     await send('Page.navigate', {url: url.href});
+    await waitFor("document.readyState === 'complete' && document.getElementById('new-game')", 'Title menu did not load');
+    assert.equal(await evaluate(`(() => {
+      const menu = document.getElementById('title-menu');
+      const art = document.querySelector('.title-art');
+      const button = document.getElementById('new-game');
+      const rect = button.getBoundingClientRect();
+      return getComputedStyle(menu).display === 'grid'
+        && getComputedStyle(art).backgroundImage.includes('club-welcome.webp')
+        && getComputedStyle(button).backgroundColor === 'rgb(217, 183, 117)'
+        && rect.width > 200 && rect.bottom <= innerHeight
+        && new URL(document.querySelector('link[rel="stylesheet"]').href).searchParams.has('v');
+    })()`), true, 'Title artwork, styled buttons and viewport layout must work on mobile and desktop');
+    await evaluate("document.getElementById('new-game').click()");
     await waitFor(`location.href === ${JSON.stringify(url.href)} && !document.getElementById('conversation')?.hidden
       && document.getElementById('conversation-title')?.textContent === 'Elias'`, 'Elias did not open at ' + url);
-    assert.equal(await evaluate('document.querySelector("h1").textContent.includes("DEV BUILD")'), development);
-    assert.match(await evaluate('document.querySelector("h1 small").title'), /^[\da-f]{40}$/);
+    assert.equal(await evaluate('document.querySelector("h1").textContent.includes(" DEV")'), development);
+    assert.equal(await evaluate('document.querySelector(".title-version").textContent.includes(" DEV")'), development);
+    assert.equal(await evaluate('document.querySelector("h1").textContent.includes("BUILD")'), false);
+    assert.equal(await evaluate('document.getElementById("audio-ambience").disabled && document.getElementById("audio-effects").disabled'), true);
     assert.equal(await evaluate('document.activeElement.id'), 'conversation', 'Opening dialogue should not highlight a response');
     await send('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9});
     await send('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9});
@@ -466,11 +642,22 @@ try {
     assert.ok(await evaluate(`document.getElementById('conversation').hidden
       && !document.getElementById('coin-counter').hidden
       && document.activeElement.id === 'interact'`), 'Ending dialogue should restore the game and interaction focus');
+    await evaluate(`(async () => { const {health} = await import('./src/main.mjs'); health.change(-100); })()`);
+    await waitFor("!document.getElementById('game-over').hidden", 'Game over did not appear');
+    // Restart must not depend on session storage being available.
+    await evaluate("Object.defineProperty(window,'sessionStorage',{configurable:true,get(){throw Error('blocked storage');}});true");
+    await evaluate("document.getElementById('restart-game').click()");
+    await waitFor("document.getElementById('restart-game-frame')?.style.visibility==='visible' && document.getElementById('restart-game-frame').contentDocument.getElementById('conversation-title')?.textContent==='Elias'", 'Restart did not open a fresh Elias welcome');
+    assert.equal(await evaluate("document.getElementById('restart-game-frame').contentDocument.getElementById('game-over').hidden && document.getElementById('game').width===0"),true,'Restart resets game over and releases the previous canvas');
+    await evaluate(`(async () => { const {health} = await document.getElementById('restart-game-frame').contentWindow.eval("import('./src/main.mjs')"); health.change(-100); })()`);
+    await evaluate("document.getElementById('restart-game-frame').contentDocument.getElementById('return-to-menu').click()");
+    await waitFor("document.readyState === 'complete' && !document.getElementById('title-menu').hidden && document.querySelector('main.shell').hidden", 'Return to Menu did not show the title');
     const failures = events.filter(({method, params}) => method === 'Runtime.exceptionThrown'
       || (method === 'Network.responseReceived' && /\/(assets|src)\//.test(params.response.url) && params.response.status >= 400));
     assert.deepEqual(failures, [], 'Runtime or asset errors for ' + url);
     console.log('Passed packaged game startup and dialogue input at ' + url);
   }
+  await runGameAudioChecks(browser, entry);
 } finally {
   browser.close();
 }

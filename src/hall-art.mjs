@@ -1,5 +1,6 @@
+import {HALL_ARTWORKS} from './hall-artwork.mjs';
 import {bartender, creameryHatch} from './creamery.mjs';
-import {HALL_CENTER, EAST_EDGE, MAP_HEIGHT, NORTH_EDGE, pipeHatch, ROOM_WIDTH, RUGS, SIDE_RUGS, SOUTH_EDGE, SOUTH_TRIM_Y, WEST_EDGE} from './room.mjs';
+import {HALL_CENTER, EAST_EDGE, MAP_HEIGHT, NORTH_EDGE, pipeHatch, ROOM_WIDTH, RUGS, SOUTH_EDGE, SOUTH_TRIM_Y, WEST_EDGE} from './room.mjs';
 
 const assetNames = [
   'wall-panel', 'end-column', 'base-trim', 'double-door',
@@ -15,7 +16,7 @@ export function loadHallArt() {
     return [name === floor ? 'floor' : name, image];
   }));
   art.centerRug = new Image();
-  art.centerRug.src = new URL('../assets/club.png', import.meta.url);
+  art.centerRug.src = new URL('../assets/hall/milk-token-rug.webp', import.meta.url);
   art.wingRug = new Image();
   art.wingRug.src = new URL('../assets/wing-rug.webp', import.meta.url);
   return art;
@@ -84,13 +85,11 @@ export function composeHall(art) {
   drawCentered('creamery-hatch', bartender.x, creameryHatch.top, creameryHatch.width, creameryHatch.height);
   drawCentered('creamery-sign', bartender.x, NORTH_EDGE + 22, 166, 19);
   drawCentered('double-door', HALL_CENTER.x, NORTH_EDGE + 15, 176, 176);
-  drawCentered('burgundy-banner', HALL_CENTER.x - 170, NORTH_EDGE + 43, 62, 93);
   const hatch = art['pipe-refill-hatch'];
   drawCentered('pipe-refill-hatch', pipeHatch.x, pipeHatch.top, pipeHatch.width,
     pipeHatch.width * hatch.naturalHeight / hatch.naturalWidth);
   drawCentered('pipe-refill-sign', pipeHatch.x, pipeHatch.top - 28, 76, 25);
-  drawCentered('red-banner', HALL_CENTER.x + 170, NORTH_EDGE + 43, 62, 93);
-  for (const rug of SIDE_RUGS) drawCentered('tapestry', rug.x, NORTH_EDGE + 28, 112, 130);
+  for (const artwork of HALL_ARTWORKS) drawCentered(artwork.asset, artwork.x, artwork.top, artwork.width, artwork.height);
 
   ctx.restore();
   const column = art['end-column'];
@@ -99,7 +98,10 @@ export function composeHall(art) {
 
   for (const rug of RUGS) {
     if (rug.x === HALL_CENTER.x && rug.y === HALL_CENTER.y) {
-      ctx.drawImage(art.centerRug, 274, 256, 143, 224, rug.x - 143 / 2, rug.y - 112, 143, 224);
+      // A 202-pixel circle occupies approximately the old 143 × 224 rug area.
+      // The opaque rug motif is ~5 source pixels right of the image centre.
+      // Align visible centres, including the Baron sprite’s vertical anchor.
+      ctx.drawImage(art.centerRug, rug.x - 103, rug.y - 107, 202, 202);
       continue;
     }
     ctx.save();

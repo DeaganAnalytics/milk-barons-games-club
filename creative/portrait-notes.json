@@ -442,5 +442,21 @@
   "assets/dialogue/milo-injured/defiant.webp": [
     "Inward-slanting brows and a tight frown, with facial bruises and scratches.",
     "Defiance; medium. Refusal or resistance after the Baron has injured Milo."
+  ],
+  "assets/hall/potted-plant.webp": [
+    "Green foliage in a cream and gold urn with a milk-bottle medallion; the same artwork used by the nine hall plants.",
+    "Static environmental portrait. Shared by all pot plant interactions; no expression variants."
+  ],
+  "assets/dialogue/artwork/banner.webp": [
+    "Simple crimson swallowtail banner with slim gold edging, round rod finials and a cream milk-bottle silhouette; clean dark outlines and restrained cel shading matching the hall sprite.",
+    "Static banner inspection portrait shared by both banners. No expression variants."
+  ],
+  "assets/dialogue/artwork/tapestry.webp": [
+    "Burgundy tapestry with a gold milk-bottle shield, wheat branches, ornamental scrolls and tassels.",
+    "Static artwork inspection portrait. Preserve the wall hanging’s design; no expression variants."
+  ],
+  "assets/dialogue/main-entrance.webp": [
+    "Closed walnut double doors with two brass pull handles, a cream stone surround, ornate gold capitals and an arched frame.",
+    "Static main entrance portrait. The doors remain closed for every interaction; no expression variants."
   ]
 }

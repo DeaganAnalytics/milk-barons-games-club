@@ -111,7 +111,21 @@ async function load(width, height, mobile, name, url = site) {
   await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile});
   await send('Emulation.setTouchEmulationEnabled', {enabled: mobile});
   await send('Page.navigate', {url});
-  await waitFor('window.hasGameFrame && document.readyState === "complete"');
+  await waitFor("document.readyState === 'complete' && document.getElementById('new-game')", 'Title menu did not load');
+  await evaluate("document.getElementById('new-game').click()");
+  // Paint the loading message, then wait for asset preparation and game import.
+  await frames(1);
+  await waitFor('window.hasGameFrame && document.getElementById("title-menu").hidden && document.readyState === "complete"');
+  assert.equal(await evaluate('document.getElementById("conversation-title").textContent'), 'Elias', 'Opening dialogue must exist before advancing any gameplay frames');
+  assert.equal(await evaluate("(async()=>{const {elias}=await import('./src/elias.mjs');const {createPlayer}=await import('./src/player.mjs');const p=createPlayer();return elias.x===p.x-36&&elias.y===p.y&&!elias.running;})()",true),true,'Elias must spawn beside Pip without an approach run');
+  // Warm guard artwork for the first world view. The immediate welcome itself
+  // does not count as seeing a guard while the world canvas is hidden.
+  await evaluate(`(async () => {
+    await Promise.all(['concealed', 'rifle'].map(async name => {
+      const image = new Image(); image.src = new URL('./assets/guards/' + name + '.webp', document.baseURI);
+      await image.decode();
+    })); return true;
+  })()`, true);
   await frames(65);
   assert.equal(await evaluate('document.querySelector("#conversation-title").textContent'), 'Elias');
   assert.equal(await evaluate('document.querySelector("#coin-counter").hidden'), true);
@@ -136,6 +150,7 @@ async function load(width, height, mobile, name, url = site) {
     await reply("I didn't do it!", 'Zat is not a question.');
     await reply('Continue', 'Now, Master Pip, do you have any questions?');
     await reply('How did I get here?', 'Ah... one of ze great secrets of ze universe.');
+    await reply('I distinctly recall seeing bats...', 'A most peculiar thing to misremember, Master Pip.');
     await reply('Continue', 'Now, Master Pip, do you have any questions?');
     await reply('What is this place?', 'Ah! I am delighted you asked.');
     await reply('Continue', "It is ze Baron's pride and joy. A place vere ze finest members of ze Milk Aristocracy come to mingle, to vheel and deal.");
@@ -145,12 +160,13 @@ async function load(width, height, mobile, name, url = site) {
     await reply('How do I double my money?', 'As an aspiring capitalist, I am sure you vill figure it out. Zis establishment offers many delightful games through vich you may multiply your fortune.');
     await reply('Continue', 'Now, Master Pip, do you have any questions?');
     const remaining = await evaluate('Array.from(document.querySelectorAll("#conversation-replies button"), button => button.textContent)');
-    assert.deepEqual(remaining, ['Are those guards cows?', 'Can I just leave?', 'Does my family know where I am?', 'I have no more questions.']);
+    assert.deepEqual(remaining, ['Can I just leave?', 'Does my family know where I am?', 'I have no more questions.'], 'Immediate welcome must not count as seeing guards before the world is displayed');
   }
   await reply('I have no more questions.', 'Vonderful. I vish you a most profitable evening, Master Pip.');
   assert.equal(await evaluate('document.querySelector("#coin-counter").hidden'), true);
   await closeConversation();
   assert.equal(await evaluate('document.querySelector("#coin-counter").hidden'), false);
+  assert.equal(await evaluate("(async()=>{const {audio}=await import('./src/audio/game-audio.mjs');return audio.status.desired==='dairy_aristocracy'&&audio.director.tail===null;})()",true),true,'Opening music must change immediately before the departure run');
 
   const assets = await evaluate(`(async () => {
     const assets = new Set(performance.getEntriesByType('resource')
@@ -200,6 +216,7 @@ try {
     if (scenario.has('cleaner-test')) spawnRolls.push(0, 0, 0, 0, 0, 0, 0.15);
     let randomState = 42;
     Math.random = () => {
+      if (window.testPlantRoll !== undefined) return window.testPlantRoll;
       if (spawnRolls.length) return spawnRolls.shift();
       randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
       return randomState / 4294967296;
@@ -445,10 +462,35 @@ try {
   await load(1100, 950, false, 'expanded-center');
   await hold('ArrowDown', 50);
   await hold('ArrowLeft', 600);
+  // Leave a clear lane beside the new wall and corner planters.
+  await hold('ArrowRight', 55);
   await hold('ArrowUp', 1200);
+  await hold('ArrowLeft', 55);
   assert.deepEqual(await evaluate('[window.mapScrollX, window.mapScrollY]'), [0, 0]);
   assert.ok(await evaluate(`['creamery-hatch.webp', 'creamery-sign.webp', 'rifle.webp'].every(name =>
     [...window.creameryDraws].some(url => url.endsWith('/' + name)))`));
+  // Approach beside the wall, then turn towards the pot's enlarged urn footprint.
+  await hold('ArrowRight', 8);
+  await hold('ArrowDown', 36);
+  await activate('Pot Plant');
+  await evaluate("[...document.querySelectorAll('#conversation-replies button')].find(b => b.textContent === 'Leave it alone.').click()");
+  await activate('Pot Plant');
+  const beforePlant = await evaluate("(async () => {const game = await import('./src/main.mjs');return {coins: game.coinBalance.count, hearts: game.health.hearts, karma: game.karma.score};})()", true);
+  await evaluate("window.testPlantRoll = .575; [...document.querySelectorAll('#conversation-replies button')].find(b => b.textContent === 'Try to pull it out.').click(); delete window.testPlantRoll;");
+  const plantResult = await evaluate("document.getElementById('conversation-line').textContent");
+  assert.equal(plantResult, 'You uncover a token buried in the soil. Coins: +₥1.');
+  const coinDelta = plantResult.match(/Coins: ([+−])₥(\d+)\./);
+  const heartDelta = plantResult.match(/Health: −([\d.]+) hearts?\./);
+  const afterPlant = await evaluate("(async () => {const game = await import('./src/main.mjs');return {coins: game.coinBalance.count, hearts: game.health.hearts, karma: game.karma.score};})()", true);
+  assert.equal(afterPlant.coins, beforePlant.coins + (coinDelta ? Number(coinDelta[2]) * (coinDelta[1] === '+' ? 1 : -1) : 0));
+  assert.equal(afterPlant.hearts, beforePlant.hearts - (heartDelta ? Number(heartDelta[1]) : 0));
+  assert.equal(afterPlant.karma, beforePlant.karma);
+  await evaluate("document.querySelector('#conversation-replies button').click()");
+  await activate('Pot Plant');
+  assert.equal(await evaluate("document.getElementById('conversation-line').textContent"), "You've already searched this pot plant.");
+  await evaluate("document.querySelector('#conversation-replies button').click()");
+  await hold('ArrowUp', 36);
+  await hold('ArrowLeft', 8);
   const firstIdle = await evaluate('window.creameryIdle');
   await frames(31);
   const secondIdle = await evaluate('window.creameryIdle');
@@ -512,6 +554,7 @@ try {
   assert.equal(await evaluate('document.getElementById("conversation-line").textContent'), postedGreeting);
   await closeConversation();
   await hold('ArrowLeft', 170);
+  await hold('ArrowRight', 55);
   await hold('ArrowDown', 1900);
   // Back up before crossing the approach to the occupied slot seats.
   await hold('ArrowUp', 30);
@@ -532,7 +575,7 @@ try {
     try { window.advanceFrames(1); }
     finally { CanvasRenderingContext2D.prototype.drawImage = original; }
     return guests.map(([file, height, x, y]) => [file, height, Math.round(x / 2), Math.round(y / 2)]);
-  })()`), [['plum.webp', 66, 147, 603], ['emerald.webp', 66, 206, 603]]);
+  })()`), [['plum.webp', 66, 171, 603], ['emerald.webp', 66, 230, 603]]);
   if (process.env.SCREENSHOT_PREFIX) {
     const shot = await send('Page.captureScreenshot', {format: 'png'});
     await writeFile(`${process.env.SCREENSHOT_PREFIX}-southwest.png`, Buffer.from(shot.data, 'base64'));
@@ -794,6 +837,27 @@ try {
   await reply("I'll leave you to it.", "Excellent. You're obstructing my view.");
   assert.equal(await evaluate('document.querySelectorAll("#conversation-replies button").length'), 0);
   await closeConversation();
+
+  await load(1100, 950, false, 'main-entrance');
+  // Walk around the Baron and the pool, then across the clear strip in front of the door.
+  await hold('ArrowDown', 50);
+  await hold('ArrowLeft', 85);
+  await hold('ArrowUp', 900);
+  await hold('ArrowDown', 10);
+  await hold('ArrowRight', 82);
+  await activate('Main Entrance');
+  await evaluate("[...document.querySelectorAll('#conversation-replies button')].find(b=>b.textContent==='Keep gambling.').click()");
+  await activate('Main Entrance');
+  const beforeDoor=await evaluate("(async()=>{const g=await import('./src/main.mjs');return [g.coinBalance.count,g.health.hearts,g.karma.score];})()",true);
+  await evaluate("window.testPlantRoll=.575;document.querySelector('#conversation-replies button').click();delete window.testPlantRoll;");
+  assert.equal(await evaluate("document.getElementById('conversation-line').textContent"),'You discover a token lodged in the keyhole and manage to pull it out. Coins: +₥1.');
+  assert.deepEqual(await evaluate("(async()=>{const g=await import('./src/main.mjs');return [g.coinBalance.count,g.health.hearts,g.karma.score];})()",true),[beforeDoor[0]+1,beforeDoor[1],beforeDoor[2]]);
+  await evaluate("document.querySelector('#conversation-replies button').click()");
+  await activate('Main Entrance');
+  assert.equal(await evaluate("document.getElementById('conversation-line').textContent"),'The door remains locked.');
+  assert.equal(await evaluate("document.querySelector('#conversation-replies button').textContent"),'Back to gambling, then.');
+  await evaluate("document.querySelector('#conversation-replies button').click()");
+  assert.equal(await evaluate("(async()=>{const r=await import('./src/room.mjs');return r.isBlocked(r.HALL_CENTER.x,r.NORTH_EDGE+189,13,{x:99999,y:99999});})()",true),true);
 
   const plankUrl = new URL(site);
   plankUrl.searchParams.set('floor', 'planks');

@@ -86,6 +86,7 @@ export function createPokieConversation(placeWager, random = Math.random) {
         const lines = multiplier === 0 ? losses : multiplier === 1 ? even : wins;
         const text = lines[Math.floor(random() * lines.length)];
         return {
+          musicCue: 'gambling',
           text: multiplier > 0 ? text + ' Payout: ₥' + result.payout + '.' : text,
           mood: portrait,
           replies: result.banned ? [] : result.outcome ? [leave] : replies,
@@ -95,6 +96,6 @@ export function createPokieConversation(placeWager, random = Math.random) {
         };
       }
     })), leave];
-    return {text: greetings[greeting++ % greetings.length], mood: portrait, replies, mustContinue: true};
+    return {text: greetings[greeting++ % greetings.length], musicCue: 'gambling', mood: portrait, replies, mustContinue: true};
   };
 }

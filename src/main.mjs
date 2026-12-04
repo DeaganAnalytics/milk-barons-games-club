@@ -1,3 +1,6 @@
+import {mainEntrance} from './main-entrance.mjs';
+import {HALL_ARTWORKS} from './hall-artwork.mjs';
+import {audio} from './audio/game-audio.mjs';
 import {dancers} from './dancers.mjs';
 import {createInvitationDance, advanceInvitationDance} from './dance-invitation.mjs';
 import {divingBoard, divingBoardHint, divingBoardDeath, createDive, advanceDive} from './diving-board.mjs';
@@ -32,7 +35,7 @@ import {advanceGuestEscort, beginGuestEscort, guestRopesInView} from './guest-es
 import {bartender, createCreameryGuard} from './creamery.mjs';
 import {createMilkService, runServiceStaff, updateMilkService} from './milk-service.mjs';
 import {advanceBaronApproach, returnBaronToRug, callOutMilo, createBaron, isBaronDancing, isOnscreen, updateBaronIdleSpeech, updateBaronAttention, updateBaronWalk} from './baron.mjs';
-import {createDialogue} from './dialogue.mjs';
+import {createDialogue, disposeDialoguePortraits} from './dialogue.mjs';
 import {createGuards, dispatchGuardToMilo, dispatchRovingGuardsToPool, summonBaronGuard, summonGuard, summonGuardFromOffscreen, updateGuards} from './guards.mjs';
 import {createMilo, fleeMilo, updateMilo} from './milo.mjs';
 import {bindControls} from './input.mjs';
@@ -40,7 +43,7 @@ import {createPartyChatter, updatePartyChatter} from './party-chatter.mjs';
 import {partyGuests} from './party-guests.mjs';
 import {createPlayer, movePlayer, takeDanceExit, updatePlayer} from './player.mjs';
 import {createRenderer} from './render.mjs';
-import {cameraLeft, cameraTop, DANCE_FLOOR, guestEnclosure, insideGuestEnclosure, PRACTICE_RANGE, MILK_FOUNTAIN, MILK_POOL, isBlocked, nearGuestGate, nearestInteraction, onDanceFloor, pipeHatch, routeAroundBaron, ROOM_HEIGHT, ROOM_WIDTH} from './room.mjs';
+import {cameraLeft, cameraTop, HALL_PLANTS, DANCE_FLOOR, guestEnclosure, insideGuestEnclosure, PRACTICE_RANGE, MILK_FOUNTAIN, MILK_POOL, isBlocked, nearGuestGate, nearestInteraction, onDanceFloor, pipeHatch, routeAroundBaron, ROOM_HEIGHT, ROOM_WIDTH} from './room.mjs';
 import {emptyStaffGlass, createStaff, updateStaff} from './staff.mjs';
 
 const player = createPlayer();
@@ -67,8 +70,8 @@ const partyChatter = createPartyChatter();
 const milkPool = createMilkPool();
 let seenCowGuard = false;
 let heardJadeCowGuard = false;
-const render = createRenderer(document.getElementById('game'), () => { seenCowGuard = true; }, sleepingGambler, mystic, () => !staff.includes(lin), (visible) => { heardJadeCowGuard = visible; });
-let eliasApproaching = true;
+let musicVisibility = {pool: false, dance: false};
+const render = createRenderer(document.getElementById('game'), () => { seenCowGuard = true; }, sleepingGambler, mystic, () => !staff.includes(lin), (visible) => { heardJadeCowGuard = visible; }, visible => { musicVisibility = visible; });
 let eliasDeparture = null;
 let eliasScene = null;
 let seenMilo = false;
@@ -94,7 +97,6 @@ let gateGuard;
 const ropeWarning = createRopeWarning();
 const gameOver = document.getElementById('game-over');
 const restart = document.getElementById('restart-game');
-restart.addEventListener('click', () => location.reload());
 const info = document.getElementById('info');
 const coinCount = document.getElementById('coin-count');
 const pokieCoinCount = document.getElementById('pokie-coin-count');
@@ -110,6 +112,7 @@ function endGame(title, message) {
   document.getElementById('end-title').textContent = title;
   document.getElementById('end-message').textContent = message;
   gameOver.hidden = false;
+  audio.update({mode: 'gameover'});
   restart.focus();
 }
 
@@ -248,6 +251,7 @@ let receivedLinGift = false;
 let compassionFineCollected = 0;
 
 const dialogue = createDialogue(baron, {
+  onMusicState: state => audio.update({dialogue: state, gambling: state?.cue === 'gambling'}),
   tallies,
   placePokieWager(stake, rollMultiplier) {
     if (pokieProfit.banned) return null;
@@ -319,6 +323,16 @@ const dialogue = createDialogue(baron, {
         (x, y, actor) => isBlocked(x, y, 14, baron, actor)
           || [...guards, ...staff, ...dancers.filter(d => d.id !== 'coral' && !(action === 'danceWithJade' && d.id === 'jade'))].some(npc => Math.hypot(x - npc.x, y - npc.y) < 30));
       invitationElapsed = elapsed;
+      return;
+    }
+    if (action === 'searchPotPlant' || action === 'searchArtwork' || action === 'searchEntrance') {
+      const resultKey = action === 'searchPotPlant' ? 'plantResult' : action === 'searchArtwork' ? 'artworkResult' : 'entranceResult';
+      const result = target[resultKey];
+      delete target[resultKey];
+      if (result) {
+        coinBalance.change(result.coins);
+        health.change(result.hearts);
+      }
       return;
     }
     if (action === 'diveIntoMilk') { clearInput(); diveScene = createDive(player); milkPool.diving = true; return; }
@@ -576,6 +590,7 @@ const dialogue = createDialogue(baron, {
     if (action === 'eliasVampireFine') clubEvent('Elias charges you for bringing up vampires again.', () => coinBalance.change(-1));
     if (action === 'collectTax') clubEvent('Elias takes the Baron’s cut.', () => coinBalance.collectTax());
     if (action === 'finishEliasWelcome') {
+      audio.endOpeningDialogue();
       document.getElementById('coin-counter').hidden = false;
       clearInput();
       player.walking = false;
@@ -683,6 +698,8 @@ function interactionGuests() {
     && !(guest === lin && (linConfrontation || dialogue.linRelationship() === 'departed'))
     && !(guestEnclosure.active && insideGuestEnclosure(guest))
     && !(guest === sleepingGamblerTarget && sleepingGambler.pose(elapsed).awake));
+  nearbyGuests.push(...HALL_PLANTS.map(plant => ({...plant, id: 'pot-plant', plantId: plant.id, title: 'Pot Plant', radius: 20})));
+  nearbyGuests.push(...HALL_ARTWORKS, mainEntrance);
   nearbyGuests.push(divingBoard);
   nearbyGuests.push(mystic, {id: 'pipe', title: 'Pipe', x: pipeHatch.x, y: pipeHatch.y - 29, radius: 14});
   if (player.djAccess) nearbyGuests.push(djTarget);
@@ -704,9 +721,9 @@ function warnAtGuestGate() {
 
 
 const {readMovement, clearInput} = bindControls({
-  isPaused: () => Boolean(invitationDance || diveScene) || eliasApproaching || Boolean(eliasDeparture || eliasScene) || !gameOver.hidden || dialogue.isOpen() || Boolean(guestEscort || ropeWarning.scene || rangeFall),
+  isPaused: () => document.getElementById('audio-settings').open || Boolean(invitationDance || diveScene) || Boolean(eliasDeparture || eliasScene) || !gameOver.hidden || dialogue.isOpen() || Boolean(guestEscort || ropeWarning.scene || rangeFall),
   nudge: (dx, dy) => {
-    if (invitationDance || diveScene || eliasApproaching || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
+    if (invitationDance || diveScene || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
     if (dx < 0 && nearGuestGate(player) && ropeWarning.talks < 2) warnAtGuestGate();
     else {
       const previous = {x: player.x, y: player.y};
@@ -715,8 +732,9 @@ const {readMovement, clearInput} = bindControls({
     }
   },
   interact: () => {
+    if (document.getElementById('audio-settings').open) return;
     if (dialogue.isOpen() || guestEscort || ropeWarning.scene) return;
-    if (invitationDance || diveScene || eliasApproaching || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
+    if (invitationDance || diveScene || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
     const nearbyGuests = interactionGuests();
     const target = nearbyPracticeGuard(player) ?? nearestInteraction(player, baron, milo, guards, nearbyGuests);
     if (target) {
@@ -739,6 +757,8 @@ const {readMovement, clearInput} = bindControls({
   }
 });
 
+document.addEventListener('audio-settings-open', clearInput);
+
 function checkPracticeRange(previous, previousTime) {
   if (!practiceRangeHit(previous, player, previousTime, elapsed)) return false;
   clearInput();
@@ -757,6 +777,14 @@ function frame(timestamp) {
   const dt = Math.min((timestamp - lastFrame) / 1000 || 0, 0.05);
   lastFrame = timestamp;
   if (!gameOver.hidden) return;
+  audio.update({mode: 'gameplay', coins: coinBalance.count,
+    visibleZones: musicVisibility, worldObscured: dialogue.isOpen(),
+    intervention: invitationDance ? 'dance' : eliasScene?.conversation?.baronKarma ? 'baron'
+      : eliasScene ? 'elias'
+      : linConfrontation || linKindness?.approaching ? 'lin-waitress'
+      : guestEscort || ropeWarning.scene || diveScene || rangeFall ? 'guard' : brieCurdActions.musicIntervention(),
+    dialogue: dialogue.musicState(), gambling: dialogue.musicState()?.cue === 'gambling'});
+  if (document.getElementById('audio-settings').open) { requestAnimationFrame(frame); return; }
   if (invitationDance) {
     invitationElapsed += dt;
     const finished = advanceInvitationDance(invitationDance, dt);
@@ -784,17 +812,6 @@ function frame(timestamp) {
     return;
   }
   if (dialogue.isOpen()) {
-    requestAnimationFrame(frame);
-    return;
-  }
-  if (eliasApproaching) {
-    const arrived = advanceEliasRun(elias, player, dt, 36);
-    render(player, baron, milo, guards, cameraLeft(player.x), cameraTop(player.y), elapsed);
-    if (arrived) {
-      eliasApproaching = false;
-      clearInput();
-      dialogue.open({...elias, welcome: true});
-    }
     requestAnimationFrame(frame);
     return;
   }
@@ -1075,4 +1092,14 @@ function frame(timestamp) {
   requestAnimationFrame(frame);
 }
 
+export function disposeGame() {
+  clearInput();
+  render.dispose();
+  disposeDialoguePortraits();
+  for(const image of healthImages)image.removeAttribute('src');
+}
+
+// Start at the conversation: only the existing departure is animated.
+Object.assign(elias, {x: player.x - 36, y: player.y, facing: facingIndex(36, 0), running: false});
+dialogue.open({...elias, welcome: true});
 requestAnimationFrame(frame);

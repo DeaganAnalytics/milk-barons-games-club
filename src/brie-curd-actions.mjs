@@ -22,6 +22,7 @@ export function createBrieCurdActions(brie, staff, guests, baron, player, guards
       }
     },
     isUnavailable: () => Boolean(brie.departing || baronRun || mysticRun),
+    musicIntervention: () => baronRun || mysticRun ? 'blonde-waitress' : null,
     update(elapsed, dt, canIntervene = true) {
       if (baronRun) {
         if (Math.hypot(brie.x - baron.x, brie.y - baron.y) <= 56) {
