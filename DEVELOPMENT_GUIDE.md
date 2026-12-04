@@ -1,6 +1,6 @@
-# Development guide
+# Development Guide
 
-Use this guide before changing a game system. Read the nearest existing example, make the smallest change, and run `npm test` before completing any routine change.
+Consult the relevant sections when implementation guidance is needed. Follow existing patterns and the development and testing requirements in `AGENTS.md`.
 
 ## Find the code
 
@@ -10,49 +10,74 @@ Use this guide before changing a game system. Read the nearest existing example,
 | Conversation controls | `src/dialogue.mjs` opens dialogues, filters available replies, resolves portraits and restores the game UI. |
 | Movement and interactions | `src/input.mjs` normalises keyboard and touch input. `src/player.mjs` moves Pip. `src/room.mjs` defines candidate interactions, paths and collision rules. |
 | NPC behaviour | `src/staff.mjs`, `src/milk-service.mjs`, `src/guards.mjs`, `src/baron.mjs` and `src/milo.mjs` manage state and movement. Drawing belongs in `src/render.mjs` and dedicated sprite modules. |
-| Player state | `src/coins.mjs`, `src/health.mjs`, `src/karma.mjs` and `src/tally.mjs` implement accounting and caps. Restart reloads the page. The current game has no save or service-worker implementation. |
+| Player state | `src/coins.mjs`, `src/health.mjs`, `src/karma.mjs` and `src/tally.mjs` implement accounting and caps. Restart reloads the page. There is currently no save or service-worker implementation. |
 | Longer dialogue and scoring | `src/professor-interview.mjs` builds the interview. `src/curdist-assessment.mjs` tracks its independent narrative scores. |
 
-## Routine recipes
+## Dialogue
 
-### Dialogue
+Consult `creative/DIALOGUE_GUIDE.md` and `creative/LANGUAGE_CONVENTIONS.md` for creative and presentation requirements.
 
-1. Locate the character's dialogue module and the matching entry point in `createDialogue`. A dialogue node can have `text`, `mood`, `replies`, `speaker` and `character`. A reply has a `label` and a `next` node, callback, or `null` to close.
-2. Preserve supplied wording, portrait IDs and choice ordering. Use response buttons for Pip's spoken choices and **Continue** for consecutive NPC beats. When another NPC speaks, specify the character ID and check that the caption matches their portrait.
-3. Put playthrough progress inside the existing conversation factory or game state. Use a unique once key where the scene uses the central reply filter. Decide whether the request consumes the choice on selection or completion. `src/lifeguard-dialogue.mjs` and `src/dj-dialogue.mjs` show existing approaches.
-4. For a reward, use the existing action and state APIs. `enterAction` runs when a node is shown. Closing can dispatch a node action or an explicit `exitAction`. Verify payment timing and replay prevention. Never duplicate a reward in both callbacks.
-5. For a focused check, use `node --test --test-isolation=none --test-name-pattern='lifeguard|Mystic' tests/game.test.mjs` or `node --test --test-isolation=none tests/curdist-interview.test.mjs`. Then run **`npm test`**. Open and close the affected conversation in a browser if the change involves controls, attribution, or effects.
+Locate the character's dialogue module and matching entry point in `createDialogue`.
 
-#### Dialogue handoff format
+A dialogue node can have `text`, `mood`, `replies`, `speaker` and `character`. A reply has a `label` and a `next` node, callback or `null` to close.
 
-Give each spoken beat its own speaker, portrait ID and exact text. Specify player choices separately, with their destination and any gate or effect. Show every Pip line as a response button, even when it is the only choice. Selecting it advances to the next beat.
+Keep playthrough progress within the existing conversation factory or game state. Use unique once keys where the central reply filter is used. Consider whether a choice is consumed on selection or completion. See `src/lifeguard-dialogue.mjs` and `src/dj-dialogue.mjs` for examples.
 
-```text
-Interaction: Pipe / name
-Choice: My name's Pip. What's yours?
-  Player portrait: thinking
-  Next: pipe-reacts
-Beat: pipe-reacts
-  Speaker: Pipe
-  Portrait: disgusted
-  Text: Pip?! That's the stupidest name I've ever heard.
-  Next: name-response-choices
-```
+Use existing action and state APIs for rewards and effects. `enterAction` runs when a node is shown. Closing can dispatch a node action or explicit `exitAction`. Verify payment timing and replay prevention. Never duplicate a reward across callbacks.
 
-In code, give a scripted Pip line `speaker: 'Pip'` and `playerMood` so the dialogue controller can offer it as a response button. For a visiting NPC, set `character` to the portrait registry ID and `mood` to its expression. Set `speaker` as well if the scene needs a particular caption. Use `direction` or `speaker: 'Narrator'` for narration. Keep speaker prefixes out of `text`. For lies, put `[Lie]` on the choice label and specify the effect separately.
+For visiting NPCs, set `character` to the portrait registry ID and `mood` to the expression. Set `speaker` when a particular caption is required.
 
-### Portraits
+Use `direction` or `speaker: 'Narrator'` for narration. Keep speaker prefixes out of `text`.
 
-Find the exact character and mood in `src/dialogue.mjs` and the character's dialogue module. The first configured mood is the default. Unsupported moods can fall back and repeated expressions can rotate. A tray, injury, lipstick or another state can select different artwork. Distinguish the requested mood from the ultimately rendered asset. Use the asset conventions already in place. Update creative annotations where the artwork warrants it, then regenerate the exports with `npm run creative -- --zip`. Run `npm test`, and check representative dialogue and state variants at desktop and mobile sizes.
+Author new Pip dialogue as response choices rather than `speaker: 'Pip'` beats.
 
-### NPCs, movement and gameplay
+Browser-test affected conversations when changing dialogue controls, attribution or scripted effects.
 
-Reuse the NPC's existing state and update loop. Keep ambient speech separate from portrait dialogue. Check spawn spacing, collisions and pathing, dialogue pause/resume, and the transition back to normal duties. Prefer deterministic tests with supplied random inputs and simulated time. For money, karma or health, verify boundaries and one-time rewards through normal entry points. Run focused tests by filtering `tests/game.test.mjs`, then run `npm test`. Use `npm run test:pages` for packaged startup and input. For changes to movement, scene timing or map geometry, run the longer `npm run test:browser` and manually exercise the affected routes.
+## Portraits
 
-## Hand-off and escalation
+Find registered character and mood identifiers in `src/dialogue.mjs` and the relevant dialogue module.
 
-Luna is suitable for supplied-text edits, adding choices using an established pattern, adjusting explicit portrait IDs, adding focused tests, and changing NPC settings with a clear existing example. Provide the exact implementation files, state changes and a runnable test. Review its diff for unrelated changes.
+The first configured mood is the default. Unsupported moods can fall back, and repeated expressions can rotate. State such as trays, injuries or lipstick can select alternative artwork.
 
-Use a stronger model for cross-character state, multi-step or concurrent rewards, collision geometry, new persistence or save migrations, deployment changes, and browser failures with unclear causes. Treat unexplained test failures or uncertain intent as review points. Record the failing command and expected player behaviour before proposing an assertion change.
+Distinguish the requested mood from the rendered asset. Follow existing asset conventions and maintain creative annotations where relevant.
 
-The GitHub Actions browser and creative export jobs use the same pinned Chrome for Testing headless shell on Ubuntu 24.04. Update the shared setup step in `.github/workflows/tests.yml` when changing Chromium versions and verify both jobs on the PR. For a local browser override, set `CHROMIUM` to the executable path. When startup fails, check the reported executable, debugger endpoint, and browser logs before investigating gameplay assertions.
+Validate affected identifiers and rendering. Test representative state and screen-size variants when changing portrait resolution or presentation behaviour.
+
+Creative exports are generated only on request.
+
+## NPCs, movement and gameplay
+
+Reuse existing NPC state and update loops. Keep ambient speech separate from portrait dialogue.
+
+Where affected, check spawn spacing, collisions, pathing, dialogue pause/resume and transitions back to normal duties.
+
+Prefer deterministic tests using supplied random inputs and simulated time.
+
+For money, karma and health changes, verify boundaries and one-time rewards through normal entry points.
+
+## Testing reference
+
+Use checks relevant to the change:
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Complete Node test suite |
+| `node --test --test-isolation=none --test-name-pattern='lifeguard\|Mystic' tests/game.test.mjs` | Example focused gameplay tests |
+| `node --test --test-isolation=none tests/curdist-interview.test.mjs` | Professor interview tests |
+| `npm run test:pages` | Packaged startup and input |
+| `npm run test:browser` | Broader browser and gameplay validation |
+| `npm run test:soundtrack` | Soundtrack browser tests |
+
+Use browser tests and manual route checks when changes warrant them, particularly for movement, scene timing, map geometry and input behaviour.
+
+Investigate unexplained test failures. Record the failing command and expected behaviour before proposing changes to assertions.
+
+## Browser infrastructure
+
+The GitHub Actions browser and creative export jobs use the same pinned Chrome for Testing headless shell on Ubuntu 24.04.
+
+When changing Chromium versions, update the shared setup step in `.github/workflows/tests.yml` and verify both jobs on the PR.
+
+For a local browser override, set `CHROMIUM` to the executable path.
+
+For startup failures, check the reported executable, debugger endpoint and browser logs before investigating gameplay assertions.
