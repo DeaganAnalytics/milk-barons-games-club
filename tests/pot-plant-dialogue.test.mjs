@@ -39,7 +39,7 @@ test('plant distribution covers all 100 percentile boundaries with 20 exact outc
   assert.equal(plantOutcomes.reduce((sum, row) => sum + row[0] * (row[5] ?? 0) / 100, 0), -.045);
 });
 
-test('opening is independent of search, leave does not consume, and each of nine plants searches once', () => {
+test('opening is independent of search, leave does not consume, and each of ten plants searches once', () => {
   const h = harness();
   for (const plant of HALL_PLANTS) {
     const t = target(plant.id), first = h.open(t);

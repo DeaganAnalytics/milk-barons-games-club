@@ -44,6 +44,8 @@ export const PRACTICE_RANGE = {
 export const HALL_PLANT_WIDTH = 64;
 export const HALL_PLANT_HEIGHT = 84;
 // Only the urn base blocks movement; foliage is handled by depth sorting.
+// Pip sorts at y + 22. Stop his centre at least 25px behind the urn so
+// pushing against its north edge cannot draw him over the plant.
 export const HALL_PLANTS = [
   {id:'northwest',x:WEST_EDGE+80,y:NORTH_EDGE+252},
   {id:'northeast',x:EAST_EDGE-80,y:NORTH_EDGE+252},
@@ -53,8 +55,9 @@ export const HALL_PLANTS = [
   {id:'door-east',x:HALL_CENTER.x+136,y:NORTH_EDGE+252},
   {id:'west-rug',x:WEST_EDGE+80,y:HALL_CENTER.y+HALL_PLANT_HEIGHT/2},
   {id:'east-rug',x:EAST_EDGE-80,y:HALL_CENTER.y+HALL_PLANT_HEIGHT/2},
-  {id:'dj-speaker',x:DANCE_FLOOR.x+272,y:DANCE_FLOOR.y-182}
-].map(plant=>({...plant,halfWidth:14,halfHeight:8}));
+  {id:'dj-speaker',x:DANCE_FLOOR.x+272,y:DANCE_FLOOR.y-182},
+  {id:'pool-east',x:MILK_POOL.x+286,y:MILK_POOL.y+26}
+].map(plant=>({...plant,halfWidth:14,halfHeight:12}));
 
 const rangeBounds = {
   x: (PRACTICE_RANGE.west + PRACTICE_RANGE.east) / 2,

@@ -469,7 +469,8 @@ try {
   assert.deepEqual(await evaluate('[window.mapScrollX, window.mapScrollY]'), [0, 0]);
   assert.ok(await evaluate(`['creamery-hatch.webp', 'creamery-sign.webp', 'rifle.webp'].every(name =>
     [...window.creameryDraws].some(url => url.endsWith('/' + name)))`));
-  // Exercise the real interaction resolver and game action handler at the northwest pot.
+  // Approach beside the wall, then turn towards the pot's enlarged urn footprint.
+  await hold('ArrowRight', 8);
   await hold('ArrowDown', 36);
   await activate('Pot Plant');
   await evaluate("[...document.querySelectorAll('#conversation-replies button')].find(b => b.textContent === 'Leave it alone.').click()");
@@ -489,6 +490,7 @@ try {
   assert.equal(await evaluate("document.getElementById('conversation-line').textContent"), "You've already searched this pot plant.");
   await evaluate("document.querySelector('#conversation-replies button').click()");
   await hold('ArrowUp', 36);
+  await hold('ArrowLeft', 8);
   const firstIdle = await evaluate('window.creameryIdle');
   await frames(31);
   const secondIdle = await evaluate('window.creameryIdle');

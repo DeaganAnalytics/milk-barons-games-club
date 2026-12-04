@@ -1,16 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {HALL_PLANTS,HALL_PLANT_WIDTH,HALL_PLANT_HEIGHT,HALL_CENTER,ROOM_WIDTH,WEST_EDGE,EAST_EDGE,NORTH_EDGE,SOUTH_TRIM_Y,PRACTICE_RANGE,DANCE_FLOOR,RUGS,guestEnclosure,insideGuestEnclosure,isBlocked,insidePracticeRange,routeAroundBaron} from '../src/room.mjs';
+import {HALL_PLANTS,HALL_PLANT_WIDTH,HALL_PLANT_HEIGHT,HALL_CENTER,ROOM_WIDTH,MILK_POOL,WEST_EDGE,EAST_EDGE,NORTH_EDGE,SOUTH_TRIM_Y,PRACTICE_RANGE,DANCE_FLOOR,RUGS,guestEnclosure,insideGuestEnclosure,isBlocked,insidePracticeRange,routeAroundBaron} from '../src/room.mjs';
+import {createPlayer, movePlayer} from '../src/player.mjs';
 import {partyGuests} from '../src/party-guests.mjs';
 const away={x:99999,y:99999};
 
-test('nine plants occupy the requested corners, door pair, aligned rug wall pair and speaker side',()=>{
- assert.equal(HALL_PLANTS.length,9);assert.equal(new Set(HALL_PLANTS.map(p=>p.id)).size,9);
+test('ten plants occupy the requested corners, door pair, rug wall pair, speaker side and pool side',()=>{
+ assert.equal(HALL_PLANTS.length,10);assert.equal(new Set(HALL_PLANTS.map(p=>p.id)).size,10);
  const at=id=>HALL_PLANTS.find(p=>p.id===id);
  assert.equal(at('door-west').x+at('door-east').x,2*HALL_CENTER.x);assert.equal(at('door-west').y,at('door-east').y);
  assert.equal(at('west-rug').y,at('east-rug').y);
  assert.ok(RUGS.some(rug=>rug.x<HALL_CENTER.x&&rug.y===at('west-rug').y-HALL_PLANT_HEIGHT/2));
  assert.ok(at('dj-speaker').x-HALL_PLANT_WIDTH/2>DANCE_FLOOR.x+235,'plant clears the right speaker artwork');
+ const poolPlant=at('pool-east');
+ assert.ok(poolPlant.x-HALL_PLANT_WIDTH/2>MILK_POOL.x+238,'pool-side plant artwork clears the pool rim');
+ assert.ok(poolPlant.x-HALL_PLANT_WIDTH/2<MILK_POOL.x+260,'pool-side plant sits just beside the pool');
+ assert.equal(poolPlant.y,MILK_POOL.y+26);
  const southeast=at('southeast');assert.ok(southeast.y-HALL_PLANT_HEIGHT>PRACTICE_RANGE.south,'foliage clears the range, not only its collision base');
  for(const plant of HALL_PLANTS){if(plant.id.startsWith('north')||plant.id.startsWith('door'))assert.ok(plant.y-HALL_PLANT_HEIGHT>NORTH_EDGE+154,'foliage must clear the north wall base');assert.ok(plant.x-HALL_PLANT_WIDTH/2>WEST_EDGE+40);assert.ok(plant.x+HALL_PLANT_WIDTH/2<EAST_EDGE-40);assert.ok(plant.y<SOUTH_TRIM_Y);assert.ok(!insidePracticeRange(plant.x,plant.y,plant.halfWidth));}
 });
@@ -53,4 +58,17 @@ test('all plants remain reachable with and without the ladies ropes, and both gu
    if(active)for(const guest of partyGuests){assert.equal(insideGuestEnclosure(guest),true,guest.id);assert.ok(guest.x-22>guestEnclosure.west+5,'rope posts must not overlap the guests');}
   }
  }finally{guestEnclosure.active=saved;}
+});
+
+test("pushing behind any pot cannot put Pip's feet in front of its draw plane", () => {
+ for (const plant of HALL_PLANTS) {
+  const player={...createPlayer(),x:plant.x,y:plant.y-45};
+  for(let step=0;step<100;step++)movePlayer(player,away,0,1.5);
+  assert.ok(player.y+22<plant.y,`${plant.id}: Pip must still sort behind the plant when blocked`);
+  assert.equal(isBlocked(player.x,player.y+1.5,player.radius,away,player),true);
+  // The opposite side must stay in front rather than hiding Pip behind the urn.
+  const front={...createPlayer(),x:plant.x,y:plant.y+45};
+  for(let step=0;step<100;step++)movePlayer(front,away,0,-1.5);
+  assert.ok(front.y+22>plant.y,`${plant.id}: Pip must sort in front when approaching from the south`);
+ }
 });
