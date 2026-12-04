@@ -42,7 +42,7 @@ Live site: [https://deagananalytics.github.io/milk-barons-games-club/](https://d
 - Do not commit, push, merge or deploy unless requested or authorised by the active workflow.
 - Never push or merge production changes to `main` without explicit approval.
 - Preserve existing deployment configuration unless changes are required.
-- When preparing a pull request for `develop`, set the displayed game version to `v<PR number>` in the page title, title-menu version and game heading in `index.html` once the PR number is known.
+- When preparing a pull request for `develop`, set the displayed game version to `v<PR number>` in the page title, title-menu version and game heading in `index.html` once the PR number is known. Documentation-only PRs do not require a version bump.
 - Review the Git diff before finishing.
 - Do not monitor or investigate CI runs unless required by the task or a relevant failure needs addressing.
 

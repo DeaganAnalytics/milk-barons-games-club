@@ -63,7 +63,7 @@ Use checks relevant to the change:
 | --- | --- |
 | `npm test` | Complete Node test suite |
 | `node --test --test-isolation=none --test-name-pattern='lifeguard\|Mystic' tests/game.test.mjs` | Example focused gameplay tests |
-| `node --test --test-isolation=none tests/curdist-interview.mjs` | Professor interview tests |
+| `node --test --test-isolation=none tests/curdist-interview.test.mjs` | Professor interview tests |
 | `npm run test:pages` | Packaged startup and input |
 | `npm run test:browser` | Broader browser and gameplay validation |
 | `npm run test:soundtrack` | Soundtrack browser tests |
