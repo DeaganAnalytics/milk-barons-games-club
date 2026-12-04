@@ -1,5 +1,5 @@
 import {soundtrack} from './manifest.mjs';
-export const musicTiming={fadeOut:2,fadeIn:2,confirmation:1,visibilityConfirmation:3,characterTailBars:4,minimumEnvironment:5,gameOverBars:3};
+export const musicTiming={fadeOut:2,fadeIn:2,confirmation:1,visibilityConfirmation:3,characterTailBars:2,minimumEnvironment:5,gameOverBars:3};
 export const themes={title:'milk_baron_waltz_16bit',normal:'dairy_aristocracy',pool:'skimmy_dipping',dance:'pasteurised_disco',elias:'outstanding_debts',baron:'his_dairy_majesty',gambling:'the_house_always_wins',guard:'the_dairy_guard_baron_variant',staff:'at_your_service_retro_v3',mystic:'the_divine_dairy_unsettling',flirt:'dairy_attraction_casanova_v5',linInitial:'a_little_more_than_milk_v2',linAdvanced:'more_than_a_milkmaid',rich:'the_cream_of_society_v2',poor:'skimming_the_bottom',desperate:'udder_desperation_v2'};
 const staff=new Set(['lin-waitress','blonde-waitress','female-waiter','male-waiter','handlebar-waiter','martini-waiter','creamery-bartender','edmund-vale','pipe','pillory-attendant']);
 export function characterTheme(id){if(id==='dance')return themes.dance;if(id==='elias')return themes.elias;if(id==='baron')return themes.baron;if(id==='milk-mystic')return themes.mystic;if(id==='guard'||id==='lifeguard'||id==='dancer-guard'||id?.startsWith('practice-guard'))return themes.guard;if(staff.has(id))return themes.staff;return null;}
@@ -29,6 +29,7 @@ export class MusicDirector{
   this.current=null;this.since=0;this.candidate=null;this.candidateSince=0;
   this.visibleSince=new Map();this.lastDialogue=null;this.tail=null;
  }
+ clearCharacterTail(){this.tail=null;this.lastDialogue=null;}
  update(state,time,musicTime=time){
   // AudioContext time freezes in the background. Reset visibility if audio is
   // enabled late and its new clock starts behind the pre-audio fallback clock.

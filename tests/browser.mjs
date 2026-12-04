@@ -116,6 +116,8 @@ async function load(width, height, mobile, name, url = site) {
   // Paint the loading message, then wait for asset preparation and game import.
   await frames(1);
   await waitFor('window.hasGameFrame && document.getElementById("title-menu").hidden && document.readyState === "complete"');
+  assert.equal(await evaluate('document.getElementById("conversation-title").textContent'), 'Elias', 'Opening dialogue must exist before advancing any gameplay frames');
+  assert.equal(await evaluate("(async()=>{const {elias}=await import('./src/elias.mjs');const {createPlayer}=await import('./src/player.mjs');const p=createPlayer();return elias.x===p.x-36&&elias.y===p.y&&!elias.running;})()"),true,'Elias must spawn beside Pip without an approach run');
   // This runner advances RAF synchronously. Decode the visible guard artwork
   // before fast-forwarding the opening, so the guard-dependent question is based
   // on an actually rendered guard rather than network/decode timing.

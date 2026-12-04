@@ -35,7 +35,7 @@ test('zone confirmation, minimum duration and rapid boundary or balance changes 
  assert.equal(d.update({...base,dialogue:{character:'elias'}},5.1).id,themes.elias);
  assert.equal(d.update({...base,coins:24},5.2),null,'character theme holds after dialogue');
  assert.equal(d.update({...base,coins:25},5.3),null);
- assert.equal(d.update({...base,coins:24},14.81).id,themes.desperate,'re-evaluates current balance after four bars');
+ assert.equal(d.update({...base,coins:24},10.01).id,themes.desperate,'re-evaluates current balance after two bars');
 });
 function fakeAudio() {
  const sources=[],nodes=[];
@@ -201,34 +201,46 @@ test('visible pool and dance areas require more than three continuous seconds, i
  assert.equal(d.update({...base,visibleZones:{pool:true}},6.01).id,themes.pool);
 });
 
-test('character dialogue holds its theme for four bars at that track tempo, then resolves current state',()=>{
+test('character dialogue holds its theme for two bars at that track tempo, then resolves current state',()=>{
  const choices=[['elias',themes.elias,100],['baron',themes.baron,120],['lin-waitress',themes.staff,108],['lifeguard',themes.guard,120],['milk-mystic',themes.mystic,116]];
  for(const [character,id,bpm] of choices){
   const d=new MusicDirector(),base={mode:'gameplay',coins:100};d.update({...base,dialogue:{character}},0);
   assert.equal(d.update({...base,coins:24,dialogue:null},1),null);
-  const until=1+16*60/bpm;
+  const until=1+8*60/bpm;
   assert.equal(d.update({...base,coins:176},until-.001),null,id);
   assert.equal(d.update({...base,coins:176},until).id,themes.rich,'use present balance, not the old baseline');
  }
 });
 
-test('new encounters and game over override tails; reopening dialogue restarts the four-bar hold',()=>{
+test('new encounters and game over override tails; reopening dialogue restarts the two-bar hold',()=>{
  const d=new MusicDirector(),base={mode:'gameplay',coins:100};
  d.update({...base,dialogue:{character:'elias'}},0);d.update(base,1);
  assert.equal(d.update({...base,dialogue:{character:'baron'}},2).id,themes.baron);
  d.update(base,3);assert.equal(d.update({...base,mode:'gameover'},4).id,null);
  const repeat=new MusicDirector();repeat.update({...base,dialogue:{character:'elias'}},0);repeat.update(base,1);
  repeat.update({...base,dialogue:{character:'elias'}},5);repeat.update(base,6);
- assert.equal(repeat.update(base,15.59),null);assert.equal(repeat.update(base,15.6).id,themes.normal);
+ assert.equal(repeat.update(base,10.79),null);assert.equal(repeat.update(base,10.8).id,themes.normal);
  const same=new MusicDirector();same.update({...base,dialogue:{character:'elias'}},0);same.update({...base,intervention:'elias'},1);
  same.update({...base,intervention:'elias'},3);assert.equal(same.update(base,4),null,'same-character departure must preserve the original hold');
- assert.equal(same.update(base,10.6).id,themes.normal);
+ assert.equal(same.update(base,5.8).id,themes.normal);
 });
 
 test('tail and visibility dwell use suspended musical time instead of background wall time',()=>{
  const d=new MusicDirector(),base={mode:'gameplay',coins:100};d.update({...base,dialogue:{character:'elias'}},0,0);d.update(base,1,1);
  assert.equal(d.update({...base,visibleZones:{pool:true}},100,1),null);
  assert.equal(d.update({...base,visibleZones:{pool:true}},200,1),null);
- assert.equal(d.update({...base,visibleZones:{pool:true}},209,10.59),null);
- assert.equal(d.update({...base,visibleZones:{pool:true}},210,10.6).id,themes.pool);
+ assert.equal(d.update({...base,visibleZones:{pool:true}},209,5.79),null);
+ assert.equal(d.update({...base,visibleZones:{pool:true}},210,5.8).id,themes.pool);
+});
+
+test('opening welcome clears its hold immediately while later Elias conversations retain two bars',async()=>{
+ const f=fakeAudio();let now=0;
+ const audio=new GameAudio({...f,clock:()=>now,contextFactory:()=>f.context,renderer:async()=>buffer});
+ audio.update({mode:'gameplay',dialogue:{character:'elias'},intervention:'elias'});await audio.unlock();
+ f.context.advance(2);audio.update({dialogue:null});assert.ok(audio.director.tail);
+ audio.endOpeningDialogue();assert.equal(audio.wanted.id,themes.normal);assert.equal(audio.director.tail,null);
+ await new Promise(resolve=>setImmediate(resolve));assert.equal(audio.scheduled.id,themes.normal);
+ audio.update({dialogue:{character:'elias'}});audio.update({dialogue:null});assert.ok(audio.director.tail);assert.equal(audio.wanted.id,themes.elias);
+ f.context.advance(6.79);audio.update({});assert.equal(audio.wanted.id,themes.elias);
+ f.context.advance(6.8);audio.update({});assert.equal(audio.wanted.id,themes.normal);await audio.dispose();
 });

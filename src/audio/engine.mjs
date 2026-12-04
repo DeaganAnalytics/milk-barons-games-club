@@ -170,6 +170,11 @@ export class GameAudio {
     }
   }
 
+  endOpeningDialogue() {
+    this.director.clearCharacterTail();
+    this.update({dialogue:null, intervention:null});
+  }
+
   async prepareOpening() {
     this.loadingOpening = true;
     // Never hold game startup behind a blocked autoplay/resume promise.

@@ -67,7 +67,7 @@ track out over two seconds, enter the next composition bar (wrapping 16 to 1),
 then fade in over two seconds. Title-to-gameplay starts Elias at zero. Melodies do
 not overlap. Gain ramps remain on the audio clock; media playback starts at zero
 gain and fades only after its `playing` event, avoiding a volume step after a stall.
-After a character conversation closes, its theme remains for four bars at that
+After a character conversation closes, its theme remains for two bars at that
 arrangement’s native BPM before an ordinary exploration/environment fade can
 begin. Current state is re-evaluated at expiry; new character encounters, active
 gambling, scripted interventions with another theme, title and game over override
@@ -76,6 +76,11 @@ AudioContext time keeps holds and visibility dwell frozen while backgrounded.
 Interrupted transitions discard obsolete sources. Game over fades to silence over
 three bars. Native MP3 looping and gapless metadata are used, rather than JS loop
 restarts; precise decoder behaviour still requires physical Firefox Android listening.
+
+The opening welcome begins immediately with Elias beside Pip; his approach run is skipped.
+When this opening dialogue closes, its theme changes immediately without a tail;
+his existing departure run does not extend the opening music. Other Elias
+conversations retain the normal two-bar tail.
 
 New Game keeps the title visible with “Loading, please wait…” while opening
 portraits, token artwork and Elias music prepare. Title music fades to silence
