@@ -54,7 +54,7 @@ export async function runGameAudioChecks({send,evaluate},entry){
   await wait("(()=>{const x=new Float32Array(musicMeter.fftSize);musicMeter.getFloatTimeDomainData(x);return x.some(v=>Math.abs(v)>.001);})()",'Restart music must produce audible output');
   await evaluate("(async()=>{const {health}=await document.getElementById('restart-game-frame').contentWindow.eval(\"import('./src/main.mjs')\");health.change(-100);return true;})()");
   await click('restart-game',true);
-  await wait("document.getElementById('restart-game-frame')?.style.visibility==='visible' && document.getElementById('restart-game-frame').contentDocument.getElementById('game-over').hidden && document.getElementById('restart-game-frame').contentDocument.getElementById('conversation-title').textContent==='Elias'",'Second restart did not reset the game');
+  await wait("document.getElementById('restart-game-frame')?.style.visibility==='visible' && document.getElementById('restart-game-frame').contentDocument?.getElementById('game-over')?.hidden===true && document.getElementById('restart-game-frame').contentDocument?.getElementById('conversation-title')?.textContent==='Elias'",'Second restart did not reset the game');
   await wait("audioProbe.status.audible==='outstanding_debts' && audioProbe.context===beforeRestartContext",'Second restart lost music');
   assert.equal(await evaluate("document.querySelectorAll('#restart-game-frame').length===1 && !document.getElementById('restart-game-frame').contentDocument.getElementById('restart-game-frame')"),true,'Repeated restarts must reuse one game frame');
   await send('Page.reload');await wait("!!document.getElementById('music-settings')",'reload failed');

@@ -461,7 +461,10 @@ try {
   await load(1100, 950, false, 'expanded-center');
   await hold('ArrowDown', 50);
   await hold('ArrowLeft', 600);
+  // Leave a clear lane beside the new wall and corner planters.
+  await hold('ArrowRight', 55);
   await hold('ArrowUp', 1200);
+  await hold('ArrowLeft', 55);
   assert.deepEqual(await evaluate('[window.mapScrollX, window.mapScrollY]'), [0, 0]);
   assert.ok(await evaluate(`['creamery-hatch.webp', 'creamery-sign.webp', 'rifle.webp'].every(name =>
     [...window.creameryDraws].some(url => url.endsWith('/' + name)))`));
@@ -528,6 +531,7 @@ try {
   assert.equal(await evaluate('document.getElementById("conversation-line").textContent'), postedGreeting);
   await closeConversation();
   await hold('ArrowLeft', 170);
+  await hold('ArrowRight', 55);
   await hold('ArrowDown', 1900);
   // Back up before crossing the approach to the occupied slot seats.
   await hold('ArrowUp', 30);
@@ -548,7 +552,7 @@ try {
     try { window.advanceFrames(1); }
     finally { CanvasRenderingContext2D.prototype.drawImage = original; }
     return guests.map(([file, height, x, y]) => [file, height, Math.round(x / 2), Math.round(y / 2)]);
-  })()`), [['plum.webp', 66, 147, 603], ['emerald.webp', 66, 206, 603]]);
+  })()`), [['plum.webp', 66, 171, 603], ['emerald.webp', 66, 230, 603]]);
   if (process.env.SCREENSHOT_PREFIX) {
     const shot = await send('Page.captureScreenshot', {format: 'png'});
     await writeFile(`${process.env.SCREENSHOT_PREFIX}-southwest.png`, Buffer.from(shot.data, 'base64'));

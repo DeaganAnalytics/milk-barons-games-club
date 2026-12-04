@@ -357,7 +357,7 @@ test('either guard triggers an escape in Milo’s square without triggering Baro
     assert.equal(updateMilo(milo, baron, 2, 0.05, guards), false);
     assert.equal(milo.fleeing, true);
     assert.ok(milo.x > startX);
-    assert.ok(milo.route[0].x > HALL_CENTER.x);
+    assert.equal(milo.route.at(-1).x, 1264, 'escape destination stays east while intermediate waypoints avoid the plants');
     assert.equal(baron.speech, null);
   }
 });
