@@ -216,6 +216,7 @@ try {
     if (scenario.has('cleaner-test')) spawnRolls.push(0, 0, 0, 0, 0, 0, 0.15);
     let randomState = 42;
     Math.random = () => {
+      if (window.testPlantRoll !== undefined) return window.testPlantRoll;
       if (spawnRolls.length) return spawnRolls.shift();
       randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
       return randomState / 4294967296;
@@ -468,6 +469,26 @@ try {
   assert.deepEqual(await evaluate('[window.mapScrollX, window.mapScrollY]'), [0, 0]);
   assert.ok(await evaluate(`['creamery-hatch.webp', 'creamery-sign.webp', 'rifle.webp'].every(name =>
     [...window.creameryDraws].some(url => url.endsWith('/' + name)))`));
+  // Exercise the real interaction resolver and game action handler at the northwest pot.
+  await hold('ArrowDown', 36);
+  await activate('Pot Plant');
+  await evaluate("[...document.querySelectorAll('#conversation-replies button')].find(b => b.textContent === 'Leave it alone.').click()");
+  await activate('Pot Plant');
+  const beforePlant = await evaluate("(async () => {const game = await import('./src/main.mjs');return {coins: game.coinBalance.count, hearts: game.health.hearts, karma: game.karma.score};})()", true);
+  await evaluate("window.testPlantRoll = .575; [...document.querySelectorAll('#conversation-replies button')].find(b => b.textContent === 'Try to pull it out.').click(); delete window.testPlantRoll;");
+  const plantResult = await evaluate("document.getElementById('conversation-line').textContent");
+  assert.equal(plantResult, 'You uncover a token buried in the soil. Coins: +₥1.');
+  const coinDelta = plantResult.match(/Coins: ([+−])₥(\d+)\./);
+  const heartDelta = plantResult.match(/Health: −([\d.]+) hearts?\./);
+  const afterPlant = await evaluate("(async () => {const game = await import('./src/main.mjs');return {coins: game.coinBalance.count, hearts: game.health.hearts, karma: game.karma.score};})()", true);
+  assert.equal(afterPlant.coins, beforePlant.coins + (coinDelta ? Number(coinDelta[2]) * (coinDelta[1] === '+' ? 1 : -1) : 0));
+  assert.equal(afterPlant.hearts, beforePlant.hearts - (heartDelta ? Number(heartDelta[1]) : 0));
+  assert.equal(afterPlant.karma, beforePlant.karma);
+  await evaluate("document.querySelector('#conversation-replies button').click()");
+  await activate('Pot Plant');
+  assert.equal(await evaluate("document.getElementById('conversation-line').textContent"), "You've already searched this pot plant.");
+  await evaluate("document.querySelector('#conversation-replies button').click()");
+  await hold('ArrowUp', 36);
   const firstIdle = await evaluate('window.creameryIdle');
   await frames(31);
   const secondIdle = await evaluate('window.creameryIdle');

@@ -76,6 +76,61 @@ try {
     }
     return true;
   })()`), true);
+  const plantsCheck = await evaluate(`(async () => {
+    const {createDialogue} = await import('./src/dialogue.mjs');
+    const {plantOutcomes} = await import('./src/pot-plant-dialogue.mjs');
+    const originalRandom = Math.random;
+    const choices = () => [...document.querySelectorAll('#conversation-replies button')];
+    const click = label => choices().find(b => b.textContent === label)?.click();
+    let actions = 0, roll = 0;
+    Math.random = () => roll;
+    const dialogue = createDialogue(undefined, {baronStanding: () => ({coins: 100}), onAction: (action, target) => {
+      if (action === 'searchPotPlant') {actions++; delete target.plantResult;}
+    }});
+    try {
+      let threshold = 0;
+      for (const [index, row] of plantOutcomes.entries()) {
+        roll = 0;
+        const target = {id: 'pot-plant', plantId: String(index), title: 'Pot Plant'};
+        dialogue.open(target);
+        if (choices().length !== 2 || !choices()[1].classList.contains('conversation-exit')) return false;
+        click('Leave it alone.');
+        if (dialogue.isOpen() || actions !== index) return false;
+        dialogue.open(target);
+        roll = (threshold + row[0] / 2) / 100;
+        threshold += row[0];
+        click('Try to pull it out.');
+        if (actions !== index + 1 || choices().length !== 1
+          || !document.getElementById('conversation-line').textContent.startsWith(row[1])
+          || !document.getElementById('conversation-close').hidden
+          || document.getElementById('conversation-title').textContent !== 'Pot Plant'
+          || document.getElementById('conversation-npc').dataset.portrait !== 'pot-plant'
+          || getComputedStyle(document.querySelector('.conversation-portraits figure')).display === 'none') return {stage: 'result', index, actions, choices: choices().map(b => b.textContent), text: document.getElementById('conversation-line').textContent};
+        const expectedMood = index === 15 ? 'thinking' : row[3];
+        if (!document.getElementById('conversation-player').dataset.expression.startsWith(expectedMood + ':')) return {stage: 'mood', index, expectedMood, actual: document.getElementById('conversation-player').dataset.expression};
+        choices()[0].click();
+        if (dialogue.isOpen() || actions !== index + 1) return false;
+        dialogue.open({...target});
+        if (choices().length !== 1 || choices()[0].textContent !== 'Moving on.'
+          || document.getElementById('conversation-line').textContent !== "You've already searched this pot plant.") return false;
+        click('Moving on.');
+      }
+      dialogue.open({id: 'pot-plant', plantId: 'portrait-check', title: 'Pot Plant'});
+      return true;
+    } finally {Math.random = originalRandom;}
+  })()`);
+  assert.equal(plantsCheck, true, 'plant outcomes, actions, exit buttons and Pip portraits');
+  await waitFor("document.getElementById('conversation-npc').dataset.paintedPortrait?.includes('/assets/hall/potted-plant.webp')", 'Shared plant portrait did not load');
+  await send('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
+  assert.equal(await evaluate(`(() => {
+    const figures = [...document.querySelectorAll('.conversation-portraits figure')];
+    return figures.length === 2 && figures.every(f => getComputedStyle(f).display !== 'none')
+      && figures[0].getBoundingClientRect().right <= figures[1].getBoundingClientRect().left + 1
+      && document.documentElement.scrollWidth <= 390;
+  })()`), true, 'plant keeps Pip and the plant side by side on mobile without horizontal overflow');
+  const plantShot = await send('Page.captureScreenshot', {format: 'png'});
+  (await import('node:fs')).writeFileSync('/tmp/milk-plant-mobile.png', Buffer.from(plantShot.data, 'base64'));
+  await send('Emulation.clearDeviceMetricsOverride');
   const boardCheck = await evaluate(`(async () => {
     const {createDialogue} = await import('./src/dialogue.mjs');
     const dialogue = createDialogue();

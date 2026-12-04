@@ -442,5 +442,9 @@
   "assets/dialogue/milo-injured/defiant.webp": [
     "Inward-slanting brows and a tight frown, with facial bruises and scratches.",
     "Defiance; medium. Refusal or resistance after the Baron has injured Milo."
+  ],
+  "assets/hall/potted-plant.webp": [
+    "Green foliage in a cream and gold urn with a milk-bottle medallion; the same artwork used by the nine hall plants.",
+    "Static environmental portrait. Shared by all pot plant interactions; no expression variants."
   ]
 }
