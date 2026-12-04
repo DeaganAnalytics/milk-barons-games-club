@@ -281,3 +281,39 @@ test('new game resets director, area, balance and stale audio requests without r
  audio.update({mode:'gameover'});const context=audio.context;audio.recovery={position:10};audio.beginNewGame();assert.equal(audio.recovery,null);
  assert.equal(audio.context,context);assert.equal(audio.wanted.id,themes.elias);assert.equal(audio.state.coins,100);assert.equal(audio.state.dialogue,null);assert.deepEqual(audio.state.visibleZones,{});assert.equal(audio.director.tail,null);assert.equal(audio.loadingOpening,true);await audio.dispose();
 });
+
+test('opening Elias handoff starts the main theme at zero, then later dialogue exits retain next-bar switching',async()=>{
+ const f=fakeAudio(),a=new GameAudio({...f,contextFactory:()=>f.context,renderer:async()=>buffer});
+ const settle=()=>new Promise(resolve=>setImmediate(resolve));
+ a.beginNewGame();await a.unlock();await settle();
+ a.update({mode:'gameplay',dialogue:{character:'elias'},intervention:'elias'});await settle();
+ f.context.advance(13);a.player.flush();
+ a.endOpeningDialogue();await settle();
+ assert.equal(a.scheduled.id,themes.normal);assert.equal(a.scheduled.offset,0);
+ assert.equal(a.wanted.startFromBeginning,undefined);
+ f.context.advance(a.scheduled.when+.1);a.player.flush();
+ a.update({dialogue:{character:'elias'}});await settle();
+ f.context.advance(a.scheduled.when+8);a.player.flush();
+ a.update({dialogue:null});
+ f.context.advance(f.context.currentTime+4.8);a.update({});await settle();
+ assert.equal(a.scheduled.id,themes.normal);
+ assert.ok(a.scheduled.offset>0,'later returns must not restart the main theme');
+ near(a.scheduled.offset,nextBarOffset(a.player.position(a.player.active,a.scheduled.when),a.player.active.meta,a.player.pending.voice.meta));
+ await a.dispose();
+});
+
+test('opening start instruction survives disabled audio and does not leak into an interrupted later cue',async()=>{
+ const f=fakeAudio(),a=new GameAudio({...f,contextFactory:()=>f.context,renderer:async()=>buffer});
+ a.beginNewGame();a.update({mode:'gameplay',dialogue:{character:'elias'}});a.endOpeningDialogue();
+ assert.equal(a.wanted.startFromBeginning,true);
+ await a.unlock();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(a.scheduled.offset,0);assert.equal(a.wanted.startFromBeginning,undefined);
+ a.update({dialogue:{character:'baron'}});await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(a.wanted.startFromBeginning,undefined);
+ await a.dispose();
+ const g=fakeAudio(),b=new GameAudio({...g,contextFactory:()=>g.context,renderer:async()=>buffer});
+ b.beginNewGame();b.update({mode:'gameplay',dialogue:{character:'elias'}});b.endOpeningDialogue();
+ b.update({dialogue:{character:'baron'}});
+ assert.equal(b.wanted.id,themes.baron);assert.equal(b.wanted.startFromBeginning,undefined);
+ await b.dispose();
+});
