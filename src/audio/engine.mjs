@@ -2,7 +2,7 @@ import {SynthesisQueue} from './synthesis-queue.mjs';
 import {soundtrack} from './manifest.mjs';
 import {loadMediaTrack} from './media-track.mjs';
 import {NativeMusicPlayer} from './native-player.mjs';
-import {MusicDirector, musicTiming, resolveMusic} from './music-state.mjs';
+import {MusicDirector, musicTiming, resolveMusic, themes} from './music-state.mjs';
 
 export const defaultAudioPreferences = {muted: false, master: .8, music: .5, ambience: .6, effects: .6};
 export function createMusicContext(Context = globalThis.AudioContext || globalThis.webkitAudioContext) {
@@ -52,13 +52,16 @@ export class GameAudio {
 
   notify() { this.onStatus(this.status); }
 
-  update(patch) {
+  update(patch, {startFromBeginning = false} = {}) {
     if (patch.mode) this.loadingOpening = false;
     if (this.disposed) return;
     this.player?.flush();
     this.state = {...this.state, ...patch};
     const next = this.director.update(this.state, this.clock(), this.context?.currentTime ?? this.clock());
-    if (next) { this.wanted = next; if (this.player) this.transition(next); }
+    if (next) {
+      this.wanted = startFromBeginning && next.id === themes.normal ? {...next, startFromBeginning: true} : next;
+      if (this.player) this.transition(this.wanted);
+    }
     return this.wanted;
   }
 
@@ -186,7 +189,7 @@ export class GameAudio {
 
   endOpeningDialogue() {
     this.director.clearCharacterTail();
-    this.update({dialogue:null, intervention:null});
+    this.update({dialogue:null, intervention:null}, {startFromBeginning:true});
   }
 
   async prepareOpening() {
@@ -227,8 +230,10 @@ export class GameAudio {
       if (revision !== this.revision || this.disposed) return;
       const meta = soundtrack.find(track => track.id === cue.id);
       this.scheduled = this.player.change(buffer, meta, {
-        fadeOut: this.timing.fadeOut, fadeIn: this.timing.fadeIn, origin: this.recovery
+        fadeOut: this.timing.fadeOut, fadeIn: this.timing.fadeIn, origin: this.recovery, startFromBeginning: cue.startFromBeginning === true
       });
+      // Consume only this transition's opening instruction, never a later cue.
+      if (cue.startFromBeginning && this.wanted === cue) this.wanted = {id: cue.id, priority: cue.priority};
       this.recovery = null;
       this.error = null;
       this.notify();

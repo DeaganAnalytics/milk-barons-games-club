@@ -108,7 +108,7 @@ export class NativeMusicPlayer {
     if (this.active) this.ramp(this.active, 1, this.context.currentTime, .1);
   }
 
-  change(buffer, meta, {fadeOut = 2, fadeIn = 2, origin = null} = {}) {
+  change(buffer, meta, {fadeOut = 2, fadeIn = 2, origin = null, startFromBeginning = false} = {}) {
     this.cancelTransition();
     const now = this.context.currentTime;
     if (this.active?.id === meta.id) {
@@ -116,9 +116,9 @@ export class NativeMusicPlayer {
     }
     const when = now + (this.active ? fadeOut : .02);
     const from = this.active ? {meta: this.active.meta, position: this.position(this.active, when)} : origin;
-    // Title -> gameplay is always a fresh start. Club -> club selects the
-    // beginning of the NEXT bar after the outgoing bar at fade-out completion.
-    const offset = nextBarOffset(from?.position ?? 0, from?.meta, meta);
+    // Title -> gameplay and the explicit opening handoff start at zero.
+    // Regular club transitions enter the NEXT bar after fade-out completion.
+    const offset = startFromBeginning ? 0 : nextBarOffset(from?.position ?? 0, from?.meta, meta);
     const source = buffer.url ? createMediaVoice(this.context, buffer, this.onError) : this.context.createBufferSource();
     const gain = this.context.createGain();
     source.buffer = buffer;

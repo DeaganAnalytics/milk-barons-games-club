@@ -40,6 +40,18 @@ export async function runGameAudioChecks({send,evaluate},entry){
   await wait("!audioProbe.player.active.source.media.paused && audioProbe.context.state==='running'",'Media did not resume after backgrounding');
   await evaluate("(()=>{const m=audioProbe.player.active.source.media;m.currentTime=m.duration-.12;return true;})()");
   await wait("audioProbe.player.active.source.media.currentTime<1 && !audioProbe.player.active.source.media.paused",'Native MP3 loop did not wrap');
+  // Finish the real welcome after advancing Elias beyond bar one. Only this
+  // handoff must start exploration at zero rather than mapping to the next bar.
+  assert.equal(await evaluate(`(()=>{
+    audioProbe.player.active.source.media.currentTime=12;
+    const click=label=>{const b=[...document.querySelectorAll('#conversation-replies button')].find(b=>b.textContent===label);if(!b)throw Error('Missing welcome choice: '+label);b.click();};
+    const advance=()=>{for(let i=0;i<4&&document.querySelector('#conversation-advance button');i++)document.querySelector('#conversation-advance button').click();};
+    for(const label of ['Where am I?','Someone has to stand up for the working class!','A HUNDRED MILK TOKENS?!','What sort of game?',"Wait. You're giving me money because I owe you money?","THAT'S SLAVERY!"]){advance();click(label);}
+    advance();click('I have no more questions.');document.getElementById('conversation-close').click();
+    return document.getElementById('conversation').hidden;
+  })()`),true,'Opening conversation must close normally');
+  await wait("audioProbe.status.audible==='dairy_aristocracy'",'Main theme did not follow the opening dialogue');
+  assert.equal(await evaluate('audioProbe.player.active.offset'),0,'Opening Elias to exploration must start the main theme from the beginning');
   await evaluate("(async()=>{const {coinBalance}=await import('./src/main.mjs');coinBalance.change(-100);return true;})()");
   await wait("!document.getElementById('game-over').hidden && audioProbe.scheduled?.id===null",'Game over must fade music to silence');
   const seconds=await evaluate('audioProbe.scheduled.fade');assert.ok(seconds>5&&seconds<10,'Fade must last a few bars');
