@@ -131,6 +131,49 @@ try {
   const plantShot = await send('Page.captureScreenshot', {format: 'png'});
   (await import('node:fs')).writeFileSync('/tmp/milk-plant-mobile.png', Buffer.from(plantShot.data, 'base64'));
   await send('Emulation.clearDeviceMetricsOverride');
+  const artworks = await evaluate("(async()=>{const {HALL_ARTWORKS}=await import('./src/hall-artwork.mjs');return HALL_ARTWORKS.map(({id,title,kind})=>({id,title,kind}));})()");
+  for (const mobile of [false, true]) {
+    await send('Emulation.setDeviceMetricsOverride', {width: mobile ? 390 : 1100, height: mobile ? 844 : 950, deviceScaleFactor: 1, mobile});
+    await evaluate(`(async()=>{
+      const {createDialogue}=await import('./src/dialogue.mjs');
+      window.artworkActions=0;
+      window.artworkInspection=createDialogue(undefined,{onAction:action=>{if(action==='searchArtwork')artworkActions++;}});
+    })()`);
+    for (const [index,artwork] of artworks.entries()) {
+      assert.equal(await evaluate(`(()=>{
+        artworkInspection.open(${JSON.stringify(artwork)});
+        const replies=[...document.querySelectorAll('#conversation-replies button')];
+        return document.getElementById('conversation-title').textContent===${JSON.stringify(artwork.title)}
+          && replies.length===2 && replies[0].textContent===${JSON.stringify(artwork.kind==='banner'?'Have a look behind it.':'Examine it more closely.')}
+          && replies[1].textContent==='Leave it alone.' && replies[1].classList.contains('conversation-exit')
+          && document.getElementById('conversation-close').hidden
+          && getComputedStyle(document.querySelector('.conversation-portraits figure')).display!=='none';
+      })()`),true,'Artwork opening: '+artwork.id);
+      await waitFor(`document.getElementById('conversation-npc').dataset.paintedPortrait?.includes('/assets/dialogue/artwork/${artwork.kind}.webp')`,'Shared artwork portrait did not load: '+artwork.id);
+      assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth"),true,'Artwork mobile overflow');
+      await evaluate("document.querySelectorAll('#conversation-replies button')[1].click()");
+      assert.equal(await evaluate(`(()=>{
+        artworkInspection.open(${JSON.stringify(artwork)});
+        document.querySelector('#conversation-replies button').click();
+        return artworkActions===${index+1} && document.querySelectorAll('#conversation-replies button').length===1
+          && document.getElementById('conversation-close').hidden && document.querySelectorAll('#conversation-advance button').length===0;
+      })()`),true,'Artwork search applies once and shows a single Pip response');
+      if(mobile){
+        const shot=await send('Page.captureScreenshot',{format:'png'});
+        (await import('node:fs')).writeFileSync('/tmp/milk-'+artwork.id+'-mobile.png',Buffer.from(shot.data,'base64'));
+      }
+      assert.equal(await evaluate(`(()=>{
+        document.querySelector('#conversation-replies button').click();
+        if(artworkInspection.isOpen())return false;
+        artworkInspection.open(${JSON.stringify(artwork)});
+        const response=document.querySelector('#conversation-replies button');
+        if(document.getElementById('conversation-line').textContent!==${JSON.stringify(artwork.kind==='banner'?"You've already looked behind this banner.":"You've already examined this tapestry.")}
+          ||response.textContent!=='Moving on.'||artworkActions!==${index+1})return false;
+        response.click();return !artworkInspection.isOpen();
+      })()`),true,'Searched artwork stays consumed');
+    }
+  }
+  await send('Emulation.clearDeviceMetricsOverride');
   const boardCheck = await evaluate(`(async () => {
     const {createDialogue} = await import('./src/dialogue.mjs');
     const dialogue = createDialogue();

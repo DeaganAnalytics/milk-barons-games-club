@@ -446,5 +446,13 @@
   "assets/hall/potted-plant.webp": [
     "Green foliage in a cream and gold urn with a milk-bottle medallion; the same artwork used by the nine hall plants.",
     "Static environmental portrait. Shared by all pot plant interactions; no expression variants."
+  ],
+  "assets/dialogue/artwork/banner.webp": [
+    "Gold-trimmed burgundy swallowtail banner with a cream milk-bottle emblem.",
+    "Static artwork inspection portrait. Preserve the wall hanging’s design; no expression variants."
+  ],
+  "assets/dialogue/artwork/tapestry.webp": [
+    "Burgundy tapestry with a gold milk-bottle shield, wheat branches, ornamental scrolls and tassels.",
+    "Static artwork inspection portrait. Preserve the wall hanging’s design; no expression variants."
   ]
 }

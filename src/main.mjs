@@ -1,3 +1,4 @@
+import {HALL_ARTWORKS} from './hall-artwork.mjs';
 import {audio} from './audio/game-audio.mjs';
 import {dancers} from './dancers.mjs';
 import {createInvitationDance, advanceInvitationDance} from './dance-invitation.mjs';
@@ -323,9 +324,10 @@ const dialogue = createDialogue(baron, {
       invitationElapsed = elapsed;
       return;
     }
-    if (action === 'searchPotPlant') {
-      const result = target.plantResult;
-      delete target.plantResult;
+    if (action === 'searchPotPlant' || action === 'searchArtwork') {
+      const resultKey = action === 'searchPotPlant' ? 'plantResult' : 'artworkResult';
+      const result = target[resultKey];
+      delete target[resultKey];
       if (result) {
         coinBalance.change(result.coins);
         health.change(result.hearts);
@@ -696,6 +698,7 @@ function interactionGuests() {
     && !(guestEnclosure.active && insideGuestEnclosure(guest))
     && !(guest === sleepingGamblerTarget && sleepingGambler.pose(elapsed).awake));
   nearbyGuests.push(...HALL_PLANTS.map(plant => ({...plant, id: 'pot-plant', plantId: plant.id, title: 'Pot Plant', radius: 20})));
+  nearbyGuests.push(...HALL_ARTWORKS);
   nearbyGuests.push(divingBoard);
   nearbyGuests.push(mystic, {id: 'pipe', title: 'Pipe', x: pipeHatch.x, y: pipeHatch.y - 29, radius: 14});
   if (player.djAccess) nearbyGuests.push(djTarget);

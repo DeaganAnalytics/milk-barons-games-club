@@ -1,5 +1,6 @@
+import {HALL_ARTWORKS} from './hall-artwork.mjs';
 import {bartender, creameryHatch} from './creamery.mjs';
-import {HALL_CENTER, EAST_EDGE, MAP_HEIGHT, NORTH_EDGE, pipeHatch, ROOM_WIDTH, RUGS, SIDE_RUGS, SOUTH_EDGE, SOUTH_TRIM_Y, WEST_EDGE} from './room.mjs';
+import {HALL_CENTER, EAST_EDGE, MAP_HEIGHT, NORTH_EDGE, pipeHatch, ROOM_WIDTH, RUGS, SOUTH_EDGE, SOUTH_TRIM_Y, WEST_EDGE} from './room.mjs';
 
 const assetNames = [
   'wall-panel', 'end-column', 'base-trim', 'double-door',
@@ -84,13 +85,11 @@ export function composeHall(art) {
   drawCentered('creamery-hatch', bartender.x, creameryHatch.top, creameryHatch.width, creameryHatch.height);
   drawCentered('creamery-sign', bartender.x, NORTH_EDGE + 22, 166, 19);
   drawCentered('double-door', HALL_CENTER.x, NORTH_EDGE + 15, 176, 176);
-  drawCentered('burgundy-banner', HALL_CENTER.x - 170, NORTH_EDGE + 43, 62, 93);
   const hatch = art['pipe-refill-hatch'];
   drawCentered('pipe-refill-hatch', pipeHatch.x, pipeHatch.top, pipeHatch.width,
     pipeHatch.width * hatch.naturalHeight / hatch.naturalWidth);
   drawCentered('pipe-refill-sign', pipeHatch.x, pipeHatch.top - 28, 76, 25);
-  drawCentered('red-banner', HALL_CENTER.x + 170, NORTH_EDGE + 43, 62, 93);
-  for (const rug of SIDE_RUGS) drawCentered('tapestry', rug.x, NORTH_EDGE + 28, 112, 130);
+  for (const artwork of HALL_ARTWORKS) drawCentered(artwork.asset, artwork.x, artwork.top, artwork.width, artwork.height);
 
   ctx.restore();
   const column = art['end-column'];
