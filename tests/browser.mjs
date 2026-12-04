@@ -118,9 +118,8 @@ async function load(width, height, mobile, name, url = site) {
   await waitFor('window.hasGameFrame && document.getElementById("title-menu").hidden && document.readyState === "complete"');
   assert.equal(await evaluate('document.getElementById("conversation-title").textContent'), 'Elias', 'Opening dialogue must exist before advancing any gameplay frames');
   assert.equal(await evaluate("(async()=>{const {elias}=await import('./src/elias.mjs');const {createPlayer}=await import('./src/player.mjs');const p=createPlayer();return elias.x===p.x-36&&elias.y===p.y&&!elias.running;})()",true),true,'Elias must spawn beside Pip without an approach run');
-  // This runner advances RAF synchronously. Decode the visible guard artwork
-  // before fast-forwarding the opening, so the guard-dependent question is based
-  // on an actually rendered guard rather than network/decode timing.
+  // Warm guard artwork for the first world view. The immediate welcome itself
+  // does not count as seeing a guard while the world canvas is hidden.
   await evaluate(`(async () => {
     await Promise.all(['concealed', 'rifle'].map(async name => {
       const image = new Image(); image.src = new URL('./assets/guards/' + name + '.webp', document.baseURI);
@@ -161,7 +160,7 @@ async function load(width, height, mobile, name, url = site) {
     await reply('How do I double my money?', 'As an aspiring capitalist, I am sure you vill figure it out. Zis establishment offers many delightful games through vich you may multiply your fortune.');
     await reply('Continue', 'Now, Master Pip, do you have any questions?');
     const remaining = await evaluate('Array.from(document.querySelectorAll("#conversation-replies button"), button => button.textContent)');
-    assert.deepEqual(remaining, ['Are those guards cows?', 'Can I just leave?', 'Does my family know where I am?', 'I have no more questions.']);
+    assert.deepEqual(remaining, ['Can I just leave?', 'Does my family know where I am?', 'I have no more questions.'], 'Immediate welcome must not count as seeing guards before the world is displayed');
   }
   await reply('I have no more questions.', 'Vonderful. I vish you a most profitable evening, Master Pip.');
   assert.equal(await evaluate('document.querySelector("#coin-counter").hidden'), true);
