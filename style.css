@@ -748,3 +748,9 @@ body.at-title { padding: 0; }
 .title-version { margin: 0 0 1rem; color: #f3dfb4; font-size: 1rem; }
 #audio-settings .audio-unavailable { color: #a1a7a1; opacity: .65; }
 #audio-settings input:disabled { cursor: not-allowed; filter: grayscale(1); }
+
+body.restart-host { overflow:hidden; padding:0; }
+body.restart-host > :not(#restart-game-frame):not(#restart-loading) { display:none !important; }
+#restart-game-frame { position:fixed; inset:0; width:100%; height:100%; height:100dvh; border:0; background:#14271e; }
+#restart-loading { position:fixed; inset:0; display:grid; place-items:center; color:#f4edd9; background:#14271e; font:1.2rem Georgia,serif; }
+#restart-loading[hidden] { display:none; }

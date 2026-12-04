@@ -165,6 +165,7 @@ const reportPortraits = new Map(['guard-angry', 'guard-radio', 'guard-listening'
 const injuredMiloPortraits = new Map(['worried', 'sad', 'relieved', 'angry', 'defiant'].map(mood =>
   [mood, new URL('../assets/dialogue/milo-injured/' + mood + '.webp', import.meta.url)]));
 const sharedPortraitLoader = createPortraitLoader();
+export function disposeDialoguePortraits(){sharedPortraitLoader.dispose();}
 const portraitAtlas = new URL('../assets/dialogue/portraits.webp', import.meta.url);
 
 const pipePortraitMoods = [

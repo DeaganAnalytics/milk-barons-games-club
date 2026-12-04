@@ -17,12 +17,12 @@ runtime dependency is required; root and `/dev/` work on static GitHub Pages.
 | Exploration, >=176 tokens | The Cream of Society V2 | 140 |
 | Exploration, 25–49 tokens | Skimming the Bottom | 112 |
 | Exploration, <25 tokens | Udder Desperation V2 | 104 |
-| Milk pool artwork on screen continuously for more than 3 seconds | Skimmy Dipping | 132 |
+| Milk pool artwork on screen continuously for more than 3 seconds, or lifeguard dialogue | Skimmy Dipping | 132 |
 | Dance-floor artwork on screen continuously for more than 3 seconds, or scripted invitation dance | Pasteurised Disco | 140 |
 | Elias dialogue, initial welcome, approach, departure, fees/tax/other interventions | Outstanding Debts | 100 |
 | Baron dialogue and scripted karma audience | His Dairy Majesty | 120 |
 | Opening the talking pokie interaction through leaving its session | The House Always Wins | 148 |
-| Guard, lifeguard, practice guard, off-duty guard dialogue and guard interventions | The Dairy Guard — Baron's Authority | 120 |
+| Guard, practice guard, off-duty guard dialogue and guard interventions | The Dairy Guard — Baron's Authority | 120 |
 | Ordinary waiter, waitress, Pipe, bartender, Skim and pillory-attendant dialogue | At Your Service — Retro V3 | 108 |
 | Milk Mystic dialogue | The Divine Dairy — Unsettling | 116 |
 | Selected Brie boyfriend, Genevieve single, Penelope seduction/networking branches | Dairy Attraction — Casanova V5 | 132 |
@@ -43,7 +43,9 @@ Decisions where the original mapping did not name an exact branch:
   does not trigger it. Losing or failing a wager does not change that session cue.
 - Pool and dance zones use actual rendered artwork visibility, including partial
   visibility, after more than three continuous seconds. Leaving the screen resets
-  dwell; dialogue portraits do not count as the world being on screen. Actual
+  dwell; dialogue portraits do not accrue new area-entry time. Existing area
+  context is retained behind dialogue, and closing a conversation restores the
+  currently visible pool/dance theme without a general-exploration detour. Actual
   invitation dances remain immediate scripted overrides.
 - Professor, ordinary guests, swimmers, dancer conversations and DJ conversation
   have no additional character theme assigned; they retain the environmental or
@@ -67,7 +69,7 @@ track out over two seconds, enter the next composition bar (wrapping 16 to 1),
 then fade in over two seconds. Title-to-gameplay starts Elias at zero. Melodies do
 not overlap. Gain ramps remain on the audio clock; media playback starts at zero
 gain and fades only after its `playing` event, avoiding a volume step after a stall.
-After a character conversation closes, its theme remains for four bars at that
+After a character conversation closes, its theme remains for two bars at that
 arrangement’s native BPM before an ordinary exploration/environment fade can
 begin. Current state is re-evaluated at expiry; new character encounters, active
 gambling, scripted interventions with another theme, title and game over override
@@ -76,6 +78,12 @@ AudioContext time keeps holds and visibility dwell frozen while backgrounded.
 Interrupted transitions discard obsolete sources. Game over fades to silence over
 three bars. Native MP3 looping and gapless metadata are used, rather than JS loop
 restarts; precise decoder behaviour still requires physical Firefox Android listening.
+
+The opening welcome begins immediately with Elias beside Pip; his approach run is skipped.
+When this opening dialogue closes, its theme changes immediately without a tail;
+his existing departure run does not extend the opening music. The exploration
+MP3 is prepared during the welcome so that transition can begin promptly. Other Elias
+conversations retain the normal two-bar tail.
 
 New Game keeps the title visible with “Loading, please wait…” while opening
 portraits, token artwork and Elias music prepare. Title music fades to silence
@@ -122,6 +130,23 @@ blocking gameplay. Obsolete nodes, element sources and timers are released.
 
 Versioned script/style URLs and the import map remain cache-safe. Production music
 URLs are tied to the staged module revision to avoid stale music after later edits.
+
+## Restart and audio ownership
+
+Restart no longer relies on a session-storage flag or reloads the audio-owning
+page. It opens a fresh same-origin game document with a restart URL marker in one
+full-viewport frame, sharing the original page’s already-unlocked GameAudio.
+This preserves the Restart gesture’s autoplay permission and resumes Elias’s theme
+without another settings tap. Subsequent restarts navigate that same game frame;
+there is no growing frame stack. All gameplay modules and one-time flags are fresh.
+The previous game releases its composed hall/canvas, sprite sources and decoded
+portrait cache before replacement, rather than keeping two rendered scenes alive.
+
+A loading message hides the frame until the Elias welcome is ready. Focus is
+restored to the dialogue container. Ready/loading messages are restricted to the
+expected same-origin frame. Child unloads detach status listeners but do not close
+the owner’s audio context. Returning to Menu navigates the owner to a fresh title
+page; leaving the owner disposes audio normally. Audio preferences persist as before.
 
 ## Verification
 

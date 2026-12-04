@@ -100,9 +100,9 @@ export function composeHall(art) {
   for (const rug of RUGS) {
     if (rug.x === HALL_CENTER.x && rug.y === HALL_CENTER.y) {
       // A 202-pixel circle occupies approximately the old 143 × 224 rug area.
-      // The Baron sprite is visually centred above its movement anchor.
-      // Raise only the rug artwork to align their visible centres at spawn.
-      ctx.drawImage(art.centerRug, rug.x - 101, rug.y - 108, 202, 202);
+      // The opaque rug motif is ~5 source pixels right of the image centre.
+      // Align visible centres, including the Baron sprite’s vertical anchor.
+      ctx.drawImage(art.centerRug, rug.x - 103, rug.y - 107, 202, 202);
       continue;
     }
     ctx.save();

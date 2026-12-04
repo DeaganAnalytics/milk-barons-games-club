@@ -33,7 +33,7 @@ import {advanceGuestEscort, beginGuestEscort, guestRopesInView} from './guest-es
 import {bartender, createCreameryGuard} from './creamery.mjs';
 import {createMilkService, runServiceStaff, updateMilkService} from './milk-service.mjs';
 import {advanceBaronApproach, returnBaronToRug, callOutMilo, createBaron, isBaronDancing, isOnscreen, updateBaronIdleSpeech, updateBaronAttention, updateBaronWalk} from './baron.mjs';
-import {createDialogue} from './dialogue.mjs';
+import {createDialogue, disposeDialoguePortraits} from './dialogue.mjs';
 import {createGuards, dispatchGuardToMilo, dispatchRovingGuardsToPool, summonBaronGuard, summonGuard, summonGuardFromOffscreen, updateGuards} from './guards.mjs';
 import {createMilo, fleeMilo, updateMilo} from './milo.mjs';
 import {bindControls} from './input.mjs';
@@ -70,7 +70,6 @@ let seenCowGuard = false;
 let heardJadeCowGuard = false;
 let musicVisibility = {pool: false, dance: false};
 const render = createRenderer(document.getElementById('game'), () => { seenCowGuard = true; }, sleepingGambler, mystic, () => !staff.includes(lin), (visible) => { heardJadeCowGuard = visible; }, visible => { musicVisibility = visible; });
-let eliasApproaching = true;
 let eliasDeparture = null;
 let eliasScene = null;
 let seenMilo = false;
@@ -579,6 +578,7 @@ const dialogue = createDialogue(baron, {
     if (action === 'eliasVampireFine') clubEvent('Elias charges you for bringing up vampires again.', () => coinBalance.change(-1));
     if (action === 'collectTax') clubEvent('Elias takes the Baron’s cut.', () => coinBalance.collectTax());
     if (action === 'finishEliasWelcome') {
+      audio.endOpeningDialogue();
       document.getElementById('coin-counter').hidden = false;
       clearInput();
       player.walking = false;
@@ -707,9 +707,9 @@ function warnAtGuestGate() {
 
 
 const {readMovement, clearInput} = bindControls({
-  isPaused: () => document.getElementById('audio-settings').open || Boolean(invitationDance || diveScene) || eliasApproaching || Boolean(eliasDeparture || eliasScene) || !gameOver.hidden || dialogue.isOpen() || Boolean(guestEscort || ropeWarning.scene || rangeFall),
+  isPaused: () => document.getElementById('audio-settings').open || Boolean(invitationDance || diveScene) || Boolean(eliasDeparture || eliasScene) || !gameOver.hidden || dialogue.isOpen() || Boolean(guestEscort || ropeWarning.scene || rangeFall),
   nudge: (dx, dy) => {
-    if (invitationDance || diveScene || eliasApproaching || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
+    if (invitationDance || diveScene || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
     if (dx < 0 && nearGuestGate(player) && ropeWarning.talks < 2) warnAtGuestGate();
     else {
       const previous = {x: player.x, y: player.y};
@@ -720,7 +720,7 @@ const {readMovement, clearInput} = bindControls({
   interact: () => {
     if (document.getElementById('audio-settings').open) return;
     if (dialogue.isOpen() || guestEscort || ropeWarning.scene) return;
-    if (invitationDance || diveScene || eliasApproaching || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
+    if (invitationDance || diveScene || eliasDeparture || eliasScene || !gameOver.hidden || milkBalloon || rangeFall) return;
     const nearbyGuests = interactionGuests();
     const target = nearbyPracticeGuard(player) ?? nearestInteraction(player, baron, milo, guards, nearbyGuests);
     if (target) {
@@ -764,9 +764,9 @@ function frame(timestamp) {
   lastFrame = timestamp;
   if (!gameOver.hidden) return;
   audio.update({mode: 'gameplay', coins: coinBalance.count,
-    visibleZones: dialogue.isOpen() ? {} : musicVisibility,
+    visibleZones: musicVisibility, worldObscured: dialogue.isOpen(),
     intervention: invitationDance ? 'dance' : eliasScene?.conversation?.baronKarma ? 'baron'
-      : eliasApproaching || eliasDeparture || eliasScene ? 'elias'
+      : eliasScene ? 'elias'
       : linConfrontation || linKindness?.approaching ? 'lin-waitress'
       : guestEscort || ropeWarning.scene || diveScene || rangeFall ? 'guard' : brieCurdActions.musicIntervention(),
     dialogue: dialogue.musicState(), gambling: dialogue.musicState()?.cue === 'gambling'});
@@ -798,17 +798,6 @@ function frame(timestamp) {
     return;
   }
   if (dialogue.isOpen()) {
-    requestAnimationFrame(frame);
-    return;
-  }
-  if (eliasApproaching) {
-    const arrived = advanceEliasRun(elias, player, dt, 36);
-    render(player, baron, milo, guards, cameraLeft(player.x), cameraTop(player.y), elapsed);
-    if (arrived) {
-      eliasApproaching = false;
-      clearInput();
-      dialogue.open({...elias, welcome: true});
-    }
     requestAnimationFrame(frame);
     return;
   }
@@ -1089,4 +1078,14 @@ function frame(timestamp) {
   requestAnimationFrame(frame);
 }
 
+export function disposeGame() {
+  clearInput();
+  render.dispose();
+  disposeDialoguePortraits();
+  for(const image of healthImages)image.removeAttribute('src');
+}
+
+// Start at the conversation: only the existing departure is animated.
+Object.assign(elias, {x: player.x - 36, y: player.y, facing: facingIndex(36, 0), running: false});
+dialogue.open({...elias, welcome: true});
 requestAnimationFrame(frame);
