@@ -41,7 +41,7 @@ import {createPartyChatter, updatePartyChatter} from './party-chatter.mjs';
 import {partyGuests} from './party-guests.mjs';
 import {createPlayer, movePlayer, takeDanceExit, updatePlayer} from './player.mjs';
 import {createRenderer} from './render.mjs';
-import {cameraLeft, cameraTop, DANCE_FLOOR, guestEnclosure, insideGuestEnclosure, PRACTICE_RANGE, MILK_FOUNTAIN, MILK_POOL, isBlocked, nearGuestGate, nearestInteraction, onDanceFloor, pipeHatch, routeAroundBaron, ROOM_HEIGHT, ROOM_WIDTH} from './room.mjs';
+import {cameraLeft, cameraTop, HALL_PLANTS, DANCE_FLOOR, guestEnclosure, insideGuestEnclosure, PRACTICE_RANGE, MILK_FOUNTAIN, MILK_POOL, isBlocked, nearGuestGate, nearestInteraction, onDanceFloor, pipeHatch, routeAroundBaron, ROOM_HEIGHT, ROOM_WIDTH} from './room.mjs';
 import {emptyStaffGlass, createStaff, updateStaff} from './staff.mjs';
 
 const player = createPlayer();
@@ -321,6 +321,15 @@ const dialogue = createDialogue(baron, {
         (x, y, actor) => isBlocked(x, y, 14, baron, actor)
           || [...guards, ...staff, ...dancers.filter(d => d.id !== 'coral' && !(action === 'danceWithJade' && d.id === 'jade'))].some(npc => Math.hypot(x - npc.x, y - npc.y) < 30));
       invitationElapsed = elapsed;
+      return;
+    }
+    if (action === 'searchPotPlant') {
+      const result = target.plantResult;
+      delete target.plantResult;
+      if (result) {
+        coinBalance.change(result.coins);
+        health.change(result.hearts);
+      }
       return;
     }
     if (action === 'diveIntoMilk') { clearInput(); diveScene = createDive(player); milkPool.diving = true; return; }
@@ -686,6 +695,7 @@ function interactionGuests() {
     && !(guest === lin && (linConfrontation || dialogue.linRelationship() === 'departed'))
     && !(guestEnclosure.active && insideGuestEnclosure(guest))
     && !(guest === sleepingGamblerTarget && sleepingGambler.pose(elapsed).awake));
+  nearbyGuests.push(...HALL_PLANTS.map(plant => ({...plant, id: 'pot-plant', plantId: plant.id, title: 'Pot Plant', radius: 20})));
   nearbyGuests.push(divingBoard);
   nearbyGuests.push(mystic, {id: 'pipe', title: 'Pipe', x: pipeHatch.x, y: pipeHatch.y - 29, radius: 14});
   if (player.djAccess) nearbyGuests.push(djTarget);
