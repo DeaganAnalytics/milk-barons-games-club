@@ -23,7 +23,7 @@ import {staffFrame, staffIds} from './staff.mjs';
 import {speechBubbleLayout} from './speech-layout.mjs';
 import {TURN} from './directions.mjs';
 import {isBaronDancing, isOnscreen, speechOpacity} from './baron.mjs';
-import {DANCE_FLOOR, guestEnclosure, MILK_BAG_BASKET, MILK_FOUNTAIN, MILK_POOL, NORTH_EDGE, PILLORY, PILLORY_ATTENDANT, PRACTICE_RANGE, pipeHatch, professorFeet, ROOM_WIDTH, ROOM_HEIGHT, SLOT_STATIONS, WEST_EDGE} from './room.mjs';
+import {DANCE_FLOOR, HALL_PLANTS, HALL_PLANT_WIDTH, HALL_PLANT_HEIGHT, guestEnclosure, MILK_BAG_BASKET, MILK_FOUNTAIN, MILK_POOL, NORTH_EDGE, PILLORY, PILLORY_ATTENDANT, PRACTICE_RANGE, pipeHatch, professorFeet, ROOM_WIDTH, ROOM_HEIGHT, SLOT_STATIONS, WEST_EDGE} from './room.mjs';
 import {composeHall, loadHallArt} from './hall-art.mjs';
 
 function loadSpriteImage(name, extension = "png") {
@@ -315,6 +315,7 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
     {position: MILK_BAG_BASKET, width: 46, height: 50, depth: 10, art: loadSprite('hall/milk-bag-basket', 'webp')}
   ];
   const fountainArt = loadSprite('hall/milk-fountain', 'webp');
+  const plantArt = loadSprite('hall/potted-plant', 'webp');
   const poolArt = loadSprite('pool/milk-pool', 'webp');
   const lifeguardArt = loadSprite('pool/lifeguard', 'webp');
   const poolClothes = {
@@ -434,6 +435,14 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
       }},
       {depth: milo.y + 20, draw: () => drawMilo(ctx, miloSprite, milo, elapsed)}
     ];
+    if(isReady(plantArt))for(const plant of HALL_PLANTS){
+      if(plant.x+HALL_PLANT_WIDTH/2<cameraX||plant.x-HALL_PLANT_WIDTH/2>cameraX+ROOM_WIDTH
+        ||plant.y<cameraY||plant.y-HALL_PLANT_HEIGHT>cameraY+ROOM_HEIGHT)continue;
+      actors.push({depth:plant.y,draw:()=>{
+        ctx.fillStyle='#25202a40';ctx.beginPath();ctx.ellipse(plant.x,plant.y,15,3,0,0,TURN);ctx.fill();
+        ctx.drawImage(plantArt,plant.x-HALL_PLANT_WIDTH/2,plant.y-HALL_PLANT_HEIGHT,HALL_PLANT_WIDTH,HALL_PLANT_HEIGHT);
+      }});
+    }
     if (mystic && isReady(mysticSprite)) {
       actors.push({depth: mystic.y + 20, draw: () => {
         const lift = mystic.walking ? Math.abs(Math.sin(mystic.stride)) * 1.7 : 0;

@@ -41,6 +41,21 @@ export const PRACTICE_RANGE = {
   guardX: EAST_EDGE - 291, targetX: EAST_EDGE - 27,
   lanes: [SOUTH_TRIM_Y - 262, SOUTH_TRIM_Y - 194, SOUTH_TRIM_Y - 126]
 };
+export const HALL_PLANT_WIDTH = 64;
+export const HALL_PLANT_HEIGHT = 84;
+// Only the urn base blocks movement; foliage is handled by depth sorting.
+export const HALL_PLANTS = [
+  {id:'northwest',x:WEST_EDGE+80,y:NORTH_EDGE+252},
+  {id:'northeast',x:EAST_EDGE-80,y:NORTH_EDGE+252},
+  {id:'southwest',x:WEST_EDGE+80,y:SOUTH_TRIM_Y-10},
+  {id:'southeast',x:EAST_EDGE-80,y:SOUTH_TRIM_Y-10},
+  {id:'door-west',x:HALL_CENTER.x-136,y:NORTH_EDGE+252},
+  {id:'door-east',x:HALL_CENTER.x+136,y:NORTH_EDGE+252},
+  {id:'west-rug',x:WEST_EDGE+80,y:HALL_CENTER.y+HALL_PLANT_HEIGHT/2},
+  {id:'east-rug',x:EAST_EDGE-80,y:HALL_CENTER.y+HALL_PLANT_HEIGHT/2},
+  {id:'dj-speaker',x:DANCE_FLOOR.x+272,y:DANCE_FLOOR.y-182}
+].map(plant=>({...plant,halfWidth:14,halfHeight:8}));
+
 const rangeBounds = {
   x: (PRACTICE_RANGE.west + PRACTICE_RANGE.east) / 2,
   y: (PRACTICE_RANGE.north + PRACTICE_RANGE.south) / 2,
@@ -112,8 +127,9 @@ function overlaps(x, y, radius, obstacle) {
     && Math.abs(y - obstacle.y) < obstacle.halfHeight + radius;
 }
 
+// Preserve a walkable corridor between the west wall planter and these ropes.
 export const guestEnclosure = {
-  active: false, west: WEST_EDGE + 67, east: WEST_EDGE + 302,
+  active: false, west: WEST_EDGE + 136, east: WEST_EDGE + 302,
   north: SOUTH_TRIM_Y - 148, south: SOUTH_TRIM_Y - 5,
   gateY: SOUTH_TRIM_Y - 56, gateHalf: 34
 };
@@ -172,6 +188,7 @@ export function isBlocked(x, y, radius, baron, from) {
       || pilloryFixtures.some(fixture => overlaps(x, y, radius, fixture))
       || SLOT_STATIONS.some(fixture => overlaps(x, y, radius, fixture))
       || poolFixtures.some(fixture => overlaps(x, y, radius, fixture))
+      || HALL_PLANTS.some(fixture => overlaps(x, y, radius, fixture))
       || guestEnclosureBlocks(x, y, radius, from)) return true;
   const baronObstacle = {x: baron.x, y: baron.y + 6, halfWidth: 29, halfHeight: 35};
   if (!overlaps(x, y, radius, baronObstacle)) return false;
@@ -228,7 +245,10 @@ function crossesSlotArea(from, to) {
 }
 
 export function crossesScenery(from, to) {
-  return crossesPracticeRange(from, to) || crossesSlotArea(from, to) || crossesPoolArea(from, to) || crossesFountainArea(from, to) || crossesPilloryArea(from, to) || Math.max(from.y, to.y) >= DANCE_FLOOR.y - 340
+  return HALL_PLANTS.some(plant=>
+    Math.max(from.x,to.x)>plant.x-plant.halfWidth-30&&Math.min(from.x,to.x)<plant.x+plant.halfWidth+30
+    &&Math.max(from.y,to.y)>plant.y-plant.halfHeight-30&&Math.min(from.y,to.y)<plant.y+plant.halfHeight+30)
+    || crossesPracticeRange(from, to) || crossesSlotArea(from, to) || crossesPoolArea(from, to) || crossesFountainArea(from, to) || crossesPilloryArea(from, to) || Math.max(from.y, to.y) >= DANCE_FLOOR.y - 340
     && Math.min(from.x, to.x) < DANCE_FLOOR.x + 250
     && Math.max(from.x, to.x) > DANCE_FLOOR.x - 250;
 }
@@ -240,6 +260,11 @@ export function routeAroundBaron(member, target, baron, extraObstacles = null) {
   })));
   const nearDanceFloor = Math.max(member.y, target.y) >= danceBounds.y - 340;
   const obstacles = [{x: baron.x, y: baron.y + 6, halfWidth: 29, halfHeight: 35}];
+  // Include plants near this route without expanding every path graph with all
+  // nine decorative fixtures. Collision checks still cover every plant.
+  obstacles.push(...HALL_PLANTS.filter(plant=>
+    plant.x>=Math.min(member.x,target.x)-100&&plant.x<=Math.max(member.x,target.x)+100
+    &&plant.y>=Math.min(member.y,target.y)-100&&plant.y<=Math.max(member.y,target.y)+100));
   if (nearDanceFloor) obstacles.push(danceBounds, ...danceFixtures);
   if (crossesFountainArea(member, target)) obstacles.push(fountainBounds, professorBounds);
   if (crossesPilloryArea(member, target)) obstacles.push(...pilloryFixtures);
