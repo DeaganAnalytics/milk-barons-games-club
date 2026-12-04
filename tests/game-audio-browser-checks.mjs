@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
 export async function runGameAudioChecks({send,evaluate},entry){
  async function wait(expression,message){for(let i=0;i<600;i++){if(await evaluate(expression))return;await delay(50);}assert.fail(message+' '+JSON.stringify(await evaluate("globalThis.audioProbe?.status??null")));}
- async function click(id){const p=await evaluate(`(()=>{const b=document.getElementById(${JSON.stringify(id)});b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...p});await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...p});}
+ async function click(id,inside=false){const p=await evaluate(`(()=>{const d=${inside?"document.getElementById('restart-game-frame').contentDocument":"document"};const b=d.getElementById(${JSON.stringify(id)});b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...p});await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...p});}
  for(const path of ['./','./dev/']){
   await send('Page.navigate',{url:new URL(path,entry).href});await wait("!!document.getElementById('music-settings')",'title missing');
   await evaluate("localStorage.removeItem('milk-barons-audio-v1')");
@@ -45,6 +45,18 @@ export async function runGameAudioChecks({send,evaluate},entry){
   const seconds=await evaluate('audioProbe.scheduled.fade');assert.ok(seconds>5&&seconds<10,'Fade must last a few bars');
   await wait("audioProbe.context.currentTime>=audioProbe.scheduled.when+audioProbe.scheduled.fade+.1",'Fade did not complete');
   await wait("(()=>{const x=new Float32Array(musicMeter.fftSize);musicMeter.getFloatTimeDomainData(x);return x.every(v=>Math.abs(v)<.00001);})()",'Game over must end in silence');
+  await evaluate("globalThis.beforeRestartContext=audioProbe.context;true");
+  await click('restart-game');
+  await wait("document.getElementById('restart-game-frame')?.style.visibility==='visible' && document.getElementById('restart-game-frame').contentDocument.getElementById('conversation-title')?.textContent==='Elias'",'Restart did not show Elias directly');
+  await wait("audioProbe.status.audible==='outstanding_debts'",'Restart did not resume Elias music without another tap');
+  assert.equal(await evaluate("audioProbe.context===beforeRestartContext && document.getElementById('restart-game-frame').contentWindow.__milkBaronsAudio.audio===audioProbe"),true,'Restart must preserve the unlocked audio owner');
+  assert.equal(await evaluate('audioProbe.player.active.offset'),0,'Restart starts Elias from the beginning');
+  await wait("(()=>{const x=new Float32Array(musicMeter.fftSize);musicMeter.getFloatTimeDomainData(x);return x.some(v=>Math.abs(v)>.001);})()",'Restart music must produce audible output');
+  await evaluate("(async()=>{const {health}=await document.getElementById('restart-game-frame').contentWindow.eval(\"import('./src/main.mjs')\");health.change(-100);return true;})()");
+  await click('restart-game',true);
+  await wait("document.getElementById('restart-game-frame')?.style.visibility==='visible' && document.getElementById('restart-game-frame').contentDocument.getElementById('game-over').hidden && document.getElementById('restart-game-frame').contentDocument.getElementById('conversation-title').textContent==='Elias'",'Second restart did not reset the game');
+  await wait("audioProbe.status.audible==='outstanding_debts' && audioProbe.context===beforeRestartContext",'Second restart lost music');
+  assert.equal(await evaluate("document.querySelectorAll('#restart-game-frame').length===1 && !document.getElementById('restart-game-frame').contentDocument.getElementById('restart-game-frame')"),true,'Repeated restarts must reuse one game frame');
   await send('Page.reload');await wait("!!document.getElementById('music-settings')",'reload failed');
   assert.equal(await evaluate("(async()=>{const {audio}=await import('./src/audio/game-audio.mjs');return audio.preferences.music===.23;})()"),true,'Audio preferences persist');
   console.log('Passed native-tempo audio, title/Elias themes, mobile settings, output, persistence and game-over fade at '+new URL(path,entry));

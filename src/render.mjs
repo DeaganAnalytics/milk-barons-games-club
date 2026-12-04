@@ -26,7 +26,7 @@ import {isBaronDancing, isOnscreen, speechOpacity} from './baron.mjs';
 import {DANCE_FLOOR, guestEnclosure, MILK_BAG_BASKET, MILK_FOUNTAIN, MILK_POOL, NORTH_EDGE, PILLORY, PILLORY_ATTENDANT, PRACTICE_RANGE, pipeHatch, professorFeet, ROOM_WIDTH, ROOM_HEIGHT, SLOT_STATIONS, WEST_EDGE} from './room.mjs';
 import {composeHall, loadHallArt} from './hall-art.mjs';
 
-function loadSprite(name, extension = "png") {
+function loadSpriteImage(name, extension = "png") {
   const image = new Image();
   image.src = new URL('../assets/' + name + '.' + extension, import.meta.url);
   return image;
@@ -286,6 +286,8 @@ function drawBartender(ctx, sprite, elapsed) {
 }
 
 export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, hasLinLeft = () => false, onJadeCowGuardHeard = () => {}, onMusicVisibility = () => {}) {
+  const ownedImages = [];
+  const loadSprite = (...args) => { const image=loadSpriteImage(...args); ownedImages.push(image); return image; };
   let seenCowGuard = false;
   const danceGuardIndex = dancers.findIndex(dancer => dancer.id === 'guard');
   const ctx = canvas.getContext('2d');
@@ -348,7 +350,7 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
   const mysticSpeech = createMilkMysticSpeech();
   const professorSpeech = createProfessorSpeech();
   let world;
-  return (player, baron, milo, guards, cameraX, cameraY, elapsed, staff = [], milkScene = null, chatter = null, guestEscort = null, ropeWarning = null, gateGuard = null, milkPool = idlePool, milkBalloon = null, attendantMilk = null, rangeFall = null) => {
+  const render = (player, baron, milo, guards, cameraX, cameraY, elapsed, staff = [], milkScene = null, chatter = null, guestEscort = null, ropeWarning = null, gateGuard = null, milkPool = idlePool, milkBalloon = null, attendantMilk = null, rangeFall = null) => {
     if (!isOnscreen(dancers.find(dancer => dancer.id === 'jade'), cameraX, cameraY)) onJadeCowGuardHeard(false);
     ctx.clearRect(0, 0, ROOM_WIDTH, ROOM_HEIGHT);
     if (world || hallImages.every(isReady)) {
@@ -695,4 +697,10 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
       speech.guest.x, speech.guest.y - 68, speech.guest.y, cameraX, cameraY);
     ctx.restore();
   };
+  render.dispose = () => {
+    if(world){world.width=0;world.height=0;world=null;}
+    for(const image of [...hallImages,...ownedImages])image.removeAttribute('src');
+    canvas.width=0;canvas.height=0;
+  };
+  return render;
 }

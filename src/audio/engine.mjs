@@ -2,7 +2,7 @@ import {SynthesisQueue} from './synthesis-queue.mjs';
 import {soundtrack} from './manifest.mjs';
 import {loadMediaTrack} from './media-track.mjs';
 import {NativeMusicPlayer} from './native-player.mjs';
-import {MusicDirector, musicTiming} from './music-state.mjs';
+import {MusicDirector, musicTiming, resolveMusic} from './music-state.mjs';
 
 export const defaultAudioPreferences = {muted: false, master: .8, music: .5, ambience: .6, effects: .6};
 export function createMusicContext(Context = globalThis.AudioContext || globalThis.webkitAudioContext) {
@@ -108,7 +108,7 @@ export class GameAudio {
   async unlock() {
     if (this.disposed || this.preferences.muted) return false;
     if (this.context?.state === 'closed') {
-      this.recovery = this.player?.snapshot();
+      this.recovery = this.loadingOpening ? null : this.player?.snapshot();
       this.player?.dispose();
       for (const channel of Object.values(this.channels ?? {})) channel.disconnect();
       this.context = this.player = this.channels = this.scheduled = null;
@@ -168,6 +168,20 @@ export class GameAudio {
       this.notify();
       throw error;
     }
+  }
+
+  beginNewGame() {
+    this.recovery = null;
+    this.director = new MusicDirector(this.timing);
+    this.state = {mode:'gameplay', coins:100, intervention:'elias', dialogue:null, visibleZones:{}};
+    this.wanted = resolveMusic(this.state);
+    this.loadingOpening = true;
+    this.revision++;
+    this.pending?.abort();
+    this.pending = null;
+    this.player?.cancelTransition();
+    this.scheduled = null;
+    this.error = null;
   }
 
   endOpeningDialogue() {

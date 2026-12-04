@@ -33,7 +33,7 @@ import {advanceGuestEscort, beginGuestEscort, guestRopesInView} from './guest-es
 import {bartender, createCreameryGuard} from './creamery.mjs';
 import {createMilkService, runServiceStaff, updateMilkService} from './milk-service.mjs';
 import {advanceBaronApproach, returnBaronToRug, callOutMilo, createBaron, isBaronDancing, isOnscreen, updateBaronIdleSpeech, updateBaronAttention, updateBaronWalk} from './baron.mjs';
-import {createDialogue} from './dialogue.mjs';
+import {createDialogue, disposeDialoguePortraits} from './dialogue.mjs';
 import {createGuards, dispatchGuardToMilo, dispatchRovingGuardsToPool, summonBaronGuard, summonGuard, summonGuardFromOffscreen, updateGuards} from './guards.mjs';
 import {createMilo, fleeMilo, updateMilo} from './milo.mjs';
 import {bindControls} from './input.mjs';
@@ -1076,6 +1076,13 @@ function frame(timestamp) {
   }
   render(player, baron, milo, guards, cameraX, cameraY, elapsed, staff, milkService.scene, partyChatter, guestEscort, ropeWarning, gateGuard, milkPool, null, attendantMilk.scene);
   requestAnimationFrame(frame);
+}
+
+export function disposeGame() {
+  clearInput();
+  render.dispose();
+  disposeDialoguePortraits();
+  for(const image of healthImages)image.removeAttribute('src');
 }
 
 // Start at the conversation: only the existing departure is animated.

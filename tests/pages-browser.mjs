@@ -499,10 +499,13 @@ try {
       && document.activeElement.id === 'interact'`), 'Ending dialogue should restore the game and interaction focus');
     await evaluate(`(async () => { const {health} = await import('./src/main.mjs'); health.change(-100); })()`);
     await waitFor("!document.getElementById('game-over').hidden", 'Game over did not appear');
+    // Restart must not depend on session storage being available.
+    await evaluate("Object.defineProperty(window,'sessionStorage',{configurable:true,get(){throw Error('blocked storage');}});true");
     await evaluate("document.getElementById('restart-game').click()");
-    await waitFor("document.readyState === 'complete' && document.getElementById('title-menu').hidden && !document.querySelector('main.shell').hidden && document.getElementById('game-over').hidden", 'Restart did not start a fresh game');
-    await evaluate(`(async () => { const {health} = await import('./src/main.mjs'); health.change(-100); })()`);
-    await evaluate("document.getElementById('return-to-menu').click()");
+    await waitFor("document.getElementById('restart-game-frame')?.style.visibility==='visible' && document.getElementById('restart-game-frame').contentDocument.getElementById('conversation-title')?.textContent==='Elias'", 'Restart did not open a fresh Elias welcome');
+    assert.equal(await evaluate("document.getElementById('restart-game-frame').contentDocument.getElementById('game-over').hidden && document.getElementById('game').width===0"),true,'Restart resets game over and releases the previous canvas');
+    await evaluate(`(async () => { const {health} = await document.getElementById('restart-game-frame').contentWindow.eval("import('./src/main.mjs')"); health.change(-100); })()`);
+    await evaluate("document.getElementById('restart-game-frame').contentDocument.getElementById('return-to-menu').click()");
     await waitFor("document.readyState === 'complete' && !document.getElementById('title-menu').hidden && document.querySelector('main.shell').hidden", 'Return to Menu did not show the title');
     const failures = events.filter(({method, params}) => method === 'Runtime.exceptionThrown'
       || (method === 'Network.responseReceived' && /\/(assets|src)\//.test(params.response.url) && params.response.status >= 400));

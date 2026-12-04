@@ -131,6 +131,23 @@ blocking gameplay. Obsolete nodes, element sources and timers are released.
 Versioned script/style URLs and the import map remain cache-safe. Production music
 URLs are tied to the staged module revision to avoid stale music after later edits.
 
+## Restart and audio ownership
+
+Restart no longer relies on a session-storage flag or reloads the audio-owning
+page. It opens a fresh same-origin game document with a restart URL marker in one
+full-viewport frame, sharing the original page’s already-unlocked GameAudio.
+This preserves the Restart gesture’s autoplay permission and resumes Elias’s theme
+without another settings tap. Subsequent restarts navigate that same game frame;
+there is no growing frame stack. All gameplay modules and one-time flags are fresh.
+The previous game releases its composed hall/canvas, sprite sources and decoded
+portrait cache before replacement, rather than keeping two rendered scenes alive.
+
+A loading message hides the frame until the Elias welcome is ready. Focus is
+restored to the dialogue container. Ready/loading messages are restricted to the
+expected same-origin frame. Child unloads detach status listeners but do not close
+the owner’s audio context. Returning to Menu navigates the owner to a fresh title
+page; leaving the owner disposes audio normally. Audio preferences persist as before.
+
 ## Verification
 
 `npm run test:all` runs Node, packaged root/dev, warm-cache, legacy browser and

@@ -274,3 +274,10 @@ test('conversation exit restores a visible area immediately even if entry dwell 
   d.update({...base,visibleZones:{}},12);assert.equal(d.confirmedZone,null,'leaving the area must discard its context');
  }
 });
+
+test('new game resets director, area, balance and stale audio requests without replacing its context',async()=>{
+ const f=fakeAudio(),audio=new GameAudio({...f,contextFactory:()=>f.context,renderer:async()=>buffer});
+ await audio.unlock();audio.update({mode:'gameplay',coins:10,dialogue:{character:'lifeguard'},visibleZones:{pool:true}});
+ audio.update({mode:'gameover'});const context=audio.context;audio.recovery={position:10};audio.beginNewGame();assert.equal(audio.recovery,null);
+ assert.equal(audio.context,context);assert.equal(audio.wanted.id,themes.elias);assert.equal(audio.state.coins,100);assert.equal(audio.state.dialogue,null);assert.deepEqual(audio.state.visibleZones,{});assert.equal(audio.director.tail,null);assert.equal(audio.loadingOpening,true);await audio.dispose();
+});

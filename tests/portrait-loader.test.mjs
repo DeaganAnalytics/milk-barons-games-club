@@ -48,3 +48,8 @@ test('decoded portrait cache respects byte budget and retains the displayed imag
   await load('displayed',0);assert.equal(loads.filter(url=>url==='displayed').length,1,'high-priority prewarming must not unpin the displayed image');
   await load('old');assert.equal(loads.filter(url=>url==='old').length,2,'evicted artwork must reload on demand');
 });
+
+test('disposing the previous game releases portraits and drops queued work',async()=>{
+ let released=0,loads=0;const request=createPortraitLoader(async()=>{loads++;return {removeAttribute(){released++;}};});
+ await new Promise(resolve=>request('displayed',0,resolve));await setImmediate();request.dispose();request('unused',0);assert.equal(released,1);assert.equal(loads,1);
+});
