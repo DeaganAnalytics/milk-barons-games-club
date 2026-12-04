@@ -52,4 +52,8 @@ test('decoded portrait cache respects byte budget and retains the displayed imag
 test('disposing the previous game releases portraits and drops queued work',async()=>{
  let released=0,loads=0;const request=createPortraitLoader(async()=>{loads++;return {removeAttribute(){released++;}};});
  await new Promise(resolve=>request('displayed',0,resolve));await setImmediate();request.dispose();request('unused',0);assert.equal(released,1);assert.equal(loads,1);
+ const pending=new Map();let lateReleased=0;const queued=createPortraitLoader(url=>new Promise(resolve=>pending.set(url,resolve)));
+ queued('active-a',3);queued('active-b',3);queued('queued',3);assert.equal(pending.size,2);queued.dispose();
+ for(const finish of pending.values())finish({removeAttribute(){lateReleased++;}});
+ await setImmediate();assert.equal(pending.size,2,'disposed work must not start queued decodes');assert.equal(lateReleased,2);
 });
