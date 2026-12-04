@@ -25,7 +25,8 @@ test('central priority resolves title, interventions, romantic and ordinary dial
  assert.equal(resolveMusic({...state,dialogue:null,gambling:false,zone:null}).id,themes.rich);
  assert.equal(resolveMusic({...state,dialogue:{character:'elias',cue:'flirt'}}).id,themes.elias);
  for(const id of ['creamery-bartender','pipe','edmund-vale','male-waiter'])assert.equal(characterTheme(id),themes.staff);
- for(const id of ['guard','lifeguard','dancer-guard'])assert.equal(characterTheme(id),themes.guard);
+ assert.equal(characterTheme('lifeguard'),themes.pool);
+ for(const id of ['guard','dancer-guard'])assert.equal(characterTheme(id),themes.guard);
  assert.equal(resolveMusic({mode:'gameplay',dialogue:{character:'professor'},coins:100}).id,themes.normal);
 });
 test('zone confirmation, minimum duration and rapid boundary or balance changes do not restart music',()=>{
@@ -202,7 +203,7 @@ test('visible pool and dance areas require more than three continuous seconds, i
 });
 
 test('character dialogue holds its theme for two bars at that track tempo, then resolves current state',()=>{
- const choices=[['elias',themes.elias,100],['baron',themes.baron,120],['lin-waitress',themes.staff,108],['lifeguard',themes.guard,120],['milk-mystic',themes.mystic,116]];
+ const choices=[['elias',themes.elias,100],['baron',themes.baron,120],['lin-waitress',themes.staff,108],['lifeguard',themes.pool,132],['milk-mystic',themes.mystic,116]];
  for(const [character,id,bpm] of choices){
   const d=new MusicDirector(),base={mode:'gameplay',coins:100};d.update({...base,dialogue:{character}},0);
   assert.equal(d.update({...base,coins:24,dialogue:null},1),null);
@@ -243,4 +244,33 @@ test('opening welcome clears its hold immediately while later Elias conversation
  audio.update({dialogue:{character:'elias'}});audio.update({dialogue:null});assert.ok(audio.director.tail);assert.equal(audio.wanted.id,themes.elias);
  f.context.advance(6.79);audio.update({});assert.equal(audio.wanted.id,themes.elias);
  f.context.advance(6.8);audio.update({});assert.equal(audio.wanted.id,themes.normal);await audio.dispose();
+});
+
+test('lifeguard uses the pool arrangement while other guards retain their guard theme',()=>{
+ const base={mode:'gameplay',coins:100};
+ assert.equal(resolveMusic({...base,dialogue:{character:'lifeguard'}}).id,themes.pool);
+ assert.equal(resolveMusic({...base,intervention:'lifeguard'}).id,themes.pool);
+ for(const character of ['guard','dancer-guard','practice-guard-1'])assert.equal(resolveMusic({...base,dialogue:{character}}).id,themes.guard);
+});
+
+test('pool and dance context survives dialogue and resumes after the character tail without general music',()=>{
+ for(const zone of ['pool','dance']){
+  const d=new MusicDirector(),base={mode:'gameplay',coins:176,visibleZones:{[zone]:true}};
+  d.update(base,0);assert.equal(d.update(base,3.01).id,themes[zone]);
+  assert.equal(d.update({...base,worldObscured:true,dialogue:{character:'professor'}},4),null,'unthemed dialogue retains the area theme');
+  assert.equal(d.update({...base,worldObscured:true,dialogue:{character:'elias'}},5).id,themes.elias);
+  assert.equal(d.update({...base,worldObscured:true,dialogue:null},6),null);
+  assert.equal(d.update(base,10.79),null);
+  assert.equal(d.update(base,10.8).id,themes[zone],'tail must return to the area rather than wealth-dependent exploration');
+ }
+});
+
+test('conversation exit restores a visible area immediately even if entry dwell was interrupted',()=>{
+ for(const zone of ['pool','dance']){
+  const d=new MusicDirector(),base={mode:'gameplay',coins:100,visibleZones:{[zone]:true}};
+  d.update(base,0);d.update({...base,worldObscured:true,dialogue:{character:'professor'}},.1);
+  assert.equal(d.update({...base,worldObscured:true,dialogue:{character:'professor'}},10),null,'hidden world must not qualify by elapsed conversation time');
+  assert.equal(d.update({...base,worldObscured:true,dialogue:null},11).id,themes[zone]);
+  d.update({...base,visibleZones:{}},12);assert.equal(d.confirmedZone,null,'leaving the area must discard its context');
+ }
 });

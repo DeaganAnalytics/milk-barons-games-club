@@ -17,12 +17,12 @@ runtime dependency is required; root and `/dev/` work on static GitHub Pages.
 | Exploration, >=176 tokens | The Cream of Society V2 | 140 |
 | Exploration, 25–49 tokens | Skimming the Bottom | 112 |
 | Exploration, <25 tokens | Udder Desperation V2 | 104 |
-| Milk pool artwork on screen continuously for more than 3 seconds | Skimmy Dipping | 132 |
+| Milk pool artwork on screen continuously for more than 3 seconds, or lifeguard dialogue | Skimmy Dipping | 132 |
 | Dance-floor artwork on screen continuously for more than 3 seconds, or scripted invitation dance | Pasteurised Disco | 140 |
 | Elias dialogue, initial welcome, approach, departure, fees/tax/other interventions | Outstanding Debts | 100 |
 | Baron dialogue and scripted karma audience | His Dairy Majesty | 120 |
 | Opening the talking pokie interaction through leaving its session | The House Always Wins | 148 |
-| Guard, lifeguard, practice guard, off-duty guard dialogue and guard interventions | The Dairy Guard — Baron's Authority | 120 |
+| Guard, practice guard, off-duty guard dialogue and guard interventions | The Dairy Guard — Baron's Authority | 120 |
 | Ordinary waiter, waitress, Pipe, bartender, Skim and pillory-attendant dialogue | At Your Service — Retro V3 | 108 |
 | Milk Mystic dialogue | The Divine Dairy — Unsettling | 116 |
 | Selected Brie boyfriend, Genevieve single, Penelope seduction/networking branches | Dairy Attraction — Casanova V5 | 132 |
@@ -43,7 +43,9 @@ Decisions where the original mapping did not name an exact branch:
   does not trigger it. Losing or failing a wager does not change that session cue.
 - Pool and dance zones use actual rendered artwork visibility, including partial
   visibility, after more than three continuous seconds. Leaving the screen resets
-  dwell; dialogue portraits do not count as the world being on screen. Actual
+  dwell; dialogue portraits do not accrue new area-entry time. Existing area
+  context is retained behind dialogue, and closing a conversation restores the
+  currently visible pool/dance theme without a general-exploration detour. Actual
   invitation dances remain immediate scripted overrides.
 - Professor, ordinary guests, swimmers, dancer conversations and DJ conversation
   have no additional character theme assigned; they retain the environmental or

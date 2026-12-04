@@ -764,7 +764,7 @@ function frame(timestamp) {
   lastFrame = timestamp;
   if (!gameOver.hidden) return;
   audio.update({mode: 'gameplay', coins: coinBalance.count,
-    visibleZones: dialogue.isOpen() ? {} : musicVisibility,
+    visibleZones: musicVisibility, worldObscured: dialogue.isOpen(),
     intervention: invitationDance ? 'dance' : eliasScene?.conversation?.baronKarma ? 'baron'
       : eliasScene ? 'elias'
       : linConfrontation || linKindness?.approaching ? 'lin-waitress'
