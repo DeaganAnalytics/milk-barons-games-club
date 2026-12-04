@@ -1,3 +1,4 @@
+import {mainEntrance, mainEntrancePortrait, createEntranceDialogue} from './main-entrance.mjs';
 import {createArtworkDialogue} from './artwork-dialogue.mjs';
 import {HALL_ARTWORKS, hallArtworkById} from './hall-artwork.mjs';
 import {createPlantDialogue} from './pot-plant-dialogue.mjs';
@@ -182,6 +183,7 @@ const npcExpressions = new Map([
   [milkMysticId, milkMysticMoods],
   ['pipe', pipePortraitMoods],
   ['pot-plant', ['attentive']],
+  [mainEntrance.id, ['attentive']],
   ...HALL_ARTWORKS.map(({id}) => [id, ['attentive']]),
   ...dancerTargets.map(({id}) => [id, dancerMoods]),
   ...partyGuests.map(({id}) => [id, ['attentive', 'annoyed']]),
@@ -274,6 +276,7 @@ const cameraPortrait = new URL('../assets/dialogue/security-camera.webp', import
 
 function standalonePortraitUrl(id, withoutMilk = false, mood, splattered = false, tousled = false) {
   if (hallArtworkById.has(id)) return hallArtworkById.get(id).portrait;
+  if (id === mainEntrance.id) return mainEntrancePortrait;
   if (id === 'pot-plant') return new URL('../assets/hall/potted-plant.webp', import.meta.url);
   if (id === 'diving-board') return new URL('../assets/dialogue/diving-board.webp', import.meta.url);
   if (id === 'pipe') return new URL('../assets/dialogue/pipe/' + (mood ?? 'attentive') + '.webp', import.meta.url);
@@ -442,6 +445,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     return miloMenu(miloGreeting(miloWasInjured), slappedByBaron, injuryReply, miloWasInjured, hasSeenCowGuard?.());
   }
 
+  const entranceOpening = createEntranceDialogue({balance: () => baronStanding?.().coins ?? 100});
   const artworkOpening = createArtworkDialogue({balance: () => baronStanding?.().coins ?? 100});
   const plantOpening = createPlantDialogue({balance: () => baronStanding?.().coins ?? 100});
   const requestPortrait = portraitLoader;
@@ -961,7 +965,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     if (['lin-waitress', 'blonde-waitress', 'female-waiter'].includes(target.id)
         && !target.slotReaction && !target.brieMysticIntervention) spokenToMysticStaff.add(target.id);
     panel.classList.toggle('diving-board-conversation', target.id === 'diving-board');
-    const opening = hallArtworkById.has(target.id) ? artworkOpening(target) : target.id === 'pot-plant' ? plantOpening(target) : target.id === 'diving-board' ? divingBoardDialogue : target.brieMysticIntervention ? brieMysticIntervention() : target.waiterTipBan ? waiterTippingIntervention() : target.linDepartureRegret ? {
+    const opening = target.id === mainEntrance.id ? entranceOpening(target) : hallArtworkById.has(target.id) ? artworkOpening(target) : target.id === 'pot-plant' ? plantOpening(target) : target.id === 'diving-board' ? divingBoardDialogue : target.brieMysticIntervention ? brieMysticIntervention() : target.waiterTipBan ? waiterTippingIntervention() : target.linDepartureRegret ? {
       text: 'Oh, milkin hell.', speaker: 'Pip', mood: 'hurt', playerMood: 'exasperated'
     } : target.linKindness ? linKindnessDialogue() : target.linAftermath ? {
       text: "Oh, I've really messed this up.", speaker: 'Pip', mood: 'attentive', playerMood: 'sad', mustContinue: true,
@@ -1025,7 +1029,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     musicScripted = Boolean(scripted && !target.withoutMilk);
     brieMenu = target.id === 'blonde-waitress' && !target.withoutMilk && !target.slotReaction && !target.brieMysticIntervention ? opening : null;
     returningToBrie = Boolean(brieMenu) && brieBoyfriendTopic.meet();
-    departureMenu = !scripted && !opening.linBrieReferral && target.id !== skimId && target.id !== milkMysticId && target.id !== 'pipe' && target.id !== 'pot-plant' && !hallArtworkById.has(target.id)
+    departureMenu = !scripted && !opening.linBrieReferral && target.id !== skimId && target.id !== milkMysticId && target.id !== 'pipe' && target.id !== 'pot-plant' && target.id !== mainEntrance.id && !hallArtworkById.has(target.id)
       && !(target.id === 'baron' && isBaronDancing(baron)) ? opening : null;
     if (target.id === skimId) skimSpillFollowupPending = false;
     map.hidden = info.hidden = controls.hidden = true;

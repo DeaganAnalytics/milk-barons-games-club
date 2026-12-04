@@ -838,6 +838,27 @@ try {
   assert.equal(await evaluate('document.querySelectorAll("#conversation-replies button").length'), 0);
   await closeConversation();
 
+  await load(1100, 950, false, 'main-entrance');
+  // Walk around the Baron and the pool, then across the clear strip in front of the door.
+  await hold('ArrowDown', 50);
+  await hold('ArrowLeft', 85);
+  await hold('ArrowUp', 900);
+  await hold('ArrowDown', 10);
+  await hold('ArrowRight', 82);
+  await activate('Main Entrance');
+  await evaluate("[...document.querySelectorAll('#conversation-replies button')].find(b=>b.textContent==='Keep gambling.').click()");
+  await activate('Main Entrance');
+  const beforeDoor=await evaluate("(async()=>{const g=await import('./src/main.mjs');return [g.coinBalance.count,g.health.hearts,g.karma.score];})()",true);
+  await evaluate("window.testPlantRoll=.575;document.querySelector('#conversation-replies button').click();delete window.testPlantRoll;");
+  assert.equal(await evaluate("document.getElementById('conversation-line').textContent"),'You discover a token lodged in the keyhole and manage to pull it out. Coins: +₥1.');
+  assert.deepEqual(await evaluate("(async()=>{const g=await import('./src/main.mjs');return [g.coinBalance.count,g.health.hearts,g.karma.score];})()",true),[beforeDoor[0]+1,beforeDoor[1],beforeDoor[2]]);
+  await evaluate("document.querySelector('#conversation-replies button').click()");
+  await activate('Main Entrance');
+  assert.equal(await evaluate("document.getElementById('conversation-line').textContent"),'The door remains locked.');
+  assert.equal(await evaluate("document.querySelector('#conversation-replies button').textContent"),'Back to gambling, then.');
+  await evaluate("document.querySelector('#conversation-replies button').click()");
+  assert.equal(await evaluate("(async()=>{const r=await import('./src/room.mjs');return r.isBlocked(r.HALL_CENTER.x,r.NORTH_EDGE+189,13,{x:99999,y:99999});})()",true),true);
+
   const plankUrl = new URL(site);
   plankUrl.searchParams.set('floor', 'planks');
   await load(1100, 950, false, 'wide-plank', plankUrl.href);

@@ -61,7 +61,7 @@ test('Professor artwork covers every expression including notebook directions', 
 
 test('every character expression and visual state has alternate artwork', () => {
   const {catalogue} = dialoguePortraitInventory();
-  const props = new Set(['empty-slot', 'security-camera', 'pool-clothing', 'pot-plant', ...HALL_ARTWORKS.map(art => art.id)]);
+  const props = new Set(['empty-slot', 'security-camera', 'pool-clothing', 'pot-plant', 'main-entrance', ...HALL_ARTWORKS.map(art => art.id)]);
   for (const portrait of catalogue) {
     if (props.has(portrait.character) || portrait.variant.includes('alternate')) continue;
     const variant = portrait.variant ? portrait.variant + ' / alternate facial artwork' : 'alternate facial artwork';
