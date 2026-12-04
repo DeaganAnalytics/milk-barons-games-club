@@ -79,7 +79,8 @@ restarts; precise decoder behaviour still requires physical Firefox Android list
 
 The opening welcome begins immediately with Elias beside Pip; his approach run is skipped.
 When this opening dialogue closes, its theme changes immediately without a tail;
-his existing departure run does not extend the opening music. Other Elias
+his existing departure run does not extend the opening music. The exploration
+MP3 is prepared during the welcome so that transition can begin promptly. Other Elias
 conversations retain the normal two-bar tail.
 
 New Game keeps the title visible with “Loading, please wait…” while opening

@@ -29,10 +29,13 @@ async function newGame() {
     audio.update({mode: 'gameplay', intervention: 'elias'});
     // Import only after selection: no gameplay or timers run behind the title menu.
     await import('./main.mjs');
-    audio.preload('dairy_aristocracy');
+    // This small compressed file is the immediate successor to the welcome.
+    if (!audio.preferences.muted) audio.prepare('dairy_aristocracy').catch(() => {});
     menu.removeAttribute('aria-busy');
     menu.hidden = true;
     game.hidden = false;
+    const opening = document.getElementById('conversation');
+    if (!opening.hidden) opening.focus({preventScroll:true});
     document.body.classList.remove('at-title');
   } catch (error) {
     audio.update({mode: 'title', intervention: null});
