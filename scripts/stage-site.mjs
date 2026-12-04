@@ -9,7 +9,7 @@ function moduleFiles(directory) {
   });
 }
 
-export function stageSite(source, destination, environment, revision) {
+export function stageSite(source, destination, environment, revision, productionVersion) {
   if (!['production', 'development'].includes(environment) || !/^[a-f0-9]{7,40}$/.test(revision ?? '')) {
     throw new Error('Expected a production or development environment and a Git commit identifier');
   }
@@ -29,7 +29,12 @@ export function stageSite(source, destination, environment, revision) {
     writeFileSync(join(destination, name), code);
   }
   const file = join(destination, 'index.html');
-  const html = readFileSync(file, 'utf8');
+  let html = readFileSync(file, 'utf8');
+  if (environment === 'production' && productionVersion) {
+    if (!/^v2(?:\.\d+)?$/.test(productionVersion)) throw new Error('Invalid production version');
+    html = html.replace(/(<title>[^<]*?— )v\d+(?:\.\d+)?/, '$1' + productionVersion)
+      .replace(/(class="[^"]*\bgame-version\b[^"]*">)v\d+(?:\.\d+)?/g, '$1' + productionVersion);
+  }
   if (!html.includes('</h1>')) throw new Error('Cannot find the game title');
   // Aliases keep dynamically constructed imports and diagnostic imports on the
   // same singleton modules as the versioned entry graph. Worker imports above

@@ -42,6 +42,8 @@ for environment in production development; do
   git archive "$revision" | tar -x -C "$scratch/$environment"
   target=$destination
   if [[ "$environment" == development ]]; then target="$destination/dev"; fi
-  node scripts/stage-site.mjs "$scratch/$environment" "$target" "$environment" "$revision"
+  version=""
+  if [[ "$environment" == production ]]; then version=$(node scripts/production-version.mjs "$revision"); fi
+  node scripts/stage-site.mjs "$scratch/$environment" "$target" "$environment" "$revision" "$version"
   printf '%s=%s\n' "$environment" "$revision" >> "${GITHUB_OUTPUT:?}"
 done

@@ -43,6 +43,7 @@ Live site: [https://deagananalytics.github.io/milk-barons-games-club/](https://d
 - Never push or merge production changes to `main` without explicit approval.
 - Preserve existing deployment configuration unless changes are required.
 - When preparing a pull request for `develop`, set the displayed game version to `v<PR number>` in the page title, title-menu version and game heading in `index.html` once the PR number is known. Documentation-only PRs do not require a version bump.
+- Production versions are assigned during Pages packaging: the first release after the v135 baseline is v2, followed by v2.1, v2.2 and so on for each develop-to-main release. Use a standard GitHub merge commit for release PRs; retain its default develop branch merge title. Development keeps PR-based versions. Change this production numbering only when the owner requests it.
 - Review the Git diff before finishing.
 - Do not monitor or investigate CI runs unless required by the task or a relevant failure needs addressing.
 

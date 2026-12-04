@@ -21,3 +21,9 @@ For a gameplay release rollback, open a revert PR against `main` and have the ow
 For an infrastructure rollback, first disable `PAGES_RELEASES_ENABLED` and let any in-progress deploy finish. Restore the previously recorded Pages source in **Settings → Pages**. If that source is **Deploy from a branch**, select its recorded branch and directory. Verify production at the root URL. Branch-based publishing can remove the separate `/dev/` site until the Actions workflow is re-enabled.
 
 The two Git tags point to the most recently successful Pages deployment and are updated together after deploy succeeds. Git keeps these source snapshots independently of artifact retention. If a pin is lost or a Pages deploy succeeds but tag writing fails, recover the exact successful revisions from the workflow log or the deployed page titles, then restore the affected refs before running again. For initial cutover, test both heads first. If no pin exists and that environment fails testing, deployment stops to preserve any existing site. Once both pins exist, either environment can independently fall back. Workflow checkout should remain full-depth so the pinned commits can be archived.
+
+## Version numbering
+
+Development retains the PR version authored in `index.html`. Production packaging overrides all three version labels with v2 for the first release after the v135 baseline, then v2.1, v2.2 and so on. `scripts/production-version.mjs` counts develop-to-main merge commits on the selected production revision's first-parent history. Rebuilding or publishing develop does not increment it; a fallback uses the selected older revision's version.
+
+Release PRs must use a standard merge commit with the default GitHub title naming the `develop` branch (or `Merge branch 'develop' into main`). Squash or rebase merges and renamed release merge titles are not counted. The baseline and numbering remain fixed until the owner requests a change.

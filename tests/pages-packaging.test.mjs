@@ -55,3 +55,31 @@ test('deployments version static/dynamic modules and worker graphs without chang
   assert.equal(map.imports['./src/audio/engine.mjs'], './src/audio/engine.mjs?v=abcdef123456');
   assert.ok(html.indexOf('type="importmap"') < html.indexOf('type="module"'));
 });
+
+test('production release versions advance only for develop release merges', async () => {
+  const {versionFromHistory} = await import('../scripts/production-version.mjs');
+  const release = 'Merge pull request #140 from DeaganAnalytics/develop';
+  assert.equal(versionFromHistory(''), 'v2');
+  assert.equal(versionFromHistory(release), 'v2');
+  assert.equal(versionFromHistory(`${release}\nMerge pull request #141 from DeaganAnalytics/feature\n${release}`), 'v2.1');
+  assert.equal(versionFromHistory(`${release}\n${release}\nMerge branch 'develop' into main`), 'v2.2');
+});
+
+test('production version overrides all labels while development keeps its PR version', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'milk-release-'));
+  t.after(() => rmSync(dir, {recursive: true, force: true}));
+  const source = join(dir, 'source');
+  for (const folder of ['src', 'assets']) mkdirSync(join(source, folder), {recursive: true});
+  for (const file of ['style.css', '.nojekyll']) writeFileSync(join(source, file), '');
+  const original = '<title>Club — v136</title><h1>Club <span class="game-version">v136</span></h1><p class="title-version game-version">v136</p>';
+  writeFileSync(join(source, 'index.html'), original);
+  for (const version of ['v2', 'v2.1', 'v2.10']) {
+    stageSite(source, join(dir, version), 'production', 'abcdef123456', version);
+    const html = readFileSync(join(dir, version, 'index.html'), 'utf8');
+    assert.equal(html.split(version).length - 1, 3);
+    assert.doesNotMatch(html, /v136|DEV/);
+  }
+  stageSite(source, join(dir, 'dev'), 'development', 'abcdef123456', 'v2.1');
+  assert.equal((readFileSync(join(dir, 'dev', 'index.html'), 'utf8').match(/v136 DEV/g) ?? []).length, 2);
+  assert.equal(readFileSync(join(source, 'index.html'), 'utf8'), original);
+});
