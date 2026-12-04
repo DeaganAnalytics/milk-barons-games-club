@@ -131,6 +131,96 @@ try {
   const plantShot = await send('Page.captureScreenshot', {format: 'png'});
   (await import('node:fs')).writeFileSync('/tmp/milk-plant-mobile.png', Buffer.from(plantShot.data, 'base64'));
   await send('Emulation.clearDeviceMetricsOverride');
+  const artworks = await evaluate("(async()=>{const {HALL_ARTWORKS}=await import('./src/hall-artwork.mjs');return HALL_ARTWORKS.map(({id,title,kind})=>({id,title,kind}));})()");
+  for (const mobile of [false, true]) {
+    await send('Emulation.setDeviceMetricsOverride', {width: mobile ? 390 : 1100, height: mobile ? 844 : 950, deviceScaleFactor: 1, mobile});
+    await evaluate(`(async()=>{
+      const {createDialogue}=await import('./src/dialogue.mjs');
+      window.artworkActions=0;
+      window.artworkInspection=createDialogue(undefined,{onAction:action=>{if(action==='searchArtwork')artworkActions++;}});
+    })()`);
+    for (const [index,artwork] of artworks.entries()) {
+      assert.equal(await evaluate(`(()=>{
+        artworkInspection.open(${JSON.stringify(artwork)});
+        const replies=[...document.querySelectorAll('#conversation-replies button')];
+        return document.getElementById('conversation-title').textContent===${JSON.stringify(artwork.title)}
+          && replies.length===2 && replies[0].textContent===${JSON.stringify(artwork.kind==='banner'?'Have a look behind it.':'Examine it more closely.')}
+          && replies[1].textContent==='Leave it alone.' && replies[1].classList.contains('conversation-exit')
+          && document.getElementById('conversation-close').hidden
+          && getComputedStyle(document.querySelector('.conversation-portraits figure')).display!=='none';
+      })()`),true,'Artwork opening: '+artwork.id);
+      await waitFor(`document.getElementById('conversation-npc').dataset.paintedPortrait?.includes('/assets/dialogue/artwork/${artwork.kind}.webp')`,'Shared artwork portrait did not load: '+artwork.id);
+      assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth"),true,'Artwork mobile overflow');
+      await evaluate("document.querySelectorAll('#conversation-replies button')[1].click()");
+      assert.equal(await evaluate(`(()=>{
+        artworkInspection.open(${JSON.stringify(artwork)});
+        document.querySelector('#conversation-replies button').click();
+        return artworkActions===${index+1} && document.querySelectorAll('#conversation-replies button').length===1
+          && document.getElementById('conversation-close').hidden && document.querySelectorAll('#conversation-advance button').length===0;
+      })()`),true,'Artwork search applies once and shows a single Pip response');
+      if(mobile){
+        const shot=await send('Page.captureScreenshot',{format:'png'});
+        (await import('node:fs')).writeFileSync('/tmp/milk-'+artwork.id+'-mobile.png',Buffer.from(shot.data,'base64'));
+      }
+      assert.equal(await evaluate(`(()=>{
+        document.querySelector('#conversation-replies button').click();
+        if(artworkInspection.isOpen())return false;
+        artworkInspection.open(${JSON.stringify(artwork)});
+        const response=document.querySelector('#conversation-replies button');
+        if(document.getElementById('conversation-line').textContent!==${JSON.stringify(artwork.kind==='banner'?"You've already looked behind this banner.":"You've already examined this tapestry.")}
+          ||response.textContent!=='Moving on.'||artworkActions!==${index+1})return false;
+        response.click();return !artworkInspection.isOpen();
+      })()`),true,'Searched artwork stays consumed');
+    }
+  }
+  await send('Emulation.clearDeviceMetricsOverride');
+  const entranceRows=await evaluate("(async()=>{const {entranceOutcomes}=await import('./src/main-entrance.mjs');return entranceOutcomes;})()");
+  for(const mobile of [false,true]){
+    await send('Emulation.setDeviceMetricsOverride',{width:mobile?390:1100,height:mobile?844:950,deviceScaleFactor:1,mobile});
+    let threshold=0;
+    for(const [index,row] of entranceRows.entries()){
+      const roll=(threshold+row[0]/2)/100;threshold+=row[0];
+      assert.equal(await evaluate(`(async()=>{
+        const {createDialogue}=await import('./src/dialogue.mjs'),{mainEntrance}=await import('./src/main-entrance.mjs');
+        const original=Math.random;let roll=0;Math.random=()=>roll;
+        try{
+          window.entranceActions=0;window.entranceTarget={...mainEntrance};
+          window.entranceInspection=createDialogue(undefined,{baronStanding:()=>({coins:100}),onAction:(action,target)=>{
+            if(action==='searchEntrance'){entranceActions++;window.entranceEffect={...target.entranceResult};delete target.entranceResult;}
+          }});
+          entranceInspection.open(entranceTarget);
+          const before=[...document.querySelectorAll('#conversation-replies button')];
+          if(before.length!==2||before[0].textContent!=='Try the door.'||before[1].textContent!=='Keep gambling.'||!before[1].classList.contains('conversation-exit'))return false;
+          before[1].click();if(entranceInspection.isOpen()||entranceActions!==0)return false;
+          entranceInspection.open(entranceTarget);roll=${roll};
+          document.querySelector('#conversation-replies button').click();
+          const replies=[...document.querySelectorAll('#conversation-replies button')];
+          return entranceActions===1 && document.getElementById('conversation-title').textContent==='Main Entrance'
+            && document.getElementById('conversation-line').textContent.startsWith(${JSON.stringify(row[1])})
+            && replies.length===1 && replies[0].textContent===${JSON.stringify(row[2])}
+            && document.getElementById('conversation-player').dataset.expression.startsWith(${JSON.stringify(row[3]+':')})
+            && document.getElementById('conversation-close').hidden && !document.querySelector('#conversation-advance button')
+            && getComputedStyle(document.querySelector('.conversation-portraits figure')).display!=='none'
+            && entranceEffect.coins===${row[4]??0} && entranceEffect.hearts===${row[5]??0};
+        }finally{Math.random=original;}
+      })()`),true,'Entrance outcome '+index);
+      await waitFor("document.getElementById('conversation-npc').dataset.paintedPortrait?.includes('/assets/dialogue/main-entrance.webp')",'Entrance portrait did not load');
+      assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth"),true,'Entrance horizontal overflow');
+      if(mobile&&index===6){
+        const shot=await send('Page.captureScreenshot',{format:'png'});
+        (await import('node:fs')).writeFileSync('/tmp/milk-main-entrance-mobile.png',Buffer.from(shot.data,'base64'));
+      }
+      assert.equal(await evaluate(`(()=>{
+        document.querySelector('#conversation-replies button').click();if(entranceInspection.isOpen()||entranceActions!==1)return false;
+        entranceInspection.open({...entranceTarget});
+        const replies=[...document.querySelectorAll('#conversation-replies button')];
+        if(document.getElementById('conversation-line').textContent!=='The door remains locked.'||replies.length!==1
+          ||replies[0].textContent!=='Back to gambling, then.'||!replies[0].classList.contains('conversation-exit')||entranceActions!==1)return false;
+        replies[0].click();return !entranceInspection.isOpen();
+      })()`),true,'Entrance remains consumed after outcome '+index);
+    }
+  }
+  await send('Emulation.clearDeviceMetricsOverride');
   const boardCheck = await evaluate(`(async () => {
     const {createDialogue} = await import('./src/dialogue.mjs');
     const dialogue = createDialogue();

@@ -1,6 +1,6 @@
 import {WINNING_COINS} from './coins.mjs';
 
-// One factory per playthrough; all nine plants share discoveries, not search state.
+// One factory per playthrough; all plants share discoveries, not search state.
 export const plantOpenings = [
   "You see a pot plant. Wait a minute... is there something in there?",
   "Something appears to be poking out of the soil.",
