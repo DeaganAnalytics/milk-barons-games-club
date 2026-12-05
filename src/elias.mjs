@@ -209,6 +209,10 @@ const welcomeSections = [
   {
     text: "Unfortunately, your most recent protest resulted in considerable damage to ze Baron's property holdings. You are now indebted to His Excellency to ze sum of ₥100.",
     mood: 'insulted', playerMood: 'alarmed', choices: [
+      [
+        ['What the cow are milk tokens?!', 'Surely you did not expect His Excellency to accept your filthy peasant florins?', 'insulted', 'alarmed'],
+        ['But florins are legal tender!', 'How unfortunate for ze legal system.', 'self-assured-smirk', 'exasperated']
+      ],
       [['A HUNDRED MILK TOKENS?!', 'Da. Your numeracy is most encouraging.', 'self-assured-smirk', 'alarmed']],
       [["I didn't do it!", 'An assertion of remarkably little financial significance.', 'insulted']],
       [["I can't afford that!", 'Ve are acutely avare of your financial circumstances.', 'reading-figures', 'worried']],

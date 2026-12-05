@@ -2954,9 +2954,9 @@ test('all Elias introduction branches converge and the final questions have inde
   };
   let section = eliasWelcome;
   for (let index = 0; index < 6; index++) {
-    assert.equal(section.replies.length, 5);
+    assert.equal(section.replies.length, index === 2 ? 6 : 5);
     function nextSections(node) {
-      if (node.replies?.length === 5 || node.text === 'Now, Master Pip, do you have any questions?') return [node];
+      if (node.randomizeWelcomeChoices || node.text === 'Now, Master Pip, do you have any questions?') return [node];
       assert.ok(node.replies?.length, node.text);
       assert.equal(node.action, undefined);
       return node.replies.flatMap(reply => nextSections(reply.next));
@@ -3161,7 +3161,7 @@ test('either early Elias answer unlocks the later communist options for the rest
     let node = eliasWelcome;
     for (let stage = 0; stage < 6; stage++) {
       const choices = node.replies.filter(reply => !reply.requiresDisposition || communist);
-      assert.equal(choices.length, stage < 2 || unlockStage >= 0 ? 5 : 4);
+      assert.equal(choices.length, (stage < 2 || unlockStage >= 0 ? 5 : 4) + (stage === 2 ? 1 : 0));
       const selected = stage === unlockStage ? choices.find(reply => reply.expressesDisposition === 'communist') : choices[0];
       communist ||= selected.expressesDisposition === 'communist';
       node = selected.next;
@@ -3351,4 +3351,26 @@ test('only the Elias consultation queues the one-time Mystic scene and all paths
     followup.queue();
     assert.equal(followup.open(), null);
   }
+});
+
+test('Elias introductory currency question is ungated and rejoins the original progression', async () => {
+  const {eliasWelcome} = await import('../src/elias.mjs');
+  let debt = eliasWelcome;
+  while (!debt.text.includes('You are now indebted')) debt = debt.replies[0].next;
+  const question = debt.replies.find(reply => reply.label === 'What the cow are milk tokens?!');
+  assert.ok(question);
+  assert.equal(question.requiresDisposition, undefined);
+  assert.equal(question.expressesDisposition, undefined);
+  assert.equal(question.playerMood, 'alarmed');
+  assert.equal(question.next.text, 'Surely you did not expect His Excellency to accept your filthy peasant florins?');
+  assert.equal(question.next.mood, 'insulted');
+  const protest = question.next.replies[0];
+  assert.equal(protest.label, 'But florins are legal tender!');
+  assert.equal(protest.playerMood, 'exasperated');
+  assert.equal(protest.next.text, 'How unfortunate for ze legal system.');
+  assert.equal(protest.next.mood, 'self-assured-smirk');
+  const original = debt.replies.find(reply => reply.label === 'A HUNDRED MILK TOKENS?!');
+  assert.equal(protest.next.replies[0].next, original.next.replies[0].next);
+  assert.equal(debt.replies.length, 6);
+  assert.equal(debt.replies.at(-1).requiresDisposition, 'communist');
 });

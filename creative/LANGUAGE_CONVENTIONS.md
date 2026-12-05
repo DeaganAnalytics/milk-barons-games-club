@@ -115,3 +115,9 @@ These restrictions concern changes to established language conventions, not ordi
 ### Approved vocabulary exception
 
 In the Off-Duty Dancing Bull Guard's “Had much to drink?” conversation, retain “coward” in “...ard. Terrible coward around dogs. Scare the milk out of me.” The split “A cow...” / “...ard” joke depends on its pronunciation. The bull-exclusive “cow-herd” rule continues to apply everywhere else.
+
+### Currency lore
+
+Florins are the standard national currency. Milk tokens are the Baron's privately controlled currency.
+
+“What the cow” is approved for Pip's introductory question about milk tokens.
