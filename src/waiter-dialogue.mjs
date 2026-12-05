@@ -243,11 +243,12 @@ export function createWaiterConversation(getCoins, askedAboutCowGuards = () => f
           return topic.next;
         }});
       }
-      const membership = !membershipAsked && waiterMembershipDialogue(id);
+      const membership = !membershipAsked && waiterMembershipDialogue(id, menu);
       if (membership) personal.push({
         label: membershipQuestion, playerMood: 'thinking', next: () => {
           if (membershipAsked) return null;
           membershipAsked = true;
+          currentMenu = undefined;
           return membership;
         }
       });

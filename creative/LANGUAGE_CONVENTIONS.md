@@ -18,7 +18,7 @@ Apply appropriate plural forms and preserve capitalisation.
 
 ### Bull-exclusive vocabulary
 
-The following substitutions apply only to bull characters, including security guards, the lifeguard, off-duty guards, the Target Practice Guard, the Backroom Creamery Guard and the bull waiter.
+The following substitutions apply only to bull characters, including security guards, the lifeguard, off-duty guards, the Target Practice Guard, the Backroom Creamery Guard and other bull characters. Bull the waiter (`handlebar-waiter`) is not a cow and is excluded from these substitutions.
 
 | Ordinary vocabulary | In-universe vocabulary |
 | --- | --- |

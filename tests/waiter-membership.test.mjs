@@ -28,7 +28,21 @@ test('each server can consume the shared membership topic for the entire playthr
         beat = beat.replies[0].next;
       }
     }
-    assert.equal(beat.replies?.length ?? 0, 0);
+    assert.equal(beat.replies.length, 2);
+    for (const branch of beat.replies) {
+      assert.ok(branch.label !== 'Continue');
+      let next = branch.next;
+      while (typeof next !== 'function') {
+        assert.ok(next);
+        assert.equal(next.action, undefined);
+        assert.equal(next.enterAction, undefined);
+        assert.equal(next.replies.length, 1);
+        next = next.replies[0].next;
+      }
+      const returned = next();
+      assert.ok(returned.replies.some(reply => reply.label === "I'll leave you to it."));
+      assert.equal(topic(returned), undefined);
+    }
   }
 });
 
