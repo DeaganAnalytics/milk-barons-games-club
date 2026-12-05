@@ -123,3 +123,5 @@ Florins are the standard national currency. Milk tokens are the Baron's privatel
 “What the cow” is approved for Pip's introductory question about milk tokens.
 
 A single milk token is worth substantially more than the median annual salary, according to the Baron's internal valuation. “Milk me!” is approved for Pip's reaction to learning this after tipping.
+
+Milk tokens are an emerging parallel currency, increasingly gaining legal recognition and circulating primarily amongst the upper class. They can be exchanged for florins, but finding an exchange with sufficient funds is difficult due to their exceptionally high value. Ordinary employees receive salaries in florins; those salaries are not necessarily low relative to the national median. Debts to the Baron are repayable in milk tokens. Pipe is personally indebted to the Baron.

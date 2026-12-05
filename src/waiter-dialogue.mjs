@@ -43,7 +43,9 @@ function exchange(lines, ending, playerMood = 'attentive', completeChat) {
         next = {...say(text, choices), ...portrait};
       }
     }
-    replies = [{...reply(lines[index], next), playerMood}];
+    const player = lines[index];
+    replies = [{...reply(typeof player === 'string' ? player : player.label, next),
+      playerMood: typeof player === 'string' ? playerMood : player.playerMood}];
   }
   return replies[0];
 }
