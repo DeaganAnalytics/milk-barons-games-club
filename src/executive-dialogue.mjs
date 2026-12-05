@@ -26,6 +26,7 @@ const more = next => [reply('Continue', next)];
 
 export function createExecutiveConversation(getCoins, canOfferFreeNetworking = () => false) {
   let greetingIndex = 0;
+  let introductionComplete = false;
   let careerComplete = false;
   let fundsComplete = false;
   let seductionComplete = false;
@@ -91,21 +92,16 @@ export function createExecutiveConversation(getCoins, canOfferFreeNetworking = (
     }
 
     function identity() {
-      const choices = [];
-      if (!careerComplete) {
-        choices.push(reply('Are you an executive?', say('I am the Chief Strategic Dairy Optimisation and Shareholder Prosperity Officer. Stop bothering me.', 'stern', [
-          reply("This doesn't seem very appropriate for an executive.", say('This is entirely appropriate. I came here to network, and now I am making strategic investments.', 'smug', more(
-            say('Did you have an actual question?', 'exasperated', more(returnToMenu(() => { careerComplete = true; })))
-          )))
-        ])));
-      }
-      choices.push(seductionComplete
-        ? flirtReply('<Seduce> Interested in a little private networking?', say("Let's see your liquidity position.", 'skeptical', more(wealthOutcome)))
-        : flirtReply('<Seduce> I thought a girl like you seemed lonely.', say("Are you hitting on me? I'm married, and you're not wealthy enough to cheat with.", 'skeptical', [
-          reply('Perhaps I should show you my coins.', wealthOutcome)
-        ])));
-      choices.push(reply("I'll leave you to it.", null));
-      return {...say('I am Lady Penelope Victoria Kensington-Frothingham, MBA, FAICD. Why are you talking to me?', 'skeptical', choices), musicCue: null};
+      return {...say('I am Lady Penelope Victoria Kensington-Frothingham, MBA, FAICD. Why are you talking to me?', 'skeptical',
+        more(returnToMenu(() => { introductionComplete = true; }))), musicCue: null};
+    }
+
+    function career() {
+      return say('I am the Chief Strategic Dairy Optimisation and Shareholder Prosperity Officer. Stop bothering me.', 'stern', [
+        reply("This doesn't seem very appropriate for an executive.", say('This is entirely appropriate. I came here to network, and now I am making strategic investments.', 'smug', more(
+          say('Did you have an actual question?', 'exasperated', more(returnToMenu(() => { careerComplete = true; })))
+        )))
+      ]);
     }
 
     function departureReaction() {
@@ -134,22 +130,29 @@ export function createExecutiveConversation(getCoins, canOfferFreeNetworking = (
     }
 
     function menu() {
-      const choices = [reply('Who are you?', identity)];
-      if (!fundsComplete) {
+      const choices = [];
+      if (!introductionComplete) choices.push(reply("I don't believe we've been introduced.", identity));
+      if (introductionComplete && !careerComplete) choices.push(reply('What is it that you do?', career));
+      if (introductionComplete) choices.push(seductionComplete
+        ? flirtReply('<Seduce> Interested in a little private networking?', say("Let's see your liquidity position.", 'skeptical', more(wealthOutcome)))
+        : flirtReply('<Seduce> I thought a girl like you seemed lonely.', say("Are you hitting on me? I'm married, and you're not wealthy enough to cheat with.", 'skeptical', [
+          reply('Perhaps I should show you my coins.', wealthOutcome)
+        ])));
+      if (careerComplete && !fundsComplete) {
         choices.push(reply('Are you gambling with your own money?', say("Technically, these funds are drawn from the company's discretionary capital allocation reserve.", 'stern', [
           reply("So, you're gambling with the company's money?", say("No, I'm undertaking a high-risk liquidity optimisation exercise. Any losses are classified as operational expenditure, while any gains are attributable to executive performance.", 'smug', [
             reply('So if you win, you keep the money, and if you lose, the company pays?', say("Precisely. It's a perfectly sound remuneration framework.", 'smug', more(returnToMenu(() => { fundsComplete = true; }))))
           ]))
         ])));
       }
-      if (stage < redundancy.length) {
+      if (careerComplete && stage < redundancy.length) {
         const [label, disguise, opening] = redundancy[stage];
         choices.push(reply(label + " I was made redundant. I didn't get paid.", () => {
           redundancyStage = stage + 1;
           return {...opening, disguise};
         }));
       }
-      if (freeNetworkingUnlocked && !freeNetworkingRedeemed) {
+      if (introductionComplete && freeNetworkingUnlocked && !freeNetworkingRedeemed) {
         choices.push(reply('Is that free networking event still available?', () =>
           freeNetworking('For you, darling? Absolutely.', 'Always a pleasure doing business with you.')));
       }

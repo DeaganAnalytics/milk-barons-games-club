@@ -2771,7 +2771,9 @@ test('Lin departure reactions are independent and the Executive’s deferred off
 
   let eligible = false;
   const visit = createExecutiveConversation(() => 0, () => eligible);
-  assert.doesNotMatch(visit().text, /waitress/);
+  const initial = visit();
+  assert.doesNotMatch(initial.text, /waitress/);
+  initial.replies[0].next().replies[0].next();
   eligible = true;
   let node = visit();
   while (node.replies.length === 1) node = node.replies[0].next;
@@ -3396,4 +3398,31 @@ test('Elias token valuation preserves exclusive branches, gates, portraits and m
     assert.equal(reply.next.action, undefined);
     assert.equal(reply.next.enterAction, undefined);
   }
+});
+
+test('Executive introduction and career completion gate independent main-menu topics', async () => {
+  const {createExecutiveConversation} = await import('../src/executive-dialogue.mjs');
+  const open = createExecutiveConversation(() => 150);
+  const labels = node => node.replies.map(reply => reply.label);
+  const choose = (node, index = 0) => typeof node.replies[index].next === 'function'
+    ? node.replies[index].next() : node.replies[index].next;
+  const initial = open();
+  assert.deepEqual(labels(initial), ["I don't believe we've been introduced.", "I'll leave you to it."]);
+  // Merely displaying the introduction does not complete it.
+  const identity = choose(initial);
+  assert.equal(open().replies.length, 2);
+  const introduced = choose(identity);
+  assert.ok(labels(introduced).includes('What is it that you do?'));
+  assert.ok(labels(introduced).some(label => label.startsWith('<Seduce>')));
+  assert.ok(!labels(introduced).includes('Are you gambling with your own money?'));
+  let career = choose(introduced);
+  assert.ok(labels(open()).includes('What is it that you do?'));
+  for (let i = 0; i < 3; i++) career = choose(career);
+  assert.ok(!labels(career).includes('What is it that you do?'));
+  assert.ok(labels(career).includes('Are you gambling with your own money?'));
+  assert.ok(labels(career).some(label => label.includes('I was made redundant.')));
+  const flirt = career.replies.findIndex(reply => reply.label.startsWith('<Seduce>'));
+  choose(choose(career, flirt));
+  assert.ok(labels(open()).includes('<Seduce> Interested in a little private networking?'));
+  assert.ok(!labels(open()).includes("I don't believe we've been introduced."));
 });
