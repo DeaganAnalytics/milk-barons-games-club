@@ -419,7 +419,9 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     karma: baronStanding?.()?.karma ?? 0
   }));
   const politicianOpening = createPoliticianConversation(() => baronStanding?.()?.karma ?? 0);
-  const commissionerOpening = createCommissionerConversation();
+  const commissionerOpening = createCommissionerConversation(() => ({
+    karma: baronStanding?.()?.karma ?? 0, communist: politicalDispositions.communist
+  }), delta => onAction?.(delta > 0 ? 'commissionerOpeningKind' : 'commissionerOpeningCruel', activeTarget));
   const attendantOpening = createAttendantConversation();
   const professorOpening = createProfessorConversation();
   const professorInterview = createProfessorInterview();
