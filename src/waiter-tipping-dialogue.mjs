@@ -12,17 +12,24 @@ const tips = {
     "That's a bit dramatic.", 'I take my profession very seriously, sir.'
   ],
   'martini-waiter': [
-    'How exceptionally civilised of you, sir.', 'I thought you might appreciate it.',
-    'Indeed. My salary is considerably less impressive than my attire.',
-    'Really?', 'Appearances are everything in this establishment, sir.'
+    mood('How exceptionally civilised of you, sir.', 'pleased'),
+    {label: 'I thought you might appreciate it.', playerMood: 'happy'},
+    mood('Indeed. My salary is considerably less impressive than my attire.', 'attentive'),
+    {label: 'Really?', playerMood: 'thinking'}, mood('Appearances are everything in this establishment, sir.', 'attentive'),
+    {label: 'Are you paid in milk tokens?', playerMood: 'thinking'}, mood('Florins, sir.', 'attentive'),
+    {label: "Wouldn't you prefer milk tokens?", playerMood: 'thinking'}, mood('I would prefer the equivalent in florins, sir.', 'attentive'),
+    {label: "Can't you exchange them?", playerMood: 'thinking'}, mood('Certainly. Finding someone with sufficient florins is another matter.', 'attentive')
   ],
   'female-waiter': [
     'Oh! Thank you so much, sir.', "You're welcome.", "It's lovely to be appreciated occasionally.",
     'Rough evening?', 'The Baron is thirsty, sir.', "Isn't he always thirsty?", 'Precisely.'
   ],
   'blonde-waitress': [
-    "Awww! Aren't you sweet!", "It's nothing, really.", "I'm going to buy myself something pretty!",
-    'What can you buy for one coin?', 'Half of something pretty!', 'Fair enough.'
+    mood("Awww! Aren't you sweet!", 'pleased'),
+    {label: "It's nothing, really.", playerMood: 'happy'}, mood("I'm going to buy myself something pretty!", 'pleased'),
+    {label: 'Do clothes shops accept milk tokens?', playerMood: 'thinking'}, mood('Not the ones I go to...', 'apologetic'),
+    {label: "Couldn't you exchange it for florins?", playerMood: 'thinking'}, mood("I don't think the little currency exchange near my house has that many florins!", 'attentive'),
+    {label: 'Good meadows...', playerMood: 'alarmed'}
   ]
 };
 
