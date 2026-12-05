@@ -13,7 +13,7 @@ const guardWarning = {
     }
   }]
 };
-export function createCommissionerConversation(getState = () => ({}), onOpeningKarma = () => {}) {
+export function createCommissionerConversation(getState = () => ({}), onOpeningKarma = () => {}, onPopulistChoice = () => {}) {
   let openingPath = null;
   let hostile = false;
   let playedAtCompletion = false;
@@ -48,7 +48,12 @@ export function createCommissionerConversation(getState = () => ({}), onOpeningK
   }
 
   function openingChoice(path) {
-    return exchange(commissionerOpeningPaths[path], [{label: 'Continue', playerMood: 'attentive', next: () => completeOpening(path)}]);
+    const choice = exchange(commissionerOpeningPaths[path], [{label: 'Continue', playerMood: 'attentive', next: () => completeOpening(path)}]);
+    if (path === 'E') {
+      const response = choice.next;
+      choice.next = () => { onPopulistChoice(); return response; };
+    }
+    return choice;
   }
 
   function introduction(played, splattered) {
@@ -58,7 +63,8 @@ export function createCommissionerConversation(getState = () => ({}), onOpeningK
     if (karma > 5) branches.push(openingChoice('B'));
     if (karma < -5) branches.push(openingChoice('C'));
     if (communist) branches.push(openingChoice('D'));
-    branches.push(openingChoice('E'), openingChoice('F'));
+    if (!communist) branches.push(openingChoice('E'));
+    branches.push(openingChoice('F'));
     return {
       text: played ? "Oh... it's you. Come to throw another balloon?" : splattered ? 'Please... not another one.' : 'Please... help me.',
       mood: played ? despondent : stressed,
