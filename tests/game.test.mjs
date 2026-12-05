@@ -3374,3 +3374,26 @@ test('Elias introductory currency question is ungated and rejoins the original p
   assert.equal(debt.replies.length, 6);
   assert.equal(debt.replies.at(-1).requiresDisposition, 'communist');
 });
+
+test('Elias token valuation preserves exclusive branches, gates, portraits and menu return', async () => {
+  const {eliasConversation: menu, eliasPortraits} = await import('../src/elias.mjs');
+  const opening = menu.replies.find(reply => reply.label === 'What are these coins?');
+  assert.equal(opening.consumeOnSelect, true);
+  assert.equal(opening.once, 'Elias: What are these coins?');
+  const alternatives = opening.next.replies[0].next.replies;
+  assert.equal(alternatives.length, 3);
+  const valuation = alternatives[2];
+  assert.equal(valuation.label, 'How much is a single milk token worth in florins?');
+  assert.equal(valuation.next.text, 'Substantially more zan ze median annual salary.');
+  const replies = valuation.next.replies;
+  assert.equal(replies.length, 7);
+  assert.deepEqual(replies.map(reply => reply.requiresDisposition), [undefined, undefined, undefined, undefined, 'communist', 'communist', 'communist']);
+  assert.deepEqual(replies.map(reply => !!reply.requiresTippedAnyone), [false, false, false, true, false, false, false]);
+  for (const reply of replies) {
+    assert.equal(reply.expressesDisposition, undefined);
+    assert.ok(eliasPortraits.includes(reply.next.mood));
+    assert.equal(reply.next.replies[0].next, menu);
+    assert.equal(reply.next.action, undefined);
+    assert.equal(reply.next.enterAction, undefined);
+  }
+});

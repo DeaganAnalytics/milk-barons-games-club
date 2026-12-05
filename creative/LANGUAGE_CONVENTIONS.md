@@ -121,3 +121,5 @@ In the Off-Duty Dancing Bull Guard's “Had much to drink?” conversation, reta
 Florins are the standard national currency. Milk tokens are the Baron's privately controlled currency.
 
 “What the cow” is approved for Pip's introductory question about milk tokens.
+
+A single milk token is worth substantially more than the median annual salary, according to the Baron's internal valuation. “Milk me!” is approved for Pip's reaction to learning this after tipping.
