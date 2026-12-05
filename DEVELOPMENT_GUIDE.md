@@ -81,3 +81,5 @@ When changing Chromium versions, update the shared setup step in `.github/workfl
 For a local browser override, set `CHROMIUM` to the executable path.
 
 For startup failures, check the reported executable, debugger endpoint and browser logs before investigating gameplay assertions.
+
+All future explicit tipping actions must set the per-playthrough `hasTippedAnyone` flag to true upon successful payment, using `payExplicitTip`. Do not alter existing tipping counters. Compensation, gifts, bribes, fees and ordinary purchases do not count.

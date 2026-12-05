@@ -250,7 +250,15 @@ let linKindnessOffered = false;
 let receivedLinGift = false;
 let compassionFineCollected = 0;
 
+export let hasTippedAnyone = false;
+function payExplicitTip(amount) {
+  const before = coinBalance.count;
+  coinBalance.change(-amount);
+  if (before >= amount && before - coinBalance.count === amount) hasTippedAnyone = true;
+}
+
 const dialogue = createDialogue(baron, {
+  hasTippedAnyone: () => hasTippedAnyone,
   onMusicState: state => audio.update({dialogue: state, gambling: state?.cue === 'gambling'}),
   tallies,
   placePokieWager(stake, rollMultiplier) {
@@ -341,7 +349,7 @@ const dialogue = createDialogue(baron, {
     if (pipeTipKarma.has(action)) {
       clubEvent('Pip tips Pipe.', () => {
         karma.change(pipeTipKarma.get(action));
-        coinBalance.change(-1);
+        payExplicitTip(1);
       });
     }
     if (action === 'pipeHeritageLie') clubEvent("Pip lies about being the Baron's nephew.", () => karma.change(-0.5));
@@ -408,7 +416,8 @@ const dialogue = createDialogue(baron, {
       clubEvent(healed ? 'Pip drinks a glass of milk and regains half a heart.' : 'Pip drinks a glass of milk.', () => {
         health.change(0.5);
         if (tipped) karma.change(0.5);
-        coinBalance.change(tipped ? -TIPPED_MILK_PRICE : -WAITER_MILK_PRICE);
+        if (tipped) payExplicitTip(TIPPED_MILK_PRICE);
+        else coinBalance.change(-WAITER_MILK_PRICE);
       });
     }
     if (action === 'summonEliasForPokieBan') startEliasScene({pokieBan: true});
@@ -466,8 +475,8 @@ const dialogue = createDialogue(baron, {
         health.change(hearts, 'The Backroom Creamery has served you your last drink.');
       });
     }
-    if (action === 'bartenderTip') clubEvent('The bartender collects his tip.', () => coinBalance.change(-2));
-    if (action === 'bartenderDoubleTip') clubEvent('The bartender and the guard collect their tips.', () => coinBalance.change(-5));
+    if (action === 'bartenderTip') clubEvent('The bartender collects his tip.', () => payExplicitTip(2));
+    if (action === 'bartenderDoubleTip') clubEvent('The bartender and the guard collect their tips.', () => payExplicitTip(5));
     if (action === 'curdistCompensation') coinBalance.change(5, true);
     if (action === 'curdistCoercedCompensation') coinBalance.change(3, true);
     if (action === 'curdistWorkerReward') {
@@ -539,7 +548,7 @@ const dialogue = createDialogue(baron, {
       coinBalance.change(-10);
     });
     if (action === 'skimEnjoyStatus') clubEvent('Pip insists Skim call him “my lord”.', () => karma.change(-0.5));
-    if (action === 'tipSkim') clubEvent('Pip tips Skim ₥3.', () => coinBalance.change(-3));
+    if (action === 'tipSkim') clubEvent('Pip tips Skim ₥3.', () => payExplicitTip(3));
     if (action === 'mysticMoneyTheft') karma.change(-0.5);
     if (action === 'finishMysticMoney') showCoinOutcome(coinBalance.outcome);
     if (action === 'mysticMoneyDeath') {
@@ -550,7 +559,7 @@ const dialogue = createDialogue(baron, {
     if (action === 'buyOracleHint') clubEvent('Pip buys a fragment of the Oracle’s wisdom.', () => coinBalance.change(-1));
     if (action === 'tipDjDairy' && coinBalance.count >= 5) clubEvent('Pip tips DJ Dairy.', () => {
       karma.change(0.5);
-      coinBalance.change(-5);
+      payExplicitTip(5);
     });
     if (action === 'baronFreeMilk') clubEvent('The Baron gives Pip a glass of milk. One heart restored.', () => health.change(1));
     if (action === 'baronSlap') health.change(-0.5, 'You have displeased the Baron!');
