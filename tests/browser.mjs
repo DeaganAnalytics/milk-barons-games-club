@@ -639,7 +639,13 @@ try {
     ]) {
       const target = {id, title: id, posted};
       dialogue.open(target);
-      dialogue.dismiss(); // Skip any first-meeting introduction.
+      if (id === 'pillory-commissioner') {
+        // Complete A1; abandoning the new introduction must not unlock its menu.
+        for (let step = 0; step < 12 && document.getElementById('conversation-line').textContent !== 'Oh... hello again.'; step++) {
+          document.querySelector('#conversation-replies button, #conversation-advance button')?.click();
+        }
+      }
+      dialogue.dismiss(); // Skip other first-meeting introductions.
       for (const visible of [false, true]) {
         seen = visible;
         dialogue.open(target);

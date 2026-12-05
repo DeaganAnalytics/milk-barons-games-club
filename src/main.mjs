@@ -660,6 +660,8 @@ const dialogue = createDialogue(baron, {
       milkBalloon = createMilkBalloon(player, baron);
       info.textContent = 'Pip is picking up a milk balloon.';
     }
+    if (action === 'commissionerOpeningKind') karma.change(1);
+    if (action === 'commissionerOpeningCruel') karma.change(-2);
     if (action === 'commissionerGift' || action === 'commissionerBetrayal' || action === 'commissionerTheft') {
       const theft = action === 'commissionerTheft';
       clubEvent(theft ? "Pip takes the Commissioner's coins." : 'The Commissioner gives Pip ₥5.', () => {

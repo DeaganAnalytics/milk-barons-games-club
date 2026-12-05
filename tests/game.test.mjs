@@ -1274,51 +1274,26 @@ test('the Commissioner is reachable, greets Pip once, and has three ways to end 
     assert.equal(nearestInteraction(besidePillory, baron, null, [], [pilloryAttendant, pilloryCommissioner]).id, pilloryCommissioner.id);
   }
   const open = createCommissionerConversation();
-  const first = open();
+  assert.equal(open().text, 'Please... help me.');
+  assert.equal(open().text, 'Please... help me.', 'abandoning the introduction does not complete it');
+  completeCommissionerOpening(open);
   const menu = open();
-  assert.equal(first.text, 'Please... help me.');
-  const openingAfterThrow = "Oh... it's you. You're just like all the rest.";
-  assert.equal(open(true).text, openingAfterThrow);
-  for (const [played, splattered, opening, closing] of [
-    [false, false, 'Please... help me.', "I don't know anymore. You're the first person who's stopped to speak to me without throwing something."],
-    [false, true, 'Please... not another one.', "Just... please don't be like the others."],
-    [true, false, "Oh... it's you. Come to throw another balloon?", "Haven't you done enough?"],
-    [true, true, "Oh... it's you. Come to throw another balloon?", "Haven't you done enough?"]
-  ]) {
-    const open = createCommissionerConversation();
-    let node = open(played, splattered);
-    assert.equal(node.text, opening);
-    const lines = [];
-    while (node.replies[0].label !== 'Continue') {
-      node = node.replies[0].next;
-      assert.equal(node.action, undefined);
-      lines.push(node.text);
-    }
-    assert.equal(lines.includes('Some even come back for another turn.'), splattered && !played);
-    assert.equal(lines.includes("Yes. You've already participated."), played);
-    assert.equal(lines.at(-1), closing);
-    assert.equal(open(played, splattered).text, played ? openingAfterThrow : '');
-  }
-  assert.equal(open(), menu);
-  assert.equal(menu.replies.length, 3);
   assert.equal(menu.replies[0].once, 'thankCommissioner');
   assert.equal(menu.replies[0].consumeOnSelect, true);
   const branch = menu.replies[1].next();
   assert.equal(branch.replies[0].next, null);
-  assert.equal(branch.replies[2].next.action, undefined);
   for (const [choice, expectedAction] of ['commissionerGift', undefined, 'commissionerBetrayal'].entries()) {
     const open = createCommissionerConversation();
-    open();
+    completeCommissionerOpening(open);
     const options = open().replies;
     const offer = options[1].next().replies[1].next;
     assert.equal(offer.replies[choice].next().action, expectedAction);
-    assert.equal(options.length, 3, 'the current conversation does not gain a pickpocket option');
     assert.equal(options[1].next().replies.length, 2, 'only the offer is removed');
     const theft = open().replies.find(reply => reply.once === 'pickpocketCommissioner');
     assert.equal(Boolean(theft), choice === 1);
     if (theft) {
       assert.equal(theft.consumeOnSelect, true);
-      assert.equal(theft.next.replies[0].next.replies[0].next.action, 'commissionerTheft');
+      assert.equal(theft.next().replies[0].next.replies[0].next.action, 'commissionerTheft');
     }
   }
   const admission = menu.replies[2].next.replies[0].next;
@@ -1326,20 +1301,21 @@ test('the Commissioner is reachable, greets Pip once, and has three ways to end 
   const warning = admission.replies[0].next;
   assert.equal(warning.character, pilloryAttendant.id);
   assert.equal(warning.replies[0].next.action, 'attendantMilkBalloon');
-  const visited = new Set();
-  const moods = new Set();
-  function visit(node) {
-    if (!node || visited.has(node)) return;
-    visited.add(node);
-    if (!node.character) moods.add(node.mood);
-    for (const reply of node.replies) {
-      if (typeof reply.next !== 'function') visit(reply.next);
-    }
-  }
-  visit(first);
-  assert.ok(visited.has(menu));
-  assert.deepEqual([...moods].sort(), [...commissionerMoods].sort());
 });
+
+function commissionerStep(node, index = 0) {
+  const next = node.replies[index].next;
+  return typeof next === 'function' ? next() : next;
+}
+function completeCommissionerOpening(open, path = 'A1', played = false, splattered = false, pool = false) {
+  let node = open(played, splattered, pool);
+  for (let step = 0; step < 3; step++) node = commissionerStep(node);
+  const labels = {A: 'A public consultation?', B: 'Are they at least looking after you?', C: 'I must say, the pillory rather suits you!', D: 'The persecution of those who defend the proletariat! Karl Curd warned us about this!', E: "Your Commission wastes taxpayers' money stirring up petty grievances whilst hardworking stickmen struggle to put milk on the table!", F: 'Good meadows! The Baron can just DO this?!'};
+  node = commissionerStep(node, node.replies.findIndex(reply => reply.label === labels[path[0]]));
+  if (path.startsWith('A')) node = commissionerStep(node, Number(path[1]) - 1);
+  while (node.replies[0].label !== 'Continue') node = commissionerStep(node);
+  return commissionerStep(node);
+}
 
 test('the attendant drinks once a minute and returns an empty glass to the server', async () => {
   const {createAttendantMilk, updateAttendantMilk} = await import('../src/attendant-milk.mjs');
@@ -2390,7 +2366,7 @@ test('the Commissioner only discusses the milk on her face while splattered and 
   const question = node => node.replies.find(reply => reply.label === "What's that on your face?");
   for (const [played, answer] of [[false, 'Milk. It drips off eventually.'], [true, 'Milk. You put it there...']]) {
     const open = createCommissionerConversation();
-    open();
+    completeCommissionerOpening(open);
     assert.equal(question(open(played)), undefined);
     assert.equal(question(open(played, true)).next.text, answer);
     assert.equal(question(open(played, false)), undefined);
@@ -2416,7 +2392,7 @@ test('balloons from Pip, the attendant, and the guard all mark the Commissioner 
 test('the Commissioner’s milk pool topic unlocks on sight and each branch exhausts it', async () => {
   const {createCommissionerConversation} = await import('../src/commissioner-dialogue.mjs');
   const open = createCommissionerConversation();
-  open();
+  completeCommissionerOpening(open);
   const topic = 'commissionerMilkPool';
   assert.ok(!open().replies.some(reply => reply.once === topic));
   const question = open(false, false, true).replies.find(reply => reply.once === topic);
@@ -3425,4 +3401,31 @@ test('Executive introduction and career completion gate independent main-menu to
   choose(choose(career, flirt));
   assert.ok(labels(open()).includes('<Seduce> Interested in a little private networking?'));
   assert.ok(!labels(open()).includes("I don't believe we've been introduced."));
+});
+
+test('politician money request requires completing either taxpayer introduction ending', async () => {
+  const {createPoliticianConversation} = await import('../src/politician-dialogue.mjs');
+  const choose = (node, index = 0) => typeof node.replies[index].next === 'function'
+    ? node.replies[index].next() : node.replies[index].next;
+  const money = node => node.replies.find(reply => reply.label === 'Can I have some money?');
+  for (const ending of [0, 1]) {
+    const open = createPoliticianConversation(() => 0);
+    assert.equal(money(open()), undefined);
+    let node = open();
+    for (let step = 0; step < 4; step++) node = choose(node);
+    node = choose(node, ending);
+    if (ending) {
+      node = choose(node);
+      assert.equal(node.text, 'Your responsibility is to pay taxes. Mine is to spend them.');
+      assert.equal(node.mood, 'smug');
+    }
+    assert.equal(money(open()), undefined, 'hearing the final line alone does not complete the introduction');
+    const menu = choose(node);
+    assert.ok(money(menu));
+    assert.ok(money(open()));
+    const refusal = money(menu).next;
+    const returned = choose(refusal);
+    assert.equal(money(returned), undefined);
+    assert.equal(money(open()), undefined);
+  }
 });

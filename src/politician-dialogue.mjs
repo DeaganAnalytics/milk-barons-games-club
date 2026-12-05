@@ -38,7 +38,7 @@ export function createPoliticianConversation(getKarma, random = Math.random) {
               reply('Huh? What do you mean?', say("Well, I'm still a taxpayer, aren't I?", 'smug', [
                 reply("You're gambling with taxpayer money?", finish('taxpayer', "Of course. I've already lost all of mine.", 'weary'), 'alarmed'),
                 reply("I don't understand.", say('Peasants rarely do.', 'smug', [
-                  reply('Continue', finish('taxpayer', 'Me senator. Me spend your money.', 'smug'))
+                  reply('Continue', finish('taxpayer', 'Your responsibility is to pay taxes. Mine is to spend them.', 'smug'))
                 ]), 'thinking')
               ]), 'thinking')
             ]), 'thinking')
@@ -57,7 +57,7 @@ export function createPoliticianConversation(getKarma, random = Math.random) {
             : finish('responsibility', "It's easy to be moral when you're poor.", 'smug'))
         ]), 'thinking'));
       }
-      if (!completed.has('money')) {
+      if (completed.has('taxpayer') && !completed.has('money')) {
         replies.push(reply('Can I have some money?', say('What? No!', 'irritated', [
           reply('Oh, okay.', () => {
             completed.add('money');
