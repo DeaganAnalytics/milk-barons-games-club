@@ -3,8 +3,11 @@ const pip = (text, playerMood) => ({text, speaker: 'Pip', playerMood, exactPlaye
 const choice = (label, playerMood, next) => ({label, playerMood, next});
 const options = (line, replies) => ({...line, mustContinue: true, replies});
 const ending = (line, action) => ({...line, action});
+const playerReply = (label, playerMood) => ({label, playerMood});
 const sequence = (lines, end) => lines.reduceRight((next, line) =>
-  next ? options(line, [choice('Continue', undefined, next)]) : line, end);
+  line.label ? {replies: [{...line, next}]}
+    : next ? options(line, next.text === undefined && next.replies ? next.replies
+      : [choice('Continue', undefined, next)]) : line, end);
 const spokenChoice = (label, mood, next) => choice(label, mood, () => sequence([
   pip(label.replace(/^\[Lie\] /, ''), mood)
 ], typeof next === 'function' ? next() : next));
@@ -71,18 +74,27 @@ function employment({coins, karma, communist}) {
     if (karma < -3) replies.push(respond('Here, peasant. Take this coin and shut up.', 'happy', [
       pipe("I'd tell you where to shove it, but I could use the coin.", 'disgusted'),
       pip("That's what I thought.", 'happy'),
+      pipe("It'll get the Baron off my back for a bit.", 'unimpressed'),
       ending(pipe('Plough off.', 'angry'), 'pipeArrogantTip')
     ]));
     else if (karma > 3) replies.push(respond('I think we got off on the wrong foot. Please accept this tip as an apology.', 'sorry', [
       pipe('What? For me?', 'flustered'),
       pip("Of course. You look like you've been working hard.", 'happy'),
       pipe('Well... perhaps I was a bit harsh on you.', 'apologetic'),
+      pipe("That'll take a fair bit off what I owe the Baron.", 'relieved'),
       ending(pipe('Much appreciated.', 'relieved'), 'pipeGenerousTip')
     ]));
     else replies.push(respond('Here. Have a coin for your troubles.', 'thinking', [
       pipe("What's this for?", 'flustered'),
       pip('Putting up with idiots like me, I suppose.', 'thinking'),
-      ending(pipe('Finally, an educated man with a bit of self-awareness.', 'relieved'), 'pipeNeutralTip')
+      pipe('Finally, an educated man with a bit of self-awareness.', 'relieved'),
+      pipe("That'll help pay off my debt.", 'relieved'),
+      playerReply("You're in debt to the Baron too?!", 'alarmed'),
+      pipe('Course I am.', 'attentive'),
+      playerReply("Can't you repay him in florins?", 'thinking'),
+      pipe('He pays me in florins. Wants repaying in milk tokens.', 'unimpressed'),
+      playerReply('But how are you supposed to get milk tokens?!', 'exasperated'),
+      ending(pipe('Good question, university boy.', 'smug'), 'pipeNeutralTip')
     ]));
   }
   if (coins < 100) replies.push(respond(`I'm actually down ${100 - coins} coins.`, 'worried', [

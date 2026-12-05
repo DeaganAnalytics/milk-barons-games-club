@@ -18,7 +18,7 @@ Apply appropriate plural forms and preserve capitalisation.
 
 ### Bull-exclusive vocabulary
 
-The following substitutions apply only to bull characters, including security guards, the lifeguard, off-duty guards, the Target Practice Guard, the Backroom Creamery Guard and the bull waiter.
+The following substitutions apply only to bull characters, including security guards, the lifeguard, off-duty guards, the Target Practice Guard, the Backroom Creamery Guard and other bull characters. Bull the waiter (`handlebar-waiter`) is not a cow and is excluded from these substitutions.
 
 | Ordinary vocabulary | In-universe vocabulary |
 | --- | --- |
@@ -115,3 +115,13 @@ These restrictions concern changes to established language conventions, not ordi
 ### Approved vocabulary exception
 
 In the Off-Duty Dancing Bull Guard's “Had much to drink?” conversation, retain “coward” in “...ard. Terrible coward around dogs. Scare the milk out of me.” The split “A cow...” / “...ard” joke depends on its pronunciation. The bull-exclusive “cow-herd” rule continues to apply everywhere else.
+
+### Currency lore
+
+Florins are the standard national currency. Milk tokens are the Baron's privately controlled currency.
+
+“What the cow” is approved for Pip's introductory question about milk tokens.
+
+A single milk token is worth substantially more than the median annual salary, according to the Baron's internal valuation. “Milk me!” is approved for Pip's reaction to learning this after tipping.
+
+Milk tokens are an emerging parallel currency, increasingly gaining legal recognition and circulating primarily amongst the upper class. They can be exchanged for florins, but finding an exchange with sufficient funds is difficult due to their exceptionally high value. Ordinary employees receive salaries in florins; those salaries are not necessarily low relative to the national median. Debts to the Baron are repayable in milk tokens. Pipe is personally indebted to the Baron.

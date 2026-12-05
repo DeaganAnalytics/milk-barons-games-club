@@ -176,7 +176,7 @@ export function createSkimConversation(hasSpokenToMilo = () => false, standing =
       exchange([
         ['Could you spare a few coins?', "Kid, I'm a janitor."],
         ['But you used to be a politician!', 'An opposition politician.'],
-        ["What's the difference?", 'About twelve million milk tokens and a holiday residence.']
+        ["What's the difference?", 'About twelve million florins and a holiday residence.']
       ], back),
       ...followups,
       exchange([

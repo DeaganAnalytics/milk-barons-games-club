@@ -209,6 +209,10 @@ const welcomeSections = [
   {
     text: "Unfortunately, your most recent protest resulted in considerable damage to ze Baron's property holdings. You are now indebted to His Excellency to ze sum of ₥100.",
     mood: 'insulted', playerMood: 'alarmed', choices: [
+      [
+        ['What the cow are milk tokens?!', 'Surely you did not expect His Excellency to accept your filthy peasant florins?', 'insulted', 'alarmed'],
+        ['But florins are legal tender!', 'How unfortunate for ze legal system.', 'self-assured-smirk', 'exasperated']
+      ],
       [['A HUNDRED MILK TOKENS?!', 'Da. Your numeracy is most encouraging.', 'self-assured-smirk', 'alarmed']],
       [["I didn't do it!", 'An assertion of remarkably little financial significance.', 'insulted']],
       [["I can't afford that!", 'Ve are acutely avare of your financial circumstances.', 'reading-figures', 'worried']],
@@ -479,6 +483,20 @@ function milkTokenExchange(menu) {
       ["People recognise gold. I've never seen these before.", 'Milk tokens are ze currency of ze future, Master Pip!', 'laugh', 'thinking']
     ], menu)
   ];
+  const valuation = [
+    ['WHAT?!', 'I did tell you zey vere vorth zeir veight in gold.', 'self-assured-smirk', 'alarmed'],
+    ["Oh milk, I'm screwed!", 'I am pleased zat you are beginning to appreciate ze gravity of your financial situation.', 'current-smile', 'worried'],
+    ['How much property damage did I do?!', 'Ze property damage itself vas relatively modest. Ze associated legal and administrative expenses, however...', 'reading-figures', 'alarmed'],
+    ["Milk me! I've been handing these out as tips!", 'How extraordinarily generous of you, given zat you are insolvent.', 'self-assured-smirk', 'alarmed'],
+    ['A stickman toils for an entire year whilst an aristocrat gambles away the fruits of his labour in seconds!', 'Vell, it vould hardly be worth being an aristocrat otherwise.', 'laugh', 'exasperated'],
+    ['Good meadows! The Baron controls both the means of milk production AND the currency?!', 'Not yet, Master Pip. Not yet.', 'devious', 'alarmed'],
+    ["No wonder the proletariat can't afford milk!", "I fail to see how ze purchasing power of ze proletariat is His Excellency's responsibility.", 'current-smile', 'exasperated']
+  ].map((line, index) => ({...exchange([line], menu),
+    ...(index === 3 ? {requiresTippedAnyone: true} : {}),
+    ...(index >= 4 ? {requiresDisposition: 'communist'} : {})}));
+  alternatives.push(exchange([
+    ['How much is a single milk token worth in florins?', 'Substantially more zan ze median annual salary.', 'current-smile', 'thinking', {replies: valuation}]
+  ], menu));
   return [
     ['What are these coins?', 'Milk tokens, of course. Vorth zeir weight in gold. Silly peasant.', 'self-assured-smirk'],
     ['Can I exchange them for gold, then?', 'Vhat?! No! Vhy on earth?', 'insulted', 'thinking', {replies: alternatives}]

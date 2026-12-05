@@ -324,7 +324,7 @@ function portraitArtworkKey(base, character, mood) {
   return base ? base.pathname.split('/assets/').at(-1) : 'atlas:' + character + '/' + mood;
 }
 
-export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, onMusicState, onAction, tallies, placePokieWager, transactMysticMoney, sleepingGambler, baronStanding, baronDiscoveries, hasSeenCowGuard, hasKarmaChanged, hasPlayedMilkBalloon, isCommissionerSplattered, getStolenClothing, canReportMilo, canReportPillory, canReportPool, canReportPoolClothes, takeMiloInjury, hasDjAccess, hasSeenDjDairy, hasSeducedExecutive, hasReceivedLinGift, hasVisitedMilkPool, hasLinLeft, hasHeardJadeCowGuard, canDeliverDjGift} = {}) {
+export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, onMusicState, onAction, tallies, placePokieWager, transactMysticMoney, sleepingGambler, baronStanding, baronDiscoveries, hasSeenCowGuard, hasKarmaChanged, hasPlayedMilkBalloon, isCommissionerSplattered, getStolenClothing, canReportMilo, canReportPillory, canReportPool, canReportPoolClothes, takeMiloInjury, hasDjAccess, hasSeenDjDairy, hasSeducedExecutive, hasReceivedLinGift, hasVisitedMilkPool, hasLinLeft, hasHeardJadeCowGuard, canDeliverDjGift, hasTippedAnyone} = {}) {
 
   const panel = document.getElementById('conversation');
   panel.tabIndex = -1;
@@ -419,7 +419,9 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     karma: baronStanding?.()?.karma ?? 0
   }));
   const politicianOpening = createPoliticianConversation(() => baronStanding?.()?.karma ?? 0);
-  const commissionerOpening = createCommissionerConversation();
+  const commissionerOpening = createCommissionerConversation(() => ({
+    karma: baronStanding?.()?.karma ?? 0, communist: politicalDispositions.communist
+  }), delta => onAction?.(delta > 0 ? 'commissionerOpeningKind' : 'commissionerOpeningCruel', activeTarget));
   const attendantOpening = createAttendantConversation();
   const professorOpening = createProfessorConversation();
   const professorInterview = createProfessorInterview();
@@ -792,6 +794,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
       || reply.label === "I'll leave you to it, then.";
     const visibleReplies = [...replies, ...extraReplies].filter(reply => !usedReplies.has(reply.once)
       && (!reply.requiresDisposition || politicalDispositions[reply.requiresDisposition])
+      && (!reply.requiresTippedAnyone || hasTippedAnyone?.())
       && (!reply.requiresUsedReplies || reply.requiresUsedReplies.every(key => usedReplies.has(key)))
       && (!reply.requiresUnusedReplies || reply.requiresUnusedReplies.some(key => !usedReplies.has(key)))
       && (seenCowGuard || !cowGuardQuestions.has(reply.label))

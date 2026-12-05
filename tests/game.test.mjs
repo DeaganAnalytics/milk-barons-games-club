@@ -1274,51 +1274,26 @@ test('the Commissioner is reachable, greets Pip once, and has three ways to end 
     assert.equal(nearestInteraction(besidePillory, baron, null, [], [pilloryAttendant, pilloryCommissioner]).id, pilloryCommissioner.id);
   }
   const open = createCommissionerConversation();
-  const first = open();
+  assert.equal(open().text, 'Please... help me.');
+  assert.equal(open().text, 'Please... help me.', 'abandoning the introduction does not complete it');
+  completeCommissionerOpening(open);
   const menu = open();
-  assert.equal(first.text, 'Please... help me.');
-  const openingAfterThrow = "Oh... it's you. You're just like all the rest.";
-  assert.equal(open(true).text, openingAfterThrow);
-  for (const [played, splattered, opening, closing] of [
-    [false, false, 'Please... help me.', "I don't know anymore. You're the first person who's stopped to speak to me without throwing something."],
-    [false, true, 'Please... not another one.', "Just... please don't be like the others."],
-    [true, false, "Oh... it's you. Come to throw another balloon?", "Haven't you done enough?"],
-    [true, true, "Oh... it's you. Come to throw another balloon?", "Haven't you done enough?"]
-  ]) {
-    const open = createCommissionerConversation();
-    let node = open(played, splattered);
-    assert.equal(node.text, opening);
-    const lines = [];
-    while (node.replies[0].label !== 'Continue') {
-      node = node.replies[0].next;
-      assert.equal(node.action, undefined);
-      lines.push(node.text);
-    }
-    assert.equal(lines.includes('Some even come back for another turn.'), splattered && !played);
-    assert.equal(lines.includes("Yes. You've already participated."), played);
-    assert.equal(lines.at(-1), closing);
-    assert.equal(open(played, splattered).text, played ? openingAfterThrow : '');
-  }
-  assert.equal(open(), menu);
-  assert.equal(menu.replies.length, 3);
   assert.equal(menu.replies[0].once, 'thankCommissioner');
   assert.equal(menu.replies[0].consumeOnSelect, true);
   const branch = menu.replies[1].next();
   assert.equal(branch.replies[0].next, null);
-  assert.equal(branch.replies[2].next.action, undefined);
   for (const [choice, expectedAction] of ['commissionerGift', undefined, 'commissionerBetrayal'].entries()) {
     const open = createCommissionerConversation();
-    open();
+    completeCommissionerOpening(open);
     const options = open().replies;
     const offer = options[1].next().replies[1].next;
     assert.equal(offer.replies[choice].next().action, expectedAction);
-    assert.equal(options.length, 3, 'the current conversation does not gain a pickpocket option');
     assert.equal(options[1].next().replies.length, 2, 'only the offer is removed');
     const theft = open().replies.find(reply => reply.once === 'pickpocketCommissioner');
     assert.equal(Boolean(theft), choice === 1);
     if (theft) {
       assert.equal(theft.consumeOnSelect, true);
-      assert.equal(theft.next.replies[0].next.replies[0].next.action, 'commissionerTheft');
+      assert.equal(theft.next().replies[0].next.replies[0].next.action, 'commissionerTheft');
     }
   }
   const admission = menu.replies[2].next.replies[0].next;
@@ -1326,20 +1301,21 @@ test('the Commissioner is reachable, greets Pip once, and has three ways to end 
   const warning = admission.replies[0].next;
   assert.equal(warning.character, pilloryAttendant.id);
   assert.equal(warning.replies[0].next.action, 'attendantMilkBalloon');
-  const visited = new Set();
-  const moods = new Set();
-  function visit(node) {
-    if (!node || visited.has(node)) return;
-    visited.add(node);
-    if (!node.character) moods.add(node.mood);
-    for (const reply of node.replies) {
-      if (typeof reply.next !== 'function') visit(reply.next);
-    }
-  }
-  visit(first);
-  assert.ok(visited.has(menu));
-  assert.deepEqual([...moods].sort(), [...commissionerMoods].sort());
 });
+
+function commissionerStep(node, index = 0) {
+  const next = node.replies[index].next;
+  return typeof next === 'function' ? next() : next;
+}
+function completeCommissionerOpening(open, path = 'A1', played = false, splattered = false, pool = false) {
+  let node = open(played, splattered, pool);
+  for (let step = 0; step < 3; step++) node = commissionerStep(node);
+  const labels = {A: 'A public consultation?', B: 'Are they at least looking after you?', C: 'I must say, the pillory rather suits you!', D: 'The persecution of those who defend the proletariat! Karl Curd warned us about this!', E: "Your Commission wastes taxpayers' money stirring up petty grievances whilst hardworking stickmen struggle to put milk on the table!", F: 'Good meadows! The Baron can just DO this?!'};
+  node = commissionerStep(node, node.replies.findIndex(reply => reply.label === labels[path[0]]));
+  if (path.startsWith('A')) node = commissionerStep(node, Number(path[1]) - 1);
+  while (node.replies[0].label !== 'Continue') node = commissionerStep(node);
+  return commissionerStep(node);
+}
 
 test('the attendant drinks once a minute and returns an empty glass to the server', async () => {
   const {createAttendantMilk, updateAttendantMilk} = await import('../src/attendant-milk.mjs');
@@ -2390,7 +2366,7 @@ test('the Commissioner only discusses the milk on her face while splattered and 
   const question = node => node.replies.find(reply => reply.label === "What's that on your face?");
   for (const [played, answer] of [[false, 'Milk. It drips off eventually.'], [true, 'Milk. You put it there...']]) {
     const open = createCommissionerConversation();
-    open();
+    completeCommissionerOpening(open);
     assert.equal(question(open(played)), undefined);
     assert.equal(question(open(played, true)).next.text, answer);
     assert.equal(question(open(played, false)), undefined);
@@ -2416,7 +2392,7 @@ test('balloons from Pip, the attendant, and the guard all mark the Commissioner 
 test('the Commissioner’s milk pool topic unlocks on sight and each branch exhausts it', async () => {
   const {createCommissionerConversation} = await import('../src/commissioner-dialogue.mjs');
   const open = createCommissionerConversation();
-  open();
+  completeCommissionerOpening(open);
   const topic = 'commissionerMilkPool';
   assert.ok(!open().replies.some(reply => reply.once === topic));
   const question = open(false, false, true).replies.find(reply => reply.once === topic);
@@ -2771,7 +2747,9 @@ test('Lin departure reactions are independent and the Executive’s deferred off
 
   let eligible = false;
   const visit = createExecutiveConversation(() => 0, () => eligible);
-  assert.doesNotMatch(visit().text, /waitress/);
+  const initial = visit();
+  assert.doesNotMatch(initial.text, /waitress/);
+  initial.replies[0].next().replies[0].next();
   eligible = true;
   let node = visit();
   while (node.replies.length === 1) node = node.replies[0].next;
@@ -2954,9 +2932,9 @@ test('all Elias introduction branches converge and the final questions have inde
   };
   let section = eliasWelcome;
   for (let index = 0; index < 6; index++) {
-    assert.equal(section.replies.length, 5);
+    assert.equal(section.replies.length, index === 2 ? 6 : 5);
     function nextSections(node) {
-      if (node.replies?.length === 5 || node.text === 'Now, Master Pip, do you have any questions?') return [node];
+      if (node.randomizeWelcomeChoices || node.text === 'Now, Master Pip, do you have any questions?') return [node];
       assert.ok(node.replies?.length, node.text);
       assert.equal(node.action, undefined);
       return node.replies.flatMap(reply => nextSections(reply.next));
@@ -3161,7 +3139,7 @@ test('either early Elias answer unlocks the later communist options for the rest
     let node = eliasWelcome;
     for (let stage = 0; stage < 6; stage++) {
       const choices = node.replies.filter(reply => !reply.requiresDisposition || communist);
-      assert.equal(choices.length, stage < 2 || unlockStage >= 0 ? 5 : 4);
+      assert.equal(choices.length, (stage < 2 || unlockStage >= 0 ? 5 : 4) + (stage === 2 ? 1 : 0));
       const selected = stage === unlockStage ? choices.find(reply => reply.expressesDisposition === 'communist') : choices[0];
       communist ||= selected.expressesDisposition === 'communist';
       node = selected.next;
@@ -3350,5 +3328,104 @@ test('only the Elias consultation queues the one-time Mystic scene and all paths
     followup.complete();
     followup.queue();
     assert.equal(followup.open(), null);
+  }
+});
+
+test('Elias introductory currency question is ungated and rejoins the original progression', async () => {
+  const {eliasWelcome} = await import('../src/elias.mjs');
+  let debt = eliasWelcome;
+  while (!debt.text.includes('You are now indebted')) debt = debt.replies[0].next;
+  const question = debt.replies.find(reply => reply.label === 'What the cow are milk tokens?!');
+  assert.ok(question);
+  assert.equal(question.requiresDisposition, undefined);
+  assert.equal(question.expressesDisposition, undefined);
+  assert.equal(question.playerMood, 'alarmed');
+  assert.equal(question.next.text, 'Surely you did not expect His Excellency to accept your filthy peasant florins?');
+  assert.equal(question.next.mood, 'insulted');
+  const protest = question.next.replies[0];
+  assert.equal(protest.label, 'But florins are legal tender!');
+  assert.equal(protest.playerMood, 'exasperated');
+  assert.equal(protest.next.text, 'How unfortunate for ze legal system.');
+  assert.equal(protest.next.mood, 'self-assured-smirk');
+  const original = debt.replies.find(reply => reply.label === 'A HUNDRED MILK TOKENS?!');
+  assert.equal(protest.next.replies[0].next, original.next.replies[0].next);
+  assert.equal(debt.replies.length, 6);
+  assert.equal(debt.replies.at(-1).requiresDisposition, 'communist');
+});
+
+test('Elias token valuation preserves exclusive branches, gates, portraits and menu return', async () => {
+  const {eliasConversation: menu, eliasPortraits} = await import('../src/elias.mjs');
+  const opening = menu.replies.find(reply => reply.label === 'What are these coins?');
+  assert.equal(opening.consumeOnSelect, true);
+  assert.equal(opening.once, 'Elias: What are these coins?');
+  const alternatives = opening.next.replies[0].next.replies;
+  assert.equal(alternatives.length, 3);
+  const valuation = alternatives[2];
+  assert.equal(valuation.label, 'How much is a single milk token worth in florins?');
+  assert.equal(valuation.next.text, 'Substantially more zan ze median annual salary.');
+  const replies = valuation.next.replies;
+  assert.equal(replies.length, 7);
+  assert.deepEqual(replies.map(reply => reply.requiresDisposition), [undefined, undefined, undefined, undefined, 'communist', 'communist', 'communist']);
+  assert.deepEqual(replies.map(reply => !!reply.requiresTippedAnyone), [false, false, false, true, false, false, false]);
+  for (const reply of replies) {
+    assert.equal(reply.expressesDisposition, undefined);
+    assert.ok(eliasPortraits.includes(reply.next.mood));
+    assert.equal(reply.next.replies[0].next, menu);
+    assert.equal(reply.next.action, undefined);
+    assert.equal(reply.next.enterAction, undefined);
+  }
+});
+
+test('Executive introduction and career completion gate independent main-menu topics', async () => {
+  const {createExecutiveConversation} = await import('../src/executive-dialogue.mjs');
+  const open = createExecutiveConversation(() => 150);
+  const labels = node => node.replies.map(reply => reply.label);
+  const choose = (node, index = 0) => typeof node.replies[index].next === 'function'
+    ? node.replies[index].next() : node.replies[index].next;
+  const initial = open();
+  assert.deepEqual(labels(initial), ["I don't believe we've been introduced.", "I'll leave you to it."]);
+  // Merely displaying the introduction does not complete it.
+  const identity = choose(initial);
+  assert.equal(open().replies.length, 2);
+  const introduced = choose(identity);
+  assert.ok(labels(introduced).includes('What is it that you do?'));
+  assert.ok(labels(introduced).some(label => label.startsWith('<Seduce>')));
+  assert.ok(!labels(introduced).includes('Are you gambling with your own money?'));
+  let career = choose(introduced);
+  assert.ok(labels(open()).includes('What is it that you do?'));
+  for (let i = 0; i < 3; i++) career = choose(career);
+  assert.ok(!labels(career).includes('What is it that you do?'));
+  assert.ok(labels(career).includes('Are you gambling with your own money?'));
+  assert.ok(labels(career).some(label => label.includes('I was made redundant.')));
+  const flirt = career.replies.findIndex(reply => reply.label.startsWith('<Seduce>'));
+  choose(choose(career, flirt));
+  assert.ok(labels(open()).includes('<Seduce> Interested in a little private networking?'));
+  assert.ok(!labels(open()).includes("I don't believe we've been introduced."));
+});
+
+test('politician money request requires completing either taxpayer introduction ending', async () => {
+  const {createPoliticianConversation} = await import('../src/politician-dialogue.mjs');
+  const choose = (node, index = 0) => typeof node.replies[index].next === 'function'
+    ? node.replies[index].next() : node.replies[index].next;
+  const money = node => node.replies.find(reply => reply.label === 'Can I have some money?');
+  for (const ending of [0, 1]) {
+    const open = createPoliticianConversation(() => 0);
+    assert.equal(money(open()), undefined);
+    let node = open();
+    for (let step = 0; step < 4; step++) node = choose(node);
+    node = choose(node, ending);
+    if (ending) {
+      node = choose(node);
+      assert.equal(node.text, 'Your responsibility is to pay taxes. Mine is to spend them.');
+      assert.equal(node.mood, 'smug');
+    }
+    assert.equal(money(open()), undefined, 'hearing the final line alone does not complete the introduction');
+    const menu = choose(node);
+    assert.ok(money(menu));
+    assert.ok(money(open()));
+    const refusal = money(menu).next;
+    const returned = choose(refusal);
+    assert.equal(money(returned), undefined);
+    assert.equal(money(open()), undefined);
   }
 });

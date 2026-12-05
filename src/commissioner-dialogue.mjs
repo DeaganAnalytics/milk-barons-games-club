@@ -1,3 +1,5 @@
+import {commissionerOpeningPaths, commissionerContext} from './commissioner-opening-dialogue.mjs';
+
 export const commissionerMoods = ['sad', 'despondent', 'frowning', 'stressed', 'deadpan'];
 const [sad, despondent, frowning, stressed, deadpan] = commissionerMoods;
 const guardWarning = {
@@ -11,7 +13,15 @@ const guardWarning = {
     }
   }]
 };
-export function createCommissionerConversation() {
+export function createCommissionerConversation(getState = () => ({}), onOpeningKarma = () => {}) {
+  let openingPath = null;
+  let hostile = false;
+  let playedAtCompletion = false;
+  let postGameReactionSeen = false;
+  let playedNow = false;
+  let splatteredNow = false;
+  let seenPoolNow = false;
+
   const menu = {text: '', mysticVisibilityMenu: true, mood: sad, replies: []};
   const back = [{label: 'Continue', playerMood: 'attentive', next: menu}];
 
@@ -26,30 +36,33 @@ export function createCommissionerConversation() {
     ['What happened?', 'I asked the Baron to increase milk rations for the poor. I thought if I presented enough evidence, he might listen.', sad],
     ['And he put you here?', 'He called it a public consultation exercise.', deadpan, 'alarmed']
   ];
-  const publicConsultation = ['A public consultation?', 'Apparently, the public is invited to express its opinion of my work through milk balloons.', frowning];
-  const timeInPillory = ['How long have you been here?', "I've lost track of the days. Nobody will tell me when I'm being released.", despondent, 'worried'];
+  function completeOpening(path) {
+    if (!openingPath) {
+      openingPath = path;
+      playedAtCompletion = playedNow;
+      hostile ||= path === 'C' || playedNow;
+      const adjustment = path === 'A3' || path === 'B' ? 1 : path === 'C' ? -2 : 0;
+      if (adjustment) onOpeningKarma(adjustment);
+    }
+    return open(playedNow, splatteredNow, seenPoolNow);
+  }
+
+  function openingChoice(path) {
+    return exchange(commissionerOpeningPaths[path], [{label: 'Continue', playerMood: 'attentive', next: () => completeOpening(path)}]);
+  }
 
   function introduction(played, splattered) {
-    const text = played ? "Oh... it's you. Come to throw another balloon?"
-      : splattered ? 'Please... not another one.' : 'Please... help me.';
-    const consultation = played
-      ? [['A public consultation?', "Yes. You've already participated.", deadpan]]
-      : [publicConsultation];
-    if (splattered && !played) {
-      consultation.push(['Does everyone throw them?', 'Some even come back for another turn.', despondent]);
-    }
-    const finalReply = played ? "Haven't you done enough?"
-      : splattered ? "Just... please don't be like the others."
-        : "I don't know anymore. You're the first person who's stopped to speak to me without throwing something.";
+    const {karma = 0, communist = false} = getState();
+    const branches = [exchange([['A public consultation?', 'Apparently, the public is invited to express its opinion of my work through milk balloons.', frowning]],
+      ['A1', 'A2', 'A3'].map(openingChoice))];
+    if (karma > 5) branches.push(openingChoice('B'));
+    if (karma < -5) branches.push(openingChoice('C'));
+    if (communist) branches.push(openingChoice('D'));
+    branches.push(openingChoice('E'), openingChoice('F'));
     return {
-      text,
+      text: played ? "Oh... it's you. Come to throw another balloon?" : splattered ? 'Please... not another one.' : 'Please... help me.',
       mood: played ? despondent : stressed,
-      replies: [exchange([
-        ...introductionStart,
-        ...consultation,
-        timeInPillory,
-        ['Is there anything I can do?', finalReply, played ? frowning : sad, 'worried']
-      ])]
+      replies: [exchange(introductionStart, branches)]
     };
   }
 
@@ -64,12 +77,13 @@ export function createCommissionerConversation() {
   const dismiss = exchange([["Screw you and your stickman rights. I'm going to be wealthy!", '...Why did I even bother?', despondent, 'attentive']], []);
   let offerUsed = false;
   let canPickpocket = false;
-  let met = false;
+
 
   const moneyOutcome = (label, text, mood, action) => ({
     label,
     next: () => {
       offerUsed = true;
+      if (action === 'commissionerBetrayal' || !action) hostile = true;
       if (!action) canPickpocket = true;
       return {text, mood, replies: [], action};
     }
@@ -82,7 +96,12 @@ export function createCommissionerConversation() {
   ]], [
     moneyOutcome('Thank you, I appreciate it.', 'I hope you make it out of here.', sad, 'commissionerGift'),
     moneyOutcome("No, I think I'll still throw the balloon.", "Please... Haven't I suffered enough?", stressed),
-    moneyOutcome("Thanks for the coin. I'm still going to play.", "What...? But you... Oh, what's the point?", despondent, 'commissionerBetrayal')
+    moneyOutcome("Thanks for the coin. I'm still going to play.", "What...? But you... Oh, what's the point?", despondent, 'commissionerBetrayal'),
+    {label: 'No, thank you. You need it more than I do.', playerMood: 'sorry', next: () => {
+      offerUsed = true;
+      const [text, mood] = commissionerContext.refusal[openingPath] ?? ['I hope you make it out of here.', sad];
+      return {text, mood, replies: back};
+    }}
   ]);
 
   const pickpocket = {
@@ -102,15 +121,27 @@ export function createCommissionerConversation() {
 
   menu.replies.push(
     thankHer,
-    {...play, next: () => ({
+    {...play, next: () => {
+      hostile = true;
+      return {
       ...play.next,
       replies: offerUsed ? [reconsider, dismiss] : [reconsider, askForHelp, dismiss]
-    })},
+    }; }},
     exchange([
       ['Am I crazy, or are the guards cows?', "You're... not... crazy.", deadpan, 'worried'],
       ['So they are cows?', 'Yes.', deadpan]
     ], [{label: 'Continue', playerMood: 'attentive', next: guardWarning}])
   );
+
+  const theftOpening = pickpocket.next;
+  pickpocket.next = () => { hostile = true; return theftOpening; };
+
+  const farewell = {label: "I'll leave you to it.", conversationExit: true, playerMood: 'attentive', next: () => {
+    const response = commissionerContext.farewell[openingPath];
+    return response && (!hostile || !['B', 'D', 'F'].includes(openingPath))
+      ? {text: response[0], mood: response[1], replies: []} : null;
+  }};
+  menu.replies.push(farewell);
 
   const poolTopic = 'commissionerMilkPool';
   const poolBranches = [
@@ -146,10 +177,35 @@ export function createCommissionerConversation() {
     }
   };
 
-  return (played = false, splattered = false, seenMilkPool = false) => {
+  const originals = new Map();
+  function contextual(node, kind, enabled = true) {
+    if (!originals.has(node)) originals.set(node, [node.text, node.mood]);
+    const [text, mood] = enabled && commissionerContext[kind][openingPath] || originals.get(node);
+    Object.assign(node, {text, mood});
+  }
+  function applyContext() {
+    contextual(thankHer.next, 'gratitude', openingPath !== 'A2' || playedNow);
+    contextual(play.next, 'play');
+    contextual(askForHelp.next, 'offer');
+    if (commissionerContext.offer[openingPath]) {
+      // Keep the existing plea attached to the contextual monetary offer.
+      askForHelp.next.text += " Just don't throw the balloon.";
+    }
+    contextual(menu.replies.find(reply => reply.label === 'Am I crazy, or are the guards cows?').next, 'guards');
+    contextual(poolQuestion.next, 'pool');
+    contextual(theftOpening, 'theft');
+  }
+
+  const open = (played = false, splattered = false, seenMilkPool = false) => {
+    playedNow = played;
+    splatteredNow = splattered;
+    seenPoolNow = seenMilkPool;
+    if (!openingPath) return introduction(played, splattered);
+    hostile ||= played;
+    applyContext();
     if (seenMilkPool && !menu.replies.includes(poolQuestion)) menu.replies.push(poolQuestion);
     menu.replies = menu.replies.filter(reply => reply !== milkQuestion);
-    if (splattered && !milkQuestionAnswered) {
+    if (splattered && !milkQuestionAnswered && openingPath !== 'B') {
       milkQuestion.next = {
         text: played ? 'Milk. You put it there...' : 'Milk. It drips off eventually.',
         mood: played ? frowning : deadpan,
@@ -158,14 +214,21 @@ export function createCommissionerConversation() {
       };
       menu.replies.push(milkQuestion);
     }
-    if (!met) {
-      met = true;
-      return introduction(played, splattered);
-    }
     if (canPickpocket) {
       menu.replies.push(pickpocket);
       canPickpocket = false;
     }
-    return played ? {...menu, text: "Oh... it's you. You're just like all the rest.", mood: despondent} : menu;
+    let greeting = played
+      ? openingPath === 'B' ? ['I really thought you were different.', sad]
+        : ["Oh... it's you. You're just like all the rest.", despondent]
+      : commissionerContext.greeting[openingPath];
+    if (played && !playedAtCompletion && !postGameReactionSeen) {
+      postGameReactionSeen = true;
+      greeting = commissionerContext.postGame[openingPath] ?? greeting;
+    }
+    [menu.text, menu.mood] = greeting;
+    return menu;
   };
+  open.openingPath = () => openingPath;
+  return open;
 }

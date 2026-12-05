@@ -43,7 +43,9 @@ function exchange(lines, ending, playerMood = 'attentive', completeChat) {
         next = {...say(text, choices), ...portrait};
       }
     }
-    replies = [{...reply(lines[index], next), playerMood}];
+    const player = lines[index];
+    replies = [{...reply(typeof player === 'string' ? player : player.label, next),
+      playerMood: typeof player === 'string' ? playerMood : player.playerMood}];
   }
   return replies[0];
 }
@@ -243,11 +245,12 @@ export function createWaiterConversation(getCoins, askedAboutCowGuards = () => f
           return topic.next;
         }});
       }
-      const membership = !membershipAsked && waiterMembershipDialogue(id);
+      const membership = !membershipAsked && waiterMembershipDialogue(id, menu);
       if (membership) personal.push({
         label: membershipQuestion, playerMood: 'thinking', next: () => {
           if (membershipAsked) return null;
           membershipAsked = true;
+          currentMenu = undefined;
           return membership;
         }
       });
