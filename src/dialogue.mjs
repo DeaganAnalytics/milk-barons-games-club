@@ -28,7 +28,7 @@ import {createExecutiveConversation, executiveFraudWarning, executiveId, executi
 import {createPoliticianConversation, politicianId, politicianMoods} from './politician-dialogue.mjs';
 import {slotPlayers} from './slot-machines.mjs';
 import {creameryGuardDialogue} from './creamery-guard-dialogue.mjs';
-import {bartenderExit, bartenderMoods, bartenderOpening} from './bartender-dialogue.mjs';
+import {createBartenderConversation, bartenderMoods} from './bartender-dialogue.mjs';
 import {baronMoneyReply, additionalBaronReplies, baronCowGuardReply, baronDanceDialogue, baronGreetings, baronKarmaDialogue, DJ_ADMISSION_PRICE} from './baron-dialogue.mjs';
 import {isBaronDancing} from './baron.mjs';
 import {elias, eliasConversation, eliasDanceConversation, eliasPostDanceConversation, eliasFollowingConversation, eliasPassThroughAvailable, eliasPassThroughDialogue, eliasPortraits, eliasPokieBan, eliasPokieRefusal, eliasTaxConversation, eliasWelcome, vampireFollowup} from './elias.mjs';
@@ -420,6 +420,10 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     heardBunnies: heardLifeguardBunnies, heardBeauties: heardLifeguardBeauties,
     karma: baronStanding?.()?.karma ?? 0
   }));
+  const bartenderConversation = createBartenderConversation({
+    lactoseTolerance: () => characterAttributes.lactoseTolerance,
+    balance: () => baronStanding?.()?.coins ?? 100
+  });
   const politicianOpening = createPoliticianConversation(() => baronStanding?.()?.karma ?? 0, Math.random, {
     communist: () => politicalDispositions.communist,
     onPopulistChoice: () => { populism += 1; },
@@ -665,7 +669,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
   function requestClose() {
     if (activeTarget?.id === bartender.id && !activeTarget.boughtDrink && !action) {
       activeTarget.bartenderExitPending = true;
-      show(bartenderExit, bartender.id, 'thinking');
+      show(bartenderConversation.exit, bartender.id, 'thinking');
     } else close();
   }
 
@@ -827,9 +831,11 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
       const isContinue = reply.label === 'Continue' && !pipLine;
       const button = document.createElement('button');
       button.type = 'button';
+      button.disabled = reply.canSelect ? !reply.canSelect() : false;
       button.textContent = isContinue ? 'Continue →' : pipLine && reply.label === 'Continue' ? pipLine.text : reply.label;
       if (isExit({...reply, label: button.textContent})) button.classList.add('conversation-exit');
       button.addEventListener('click', () => {
+        if (reply.canSelect && !reply.canSelect()) return;
         if (reply.musicCue !== undefined) musicCue = reply.musicCue;
         if (cowGuardQuestions.has(reply.label)) {
           askedAboutCowGuards.add(activeTarget?.guard ?? (activeTarget?.practiceGuard ? activeTarget.x + ',' + activeTarget.y : character));
@@ -987,7 +993,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
       : target.id === elias.id ? (target.welcome ? eliasWelcome : elias.hasFollowedPip ? eliasFollowingConversation : eliasConversation)
       : target.id === 'baron' && target.baronKarma ? (target.baronKarma === 'reward' ? baronKarmaDialogue.reward(metMilo, completedBaronCowEncounters > 0) : baronKarmaDialogue.fine(spokeToProfessor))
       : target.id === 'pipe' ? pipeOpening()
-      : target.id === bartender.id ? bartenderOpening(bartenderGreetingIndex++, politicalDispositions.communist)
+      : target.id === bartender.id ? bartenderConversation.opening(bartenderGreetingIndex++, politicalDispositions.communist)
       : target.id === professor.id ? professorOpening()
       : target.id === sleepingGamblerId ? sleepingGamblerDialogue(sleepingGambler)
       : target.id === pokieId ? pokieOpening()

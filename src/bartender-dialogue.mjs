@@ -121,3 +121,59 @@ export const bartenderExit = say('Ahem.', deadpan, [
     ]), 'alarmed')
   ]))))
 ]);
+
+export const bartenderOrders = {
+  whole: ['A glass of whole milk.', -3, .5],
+  cocktail: ['The Piña Cow-lada lives up to the warning.', -5, -.5],
+  ocean: ['That ocean milk goes down like low tide.', -1, -1],
+  soy: ['Pip drinks a glass of soy milk.', -6, .5],
+  almond: ['Pip drinks a glass of almond milk.', -12, 1]
+};
+
+export function purchaseBartenderDrink(order, coins, health) {
+  const [, cost, hearts] = bartenderOrders[order];
+  // Preserve existing drink handling; new alternatives require full payment.
+  if ((order === 'soy' || order === 'almond') && coins.count < -cost) return false;
+  coins.change(cost);
+  health.change(hearts, 'The Backroom Creamery has served you your last drink.');
+  return true;
+}
+
+export function createBartenderConversation({lactoseTolerance = () => 'Avg', balance = () => 100} = {}) {
+  // Preserve the cyclic return-menu links and shared order menu, but isolate unlocks
+  // from other playthroughs and from the static creative reference graph.
+  const local = structuredClone({menu, orderDrink, bartenderExit});
+  let nonDairyUnlocked = false;
+  const toMenu = next(local.menu);
+  const alternatives = [
+    ['A glass of soy milk, please.', 'Certainly, sir. One of our less popular beverages.', deadpan, 'soy'],
+    ['A glass of almond milk, please.', 'An excellent choice, sir. Particularly popular amongst the lactose-intolerant aristocracy.', polite, 'almond']
+  ].map(([label, text, mood, order]) => ({
+    ...reply(label, say(text, mood, toMenu, {direction: 'Pip drinks the milk.', enterAction: 'bartenderDrink', order}), 'attentive'),
+    canSelect: () => balance() >= -bartenderOrders[order][1]
+  }));
+  const topic = reply("I'm lactose intolerant. What would you recommend?", say('Emigration, sir.', deadpan, [
+    reply('I was hoping for something a little less drastic.', say('Soy or almond milk, perhaps?', thinking, [
+      reply('That sounds more promising.', say('Rather more expensive, naturally. We have considerably more cows than soybeans, sir.', 'amused', [
+        reply('Continue', () => {
+          if (!nonDairyUnlocked) {
+            nonDairyUnlocked = true;
+            local.orderDrink.replies.push(...alternatives);
+            local.menu.replies = local.menu.replies.filter(option => option !== topic);
+          }
+          return local.menu;
+        }, 'attentive')
+      ]), 'happy')
+    ]), 'exasperated')
+  ]), 'worried');
+  if (lactoseTolerance() === 'Low') local.menu.replies.push(topic);
+  return {
+    opening(index, communist = false) {
+      local.menu.replies.find(option => option.once === 'bartenderMoneyRequest').next.text = communist
+        ? 'Absolutely not, sir. I am not a Curdist.' : 'Absolutely not, sir. I am not a communist.';
+      const [text, mood] = greetings[index % greetings.length];
+      return {...local.menu, text, mood};
+    },
+    exit: local.bartenderExit
+  };
+}

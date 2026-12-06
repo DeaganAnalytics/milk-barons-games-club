@@ -1,3 +1,4 @@
+import {bartenderOrders, purchaseBartenderDrink} from './bartender-dialogue.mjs';
 import {politicianAssaultDamage} from './politician-dialogue.mjs';
 import {characterAttributes} from './attributes.mjs';
 import {mainEntrance} from './main-entrance.mjs';
@@ -228,11 +229,6 @@ const creameryGuardEvents = {
   payGuardApology: ['The guard accepts your apology and takes his fine.', -10, 0]
 };
 
-const bartenderOrders = {
-  whole: ['A glass of whole milk.', -3, 0.5],
-  cocktail: ['The Piña Cow-lada lives up to the warning.', -5, -0.5],
-  ocean: ['That ocean milk goes down like low tide.', -1, -1]
-};
 
 const clothingEvents = {
   all: 'The whole pile is gone. Everyone is still in the pool.',
@@ -475,11 +471,10 @@ const dialogue = createDialogue(baron, {
       });
     }
     if (action === 'bartenderDrink') {
-      const [text, cost, hearts] = bartenderOrders[target.order];
+      const [text, cost] = bartenderOrders[target.order];
       clubEvent(text, () => {
         if ((target.order === 'whole' || target.order === 'ocean') && coinBalance.count >= -cost) boughtCreameryMilk = true;
-        coinBalance.change(cost);
-        health.change(hearts, 'The Backroom Creamery has served you your last drink.');
+        purchaseBartenderDrink(target.order, coinBalance, health);
       });
     }
     if (action === 'bartenderTip') clubEvent('The bartender collects his tip.', () => payExplicitTip(2));
