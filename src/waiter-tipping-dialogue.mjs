@@ -1,3 +1,4 @@
+import {characterAttributes} from './attributes.mjs';
 const mood = (text, expression, direction) => ({text, mood: expression, direction});
 const smile = text => mood(text, 'blushing', 'Lin smiles.');
 const tips = {
@@ -69,6 +70,18 @@ export function waiterTipLines(id, relationship, chats) {
   if (id !== 'lin-waitress') return tips[id];
   if (relationship === 'departed') return undefined;
   const tier = relationship === 'alienated' ? 4 : chats >= 8 ? 3 : chats >= 5 ? 2 : chats >= 2 ? 1 : 0;
+  if (tier === 3 && characterAttributes.lactoseTolerance === 'Low') {
+    const opening = linTips[tier].slice(0, linTips[tier].indexOf('Oh my milk.') + 1);
+    return [...opening,
+      mood("Now, don't go fainting on me.", 'blushing'),
+      {label: 'I think the milk might have something to do with that.', playerMood: 'worried'},
+      mood('What?!', 'attentive'),
+      {label: "I'm lactose intolerant.", playerMood: 'sorry'},
+      mood("You bought milk you can't drink just to talk to me?", 'blushing'),
+      {label: 'Well... yes.', playerMood: 'happy'},
+      linTips[tier].at(-1)
+    ];
+  }
   return linTips[tier];
 }
 

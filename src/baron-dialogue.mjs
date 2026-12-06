@@ -1,3 +1,4 @@
+import {characterAttributes} from './attributes.mjs';
 import {commissionerDiscussion} from './baron-commissioner-dialogue.mjs';
 
 const say = (text, mood = 'pleased', extras = {}) => ({text, mood, ...extras});
@@ -460,6 +461,14 @@ export function additionalBaronReplies({used, standing, discoveries, discussedVa
   }
   if (used.has('baronKarmaEncounter') && !used.has('finishPoliticalConversion')) {
     replies.push(politicalConversionReply(spokeToMilo));
+  }
+  if (characterAttributes.lactoseTolerance === 'Low' && !used.has('baronLactoseIntolerance')) {
+    replies.push(once('baronLactoseIntolerance', reply('Do you have any milk suitable for the lactose intolerant?',
+      say('ELIAS! DO WE HAVE ANY LACTOSE-INTOLERANT COWS?!', 'displeased', {replies: more(
+        say('Zat is not quite how it vorks, Your Excellency.', 'thinking', {character: 'elias', replies: more(
+          say('Then I suggest the boy develops a tolerance!', 'pleased', {character: 'baron', replies: back})
+        )})
+      )}), 'thinking')));
   }
   if (discoveries.canAskForFreeMilk && !used.has('baronFreeMilk')) {
     const milk = say('Master Pip, I know precisely vhat you are doing.', 'thinking', {

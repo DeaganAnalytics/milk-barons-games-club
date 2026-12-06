@@ -1,3 +1,4 @@
+import {milkHealthChange} from './milk-health.mjs';
 export const bartenderMoods = ['deadpan', 'polite', 'skeptical', 'thinking'];
 const [deadpan, polite, skeptical, thinking] = bartenderMoods;
 const say = (text, mood = deadpan, replies = [], extras = {}) => ({text, mood, replies, ...extras});
@@ -130,8 +131,9 @@ export const bartenderOrders = {
   almond: ['Pip drinks a glass of almond milk.', -12, 1]
 };
 
-export function purchaseBartenderDrink(order, coins, health) {
-  const [, cost, hearts] = bartenderOrders[order];
+export function purchaseBartenderDrink(order, coins, health, attributes) {
+  const [, cost] = bartenderOrders[order];
+  const hearts = milkHealthChange(order, attributes);
   // Preserve existing drink handling; new alternatives require full payment.
   if ((order === 'soy' || order === 'almond') && coins.count < -cost) return false;
   coins.change(cost);

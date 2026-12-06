@@ -1,3 +1,4 @@
+import {milkHealthChange, consumptionHealthNotice} from './milk-health.mjs';
 import {bartenderOrders, purchaseBartenderDrink} from './bartender-dialogue.mjs';
 import {politicianAssaultDamage} from './politician-dialogue.mjs';
 import {characterAttributes} from './attributes.mjs';
@@ -193,8 +194,13 @@ function clubEvent(text, change) {
     coins && `Coins: ${signed(coins)}₥${Math.abs(coins)}.`,
     karmaPoints && (karmaPoints > 0 ? 'Karma gained.' : 'Karma lost.')
   ].filter(Boolean);
-  info.textContent = [text, ...details].join(' ');
+  info.textContent = [typeof text === 'function' ? text() : text, ...details].join(' ');
   nextSightNoticeAt = elapsed + 4;
+}
+
+function consumptionEvent(text, change) {
+  const before = health.hearts;
+  clubEvent(() => `${text} ${consumptionHealthNotice(health.hearts - before)}`, change);
 }
 
 function announceMysticChanges(coins, hearts) {
@@ -411,9 +417,8 @@ const dialogue = createDialogue(baron, {
       if (!server || server.withoutMilk || server.serviceDuty) return;
       emptyStaffGlass(server);
       const tipped = action === 'buyTippedWaiterMilk';
-      const healed = health.hearts < MAX_HEARTS;
-      clubEvent(healed ? 'Pip drinks a glass of milk and regains half a heart.' : 'Pip drinks a glass of milk.', () => {
-        health.change(0.5);
+      consumptionEvent('Pip drinks a glass of milk.', () => {
+        health.change(milkHealthChange('whole'));
         if (tipped) karma.change(0.5);
         if (tipped) payExplicitTip(TIPPED_MILK_PRICE);
         else coinBalance.change(-WAITER_MILK_PRICE);
@@ -472,7 +477,7 @@ const dialogue = createDialogue(baron, {
     }
     if (action === 'bartenderDrink') {
       const [text, cost] = bartenderOrders[target.order];
-      clubEvent(text, () => {
+      consumptionEvent(text, () => {
         if ((target.order === 'whole' || target.order === 'ocean') && coinBalance.count >= -cost) boughtCreameryMilk = true;
         purchaseBartenderDrink(target.order, coinBalance, health);
       });
@@ -485,7 +490,7 @@ const dialogue = createDialogue(baron, {
       karma.change(-0.5);
       coinBalance.change(10, true);
     }
-    if (action === 'curdistMilk') health.change(0.5);
+    if (action === 'curdistMilk') consumptionEvent('Pip drinks the milk.', () => health.change(milkHealthChange('whole')));
     if (action === 'completeCurdistInterview') coinBalance.finishDeferredWin();
     if (action === 'curdistInterviewDeath') {
       clearInput();
@@ -563,7 +568,7 @@ const dialogue = createDialogue(baron, {
       karma.change(0.5);
       payExplicitTip(5);
     });
-    if (action === 'baronFreeMilk') clubEvent('The Baron gives Pip a glass of milk. One heart restored.', () => health.change(1));
+    if (action === 'baronFreeMilk') consumptionEvent('The Baron gives Pip a glass of milk.', () => health.change(milkHealthChange('complimentary')));
     if (action === 'baronSlap') health.change(-0.5, 'You have displeased the Baron!');
     if (action === 'finishBaronPenalty') {
       returnBaronToRug(baron);

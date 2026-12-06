@@ -1,3 +1,4 @@
+import {characterAttributes} from './attributes.mjs';
 import {applyCurdistChoice, createCurdistAssessment, curdistAssessmentLines, generateCurdistAssessment} from './curdist-assessment.mjs';
 
 const nextReply = next => ({label: 'Continue', next});
@@ -134,6 +135,11 @@ function milkBreak(next) {
       professor('Excellent. Let us continue.', 'self-assured-smirk', {milkMoustache: true})], next),
     choice('MILK_B', 'Can I drink from the fountain?', [professor('WHAT?! Good meadows, no! How udderly disgusting!', 'skeptical'), 'Never mind. Moving on.'], next),
     choice('MILK_C', 'No, thank you.', ['Demonstrates sufficient reverence for his betters to decline their milk. Most impressive.', note], next),
+    ...(characterAttributes.lactoseTolerance === 'Low' ? [{
+      label: "I'm afraid I'm lactose intolerant.", playerMood: 'worried',
+      next: say([professor('A Curdist AND lactose intolerant?!', 'skeptical'),
+        professor('I suppose that goes some way towards explaining your grievances with the dairy industry.', 'notebook')], next)
+    }] : []),
     choice('MILK_D', 'Screw you and your milk, you capitalist cow!', [
       guard('HEY! Who are you calling a cow?!', 'speaking'), guard('I mean... never mind. Mooving on.', 'deadpan')], next)
   ]);
