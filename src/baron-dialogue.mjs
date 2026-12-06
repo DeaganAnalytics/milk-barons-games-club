@@ -8,13 +8,17 @@ export function baronMoneyReply({eloquence = 'Avg', communist = false, onSelect 
   const label = eloquence === 'Low'
     ? "Um... you're really rich, aren't you? Could I maybe have some of your money?"
     : eloquence === 'High'
-      ? `Surely a man of your extraordinary wealth can spare a little change for an ${communist ? 'impoverished student' : 'aspiring capitalist'}?`
+      ? "I'd ask for a few tokens, but I fear such a trivial sum would be beneath your consideration."
       : 'Can I have some money?';
   return reply(label, () => {
     onSelect();
     return random() < {Low: .25, Avg: .50, High: .75}[eloquence]
       ? say('Of course, my boy! What is money to a man of my extraordinary wealth?!', 'laughing', {action: 'baronMoneyGift'})
-      : say(`I SMELL A ${communist ? 'CURDIST' : 'COMMUNIST'}! Perhaps a small financial penalty will teach you the virtues of capitalism!`, 'displeased', {action: 'baronMoneyPenalty'});
+      : eloquence === 'High'
+        ? say('Quite right, my boy! Such trivial sums are beneath my consideration.', 'laughing', {mustContinue: true, replies: more(
+          say('ELIAS! FINE HIM ₥25!', 'displeased', {action: 'baronMoneyPenalty'})
+        )})
+        : say(`I SMELL A ${communist ? 'CURDIST' : 'COMMUNIST'}! Perhaps a small financial penalty will teach you the virtues of capitalism!`, 'displeased', {action: 'baronMoneyPenalty'});
   }, eloquence === 'Low' ? 'worried' : eloquence === 'High' ? 'happy' : 'attentive');
 }
 
