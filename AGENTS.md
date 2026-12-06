@@ -70,6 +70,16 @@ Do not invent portrait identifiers, silently rewrite user-authored dialogue or e
 
 Record approved language conventions in `creative/LANGUAGE_CONVENTIONS.md`.
 
+## MILKED — Health changes
+
+- When adding or modifying any milk-related health change, confirm the intended health effects for Low, Avg and High Lactose Tolerance before implementation.
+- When adding or modifying any other health change, confirm the intended health effects for Low, Avg and High Might before implementation.
+- Do not assume that every health change must vary by attribute. Identical effects across all three levels may be appropriate, depending on the nature of the interaction.
+- If attribute-specific effects have not been explicitly defined or covered by an existing approved rule, ask for clarification before implementing.
+- Ensure dialogue, health notifications and gameplay consequences accurately reflect the resulting health change.
+
+These rules apply to both new content and modifications to existing interactions.
+
 ## Creative Exports
 
 Generate creative exports using `npm run creative -- --zip` only when explicitly requested.
