@@ -1,3 +1,4 @@
+import {characterAttributes} from './attributes.mjs';
 import {HALL_CENTER, isNpcBlocked, ROOM_HEIGHT, ROOM_WIDTH, routeAroundBaron, shouldPauseNpc } from './room.mjs';
 
 export const eliasPost = {x: HALL_CENTER.x + 145, y: HALL_CENTER.y + 130};
@@ -451,9 +452,13 @@ function followingOutcome(menu, roll = Math.random()) {
     [500, 'No silly questions! A one-coin fine!', 'insulted', {action: 'eliasFollowingFine'}],
     [100, 'Silly question tax. Ten coins!', 'devious', {action: 'eliasFollowingTax'}]
   ];
+  const weights = {
+    Low: [1500, 1500, 1500, 1500, 50, 150, 500, 2750, 550],
+    High: [1500, 1500, 1500, 1500, 550, 2750, 500, 150, 50]
+  }[characterAttributes.keenSenses];
   let upperBound = 0;
-  for (const [weight, text, mood, details = {replies: [explanation]}] of outcomes) {
-    upperBound += weight;
+  for (const [index, [weight, text, mood, details = {replies: [explanation]}]] of outcomes.entries()) {
+    upperBound += weights?.[index] ?? weight;
     if (roll < upperBound / 10000) return {text, mood, ...details};
   }
 }
