@@ -26,7 +26,7 @@ function finish(open, path, played = false) {
 }
 function make(path) {
   const changes = [];
-  const open = createCommissionerConversation(() => ({karma: path === 'C' ? -6 : 6, communist: true}), delta => changes.push(delta));
+  const open = createCommissionerConversation(() => ({karma: path === 'C' ? -6 : 6, communist: path !== 'E'}), delta => changes.push(delta));
   return {open, changes, ...finish(open, path)};
 }
 
@@ -38,7 +38,8 @@ test('Commissioner opening gates use strict karma bounds and existing dispositio
     assert.equal(labels.includes(commissionerOpeningPaths.C[0][0]), karma < -5);
     assert.equal(labels.includes(commissionerOpeningPaths.D[0][0]), communist);
     assert.ok(labels.includes('A public consultation?'));
-    for (const path of ['E', 'F']) assert.ok(labels.includes(commissionerOpeningPaths[path][0][0]));
+    assert.equal(labels.includes(commissionerOpeningPaths.E[0][0]), !communist);
+    assert.ok(labels.includes(commissionerOpeningPaths.F[0][0]));
   }
 });
 
@@ -62,7 +63,7 @@ test('contextual post-game reactions occur once and require actual play after th
     assert.equal(open().text, commissionerContext.greeting[path][0], 'intent is not participation');
     assert.equal(open(true).text, commissionerContext.postGame[path]?.[0] ?? "Oh... it's you. You're just like all the rest.");
     assert.equal(open(true).text, path === 'B' ? 'I really thought you were different.' : "Oh... it's you. You're just like all the rest.");
-    const prior = createCommissionerConversation(() => ({karma: 6, communist: true}));
+    const prior = createCommissionerConversation(() => ({karma: 6, communist: path !== 'E'}));
     finish(prior, path === 'C' ? 'A1' : path, true);
     assert.equal(prior(true).text, path === 'B' ? 'I really thought you were different.' : "Oh... it's you. You're just like all the rest.");
   }
@@ -114,4 +115,24 @@ test('all hostile behaviours suppress sympathetic farewells and theft retains th
     }
     assert.equal(open(behaviour === 'play').replies.find(reply => reply.conversationExit).next(), null);
   }
+});
+
+
+test('Path E increments populism on selection independently of completion and karma', () => {
+  let populism = 0;
+  const karma = [];
+  const open = createCommissionerConversation(() => ({communist: false}), delta => karma.push(delta), () => { populism += 1; });
+  let menu = branchMenu(open);
+  assert.equal(populism, 0);
+  select(menu, commissionerOpeningPaths.E[0][0]);
+  assert.equal(populism, 1);
+  assert.equal(open.openingPath(), null);
+  assert.deepEqual(karma, []);
+  finish(open, 'E');
+  assert.equal(populism, 2, 'a new selection after abandoning the opening is another increment');
+  open(); open();
+  assert.equal(populism, 2);
+  assert.deepEqual(karma, []);
+  const fresh = createCommissionerConversation(() => ({communist: true}), () => {}, () => { throw Error('Curdist must not select E'); });
+  assert.ok(!branchMenu(fresh).replies.some(reply => reply.label === commissionerOpeningPaths.E[0][0]));
 });

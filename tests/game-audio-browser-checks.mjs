@@ -24,7 +24,7 @@ export async function runGameAudioChecks({send,evaluate},entry){
   assert.equal(await evaluate("audioProbe.preferences.muted && audioProbe.preferences.music===.23"),true);
   await wait("Math.abs(audioProbe.channels.master.gain.value)<.0001",'Mute must silence master channel');
   await evaluate("document.getElementById('audio-muted').click()");
-  await evaluate("document.querySelector('#audio-settings button').click()");await evaluate('globalThis.oldMusicVoice=audioProbe.player.active;true');await click('new-game');
+  await evaluate("document.querySelector('#audio-settings button').click()");await evaluate('globalThis.oldMusicVoice=audioProbe.player.active;true');await click('new-game');await click('confirm-attributes');
   await wait("document.getElementById('conversation-title').textContent==='Elias' && !document.getElementById('conversation').hidden",'Elias opening missing');
   await wait("audioProbe.status.audible==='outstanding_debts'",'Opening dialogue must play Elias theme');
   assert.equal(await evaluate("audioProbe.status.desired"),'outstanding_debts');

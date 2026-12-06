@@ -363,6 +363,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
   let askedBaronForMoney = false;
   const usedReplies = new Set();
   const politicalDispositions = {communist: false};
+  let populism = 0;
   let reportedBaronFollowing = false;
   let heardLifeguardCannotSwim = false;
   let askedPoolEntry = false;
@@ -421,7 +422,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
   const politicianOpening = createPoliticianConversation(() => baronStanding?.()?.karma ?? 0);
   const commissionerOpening = createCommissionerConversation(() => ({
     karma: baronStanding?.()?.karma ?? 0, communist: politicalDispositions.communist
-  }), delta => onAction?.(delta > 0 ? 'commissionerOpeningKind' : 'commissionerOpeningCruel', activeTarget));
+  }), delta => onAction?.(delta > 0 ? 'commissionerOpeningKind' : 'commissionerOpeningCruel', activeTarget), () => { populism += 1; });
   const attendantOpening = createAttendantConversation();
   const professorOpening = createProfessorConversation();
   const professorInterview = createProfessorInterview();
@@ -1040,7 +1041,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     show(opening, target.id, (target.id === 'milo' && miloWasInjured) || target.summoned || target.guestGate || target.postEscort ? 'worried' : 'attentive', target.withoutMilk);
   }
 
-  return {open, preloadNearby, musicState: () => musicState, hasAskedPoolEntry: () => askedPoolEntry, linWillConfront: waiterOpening.willConfront, linRelationship: waiterOpening.relationship, linCanOfferKindness: waiterOpening.canOfferKindness, dismiss: () => close(false), isOpen: () => !panel.hidden};
+  return {open, preloadNearby, populism: () => populism, musicState: () => musicState, hasAskedPoolEntry: () => askedPoolEntry, linWillConfront: waiterOpening.willConfront, linRelationship: waiterOpening.relationship, linCanOfferKindness: waiterOpening.canOfferKindness, dismiss: () => close(false), isOpen: () => !panel.hidden};
 }
 
 // Read-only inventory for the asset checks and creative tools.
