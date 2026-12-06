@@ -224,5 +224,15 @@ export const poolClothingDialogue = say('The swimmers left their clothes by the 
   reply("Steal women's clothing.", 'thinking', {action: 'stealPoolClothing', selection: 'women'}),
   reply("Steal man's clothing.", 'thinking', {action: 'stealPoolClothing', selection: 'man'}),
   reply('Steal all clothing.', 'thinking', {action: 'stealPoolClothing', selection: 'all'}),
-  reply('Do nothing.', 'attentive', null)
+  {...reply('Leave the clothing alone.', 'attentive', null), conversationExit: true}
 ]);
+
+export function poolClothingInteraction(attributes = characterAttributes) {
+  if (attributes.keenSenses !== 'Low' || attributes.intelligence !== 'Low') return poolClothingDialogue;
+  return {
+    text: 'There is a pile of clothes by the pool.', speaker: 'Narrator', mood: deadpan,
+    thought: 'I wonder how they got there.', playerMood: 'thinking', exactPlayerPortrait: true,
+    mustContinue: true,
+    replies: [{...reply('Leave the clothing alone.', 'thinking', null), conversationExit: true}]
+  };
+}

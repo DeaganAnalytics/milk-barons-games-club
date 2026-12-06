@@ -37,7 +37,7 @@ import {attendantMoods, createAttendantConversation} from './attendant-dialogue.
 import {pilloryAttendant, pilloryCommissioner} from './pillory.mjs';
 import {createProfessorConversation, professorMoods} from './professor-dialogue.mjs';
 import {professor} from './professor.mjs';
-import {clothingReports, lifeguardDialogue, lifeguardMoods, lifeguardReplies, poolClothingDialogue} from './lifeguard-dialogue.mjs';
+import {clothingReports, lifeguardDialogue, lifeguardMoods, lifeguardReplies, poolClothingInteraction} from './lifeguard-dialogue.mjs';
 import {lifeguard, poolClothing} from './milk-pool.mjs';
 import {availableReports, injuredMiloReply, lifeguardQualificationReport, poolReports, unattendedClothes} from './report-dialogue.mjs';
 import {bartender} from './creamery.mjs';
@@ -720,11 +720,16 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     closeButton.classList.toggle('conversation-exit', closeButton.textContent === 'End conversation');
     const pipIsSpeaking = node.speaker === 'Pip';
     line.textContent = node.text;
-    line.hidden = !node.text && !node.direction;
+    line.hidden = !node.text && !node.direction && !node.thought;
     if (node.direction) {
       const direction = document.createElement('em');
       direction.textContent = '(' + node.direction + ') ';
       line.prepend(direction);
+    }
+    if (node.thought) {
+      const thought = document.createElement('em');
+      thought.textContent = node.thought;
+      line.append(document.createElement('br'), thought);
     }
     const reactions = pipReactions[node.mood] ?? ['attentive', 'thinking'];
     const preferred = node.playerMood ?? playerMood ?? reactions[0];
@@ -995,7 +1000,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
       : target.id === executiveId ? executiveOpening()
       : target.executiveFraud ? executiveFraudWarning
       : target.practiceGuard ? practiceGuardOpening()
-      : target.id === poolClothing.id ? poolClothingDialogue
+      : target.id === poolClothing.id ? poolClothingInteraction()
       : target.id === lifeguard.id ? lifeguardDialogue
       : target.poolClothesThanks ? {
           text: "Thanks for the tip about the women skimmy-dipping in the milk pool. Best bloody shift I've had in months. Here, take a few coins for your troubles.",

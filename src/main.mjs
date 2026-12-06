@@ -21,7 +21,7 @@ import {createPokieProfit} from './pokie-dialogue.mjs';
 import {createSleepingGambler} from './sleeping-gambler.mjs';
 import {approachPatron, createSlotReactions} from './slot-reactions.mjs';
 import {openSlot, sleepingGamblerTarget, slotPlayers} from './slot-machines.mjs';
-import {clubSightLines} from './club-sight-lines.mjs';
+import {clubSightLines, poolFirstSightNarration} from './club-sight-lines.mjs';
 import {facingIndex} from './directions.mjs';
 import {advanceEliasRun, createEliasDeparture, elias, resolveEliasFollowingAction, resolveEliasPassThroughAction, routeEliasToPip, startEliasPassThrough, updateEliasFollow} from './elias.mjs';
 import {createCoinBalance, STARTING_COINS} from './coins.mjs';
@@ -171,6 +171,7 @@ export const coinBalance = createCoinBalance((count, outcome, movement) => {
 });
 
 const firstSightLines = new Map(clubSightLines);
+firstSightLines.set('pool', poolFirstSightNarration());
 const sightNotices = [];
 let nextSightNoticeAt = 0;
 
