@@ -1,3 +1,4 @@
+import {characterAttributes} from './attributes.mjs';
 import {mainEntrance, mainEntrancePortrait, createEntranceDialogue} from './main-entrance.mjs';
 import {createArtworkDialogue} from './artwork-dialogue.mjs';
 import {HALL_ARTWORKS, hallArtworkById} from './hall-artwork.mjs';
@@ -28,7 +29,7 @@ import {createPoliticianConversation, politicianId, politicianMoods} from './pol
 import {slotPlayers} from './slot-machines.mjs';
 import {creameryGuardDialogue} from './creamery-guard-dialogue.mjs';
 import {bartenderExit, bartenderMoods, bartenderOpening} from './bartender-dialogue.mjs';
-import {additionalBaronReplies, baronCowGuardReply, baronDanceDialogue, baronGreetings, baronKarmaDialogue, DJ_ADMISSION_PRICE} from './baron-dialogue.mjs';
+import {baronMoneyReply, additionalBaronReplies, baronCowGuardReply, baronDanceDialogue, baronGreetings, baronKarmaDialogue, DJ_ADMISSION_PRICE} from './baron-dialogue.mjs';
 import {isBaronDancing} from './baron.mjs';
 import {elias, eliasConversation, eliasDanceConversation, eliasPostDanceConversation, eliasFollowingConversation, eliasPassThroughAvailable, eliasPassThroughDialogue, eliasPortraits, eliasPokieBan, eliasPokieRefusal, eliasTaxConversation, eliasWelcome, vampireFollowup} from './elias.mjs';
 import {commissionerMoods, createCommissionerConversation} from './commissioner-dialogue.mjs';
@@ -918,20 +919,11 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
         returnToMenu: menu
       })]
     });
-    if (!askedBaronForMoney) replies.push({
-      label: 'Can I have some money?',
-      playerMood: 'attentive',
-      next: () => {
-        askedBaronForMoney = true;
-        return Math.random() < 0.5 ? {
-          text: 'Of course, my boy! What is money to a man of my extraordinary wealth?!',
-          mood: 'laughing', action: 'baronMoneyGift'
-        } : {
-          text: 'I SMELL A COMMUNIST! Perhaps a small financial penalty will teach you the virtues of capitalism!',
-          mood: 'displeased', action: 'baronMoneyPenalty'
-        };
-      }
-    });
+    if (!askedBaronForMoney) replies.push(baronMoneyReply({
+      eloquence: characterAttributes.eloquence,
+      communist: politicalDispositions.communist,
+      onSelect: () => { askedBaronForMoney = true; }
+    }));
     return menu();
   }
 
