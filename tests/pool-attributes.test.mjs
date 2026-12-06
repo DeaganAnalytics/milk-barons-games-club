@@ -21,18 +21,22 @@ test('ordinary clothing menu preserves theft actions and uses the renamed exit',
 });
 
 
-test('only Low Keen Senses plus Low Intelligence hides all theft options and shows the thought',()=>{
+test('only Low Keen Senses plus Low Intelligence offers Pip’s line before the exit and hides all theft options',()=>{
   for(const keenSenses of ['Low','Avg','High'])for(const intelligence of ['Low','Avg','High']) {
     const node=poolClothingInteraction({keenSenses,intelligence});
     if(keenSenses==='Low'&&intelligence==='Low') {
       assert.equal(node.text,'There is a pile of clothes by the pool.');
       assert.equal(node.speaker,'Narrator');
-      assert.equal(node.thought,'I wonder how they got there.');
+      assert.equal(node.thought,undefined);
       assert.equal(node.playerMood,'thinking');
       assert.equal(node.replies.length,1);
-      assert.equal(node.replies[0].label,'Leave the clothing alone.');
-      assert.equal(node.replies[0].next,null);
-      assert.equal(node.replies[0].conversationExit,true);
+      assert.equal(node.replies[0].label,'I wonder how they got there.');
+      assert.equal(node.replies[0].playerMood,'thinking');
+      const after=node.replies[0].next;
+      assert.equal(after.replies.length,1);
+      assert.equal(after.replies[0].label,'Leave the clothing alone.');
+      assert.equal(after.replies[0].next,null);
+      assert.equal(after.replies[0].conversationExit,true);
       assert.equal(node.action,undefined);
       assert.equal(node.enterAction,undefined);
     }else assert.equal(node,poolClothingDialogue);

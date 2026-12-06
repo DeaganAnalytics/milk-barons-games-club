@@ -229,10 +229,11 @@ export const poolClothingDialogue = say('The swimmers left their clothes by the 
 
 export function poolClothingInteraction(attributes = characterAttributes) {
   if (attributes.keenSenses !== 'Low' || attributes.intelligence !== 'Low') return poolClothingDialogue;
-  return {
+  const narration = {
     text: 'There is a pile of clothes by the pool.', speaker: 'Narrator', mood: deadpan,
-    thought: 'I wonder how they got there.', playerMood: 'thinking', exactPlayerPortrait: true,
-    mustContinue: true,
-    replies: [{...reply('Leave the clothing alone.', 'thinking', null), conversationExit: true}]
+    playerMood: 'thinking', exactPlayerPortrait: true, mustContinue: true
   };
+  return {...narration, replies: [reply('I wonder how they got there.', 'thinking', {
+    ...narration, replies: [{...reply('Leave the clothing alone.', 'thinking', null), conversationExit: true}]
+  })]};
 }

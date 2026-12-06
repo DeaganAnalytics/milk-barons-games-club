@@ -720,16 +720,11 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     closeButton.classList.toggle('conversation-exit', closeButton.textContent === 'End conversation');
     const pipIsSpeaking = node.speaker === 'Pip';
     line.textContent = node.text;
-    line.hidden = !node.text && !node.direction && !node.thought;
+    line.hidden = !node.text && !node.direction;
     if (node.direction) {
       const direction = document.createElement('em');
       direction.textContent = '(' + node.direction + ') ';
       line.prepend(direction);
-    }
-    if (node.thought) {
-      const thought = document.createElement('em');
-      thought.textContent = node.thought;
-      line.append(document.createElement('br'), thought);
     }
     const reactions = pipReactions[node.mood] ?? ['attentive', 'thinking'];
     const preferred = node.playerMood ?? playerMood ?? reactions[0];
