@@ -803,9 +803,15 @@ function frame(timestamp) {
       : guestEscort || ropeWarning.scene || diveScene || rangeFall ? 'guard' : brieCurdActions.musicIntervention(),
     dialogue: dialogue.musicState(), gambling: dialogue.musicState()?.cue === 'gambling'});
   if (document.getElementById('audio-settings').open) { requestAnimationFrame(frame); return; }
+  if (player.danceReaction) {
+    player.danceReaction.remaining -= dt;
+    if (player.danceReaction.remaining <= 0) player.danceReaction = null;
+  }
   if (invitationDance) {
     invitationElapsed += dt;
-    const finished = advanceInvitationDance(invitationDance, dt);
+    const finished = advanceInvitationDance(invitationDance, dt, reaction => {
+      player.danceReaction = {...reaction, remaining: 5};
+    });
     player.invitationDance = true;
     render(player, baron, milo, guards, cameraLeft(player.x), cameraTop(player.y), invitationElapsed,
       staff, milkService.scene, partyChatter, guestEscort, ropeWarning, gateGuard, milkPool);

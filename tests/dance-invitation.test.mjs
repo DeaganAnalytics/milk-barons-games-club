@@ -60,3 +60,19 @@ test('neither, either and both completed invitation dances control Elias option 
     }
   }
 });
+
+
+test('invitation completion emits exactly one overhead reaction after five seconds, never during positioning', () => {
+  const player = {x: 0, y: 90};
+  const dancers = [{id:'coral',x:0,y:0}, {id:'jade',x:48,y:0}];
+  const scene = createInvitationDance(player,dancers,true,()=>false);
+  const reactions=[];
+  const update=dt=>advanceInvitationDance(scene,dt,reaction=>reactions.push(reaction));
+  while(scene.phase!=='dance')update(.05);
+  assert.equal(reactions.length,0);
+  update(4.9);assert.equal(reactions.length,0);
+  update(.1);assert.deepEqual(reactions,[{speaker:'jade',text:'That was fun!'}]);
+  let done=false;
+  for(let i=0;!done&&i<1000;i++)done=update(.05);
+  assert.equal(done,true);assert.equal(reactions.length,1);
+});

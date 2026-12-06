@@ -607,7 +607,11 @@ export function createRenderer(canvas, onCowGuardSeen, sleepingGambler, mystic, 
       }
     }
     if (danceVisible) {
-      const speech = dancerSpeech(elapsed, baron, isOnscreen(baron, cameraX, cameraY), hasLinLeft());
+      const reaction = player.danceReaction;
+      const reactionSpeaker = reaction && dancers.find(dancer => dancer.id === reaction.speaker);
+      const speech = reactionSpeaker ? {dancer: reactionSpeaker, text: reaction.text, opacity: 1,
+        x: reactionSpeaker.x, headY: reactionSpeaker.y - reactionSpeaker.height, feetY: reactionSpeaker.y}
+        : dancerSpeech(elapsed, baron, isOnscreen(baron, cameraX, cameraY), hasLinLeft());
       if (speech && (!speech.dancer || isReady(dancerSprites[dancers.indexOf(speech.dancer)]))
           && speech.x >= cameraX && speech.x <= cameraX + ROOM_WIDTH
           && speech.feetY >= cameraY && speech.headY <= cameraY + ROOM_HEIGHT) {
