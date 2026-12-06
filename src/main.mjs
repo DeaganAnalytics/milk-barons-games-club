@@ -1,3 +1,5 @@
+import {politicianAssaultDamage} from './politician-dialogue.mjs';
+import {characterAttributes} from './attributes.mjs';
 import {mainEntrance} from './main-entrance.mjs';
 import {HALL_ARTWORKS} from './hall-artwork.mjs';
 import {audio} from './audio/game-audio.mjs';
@@ -439,14 +441,15 @@ const dialogue = createDialogue(baron, {
       });
     }
     if (action === 'blackmailPolitician') {
-      clubEvent('Pip threatens to expose the politician.', () => karma.change(-1));
+      clubEvent('Pip threatens the politician.', () => karma.change(-1));
     }
     if (action === 'politicianHit') {
-      health.change(-0.5, 'The politician knocked you out.');
-      clubEvent('The politician hits Pip. Health lost.');
+      const damage = politicianAssaultDamage(characterAttributes.might);
+      if (damage > 0) health.change(-damage, 'The politician knocked you out.');
+      clubEvent(damage ? 'The politician hits Pip. Health lost.' : 'The politician hits Pip.');
     }
     if (action === 'politicianBribe') {
-      clubEvent('The politician pays Pip to keep quiet.', () => coinBalance.change(10));
+      clubEvent('The politician pays Pip ₥10.', () => coinBalance.change(10));
     }
     const coinEvent = coinEvents[action];
     if (coinEvent) {

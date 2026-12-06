@@ -10,3 +10,9 @@ Preserve established character personalities, supplied wording, punctuation, por
 - Author new Pip lines as response choices. Existing `speaker: 'Pip'` beats use the shared conversion to buttons. Do not add more such placements or embed a literal `Pip:` prefix in dialogue text.
 - Run `npm test` for the source scan and check the affected conversation in the browser when changing dialogue presentation.
 
+
+## Attribute checks and ideology
+
+- Combined attribute checks should generally involve no more than two attributes. Independent consequences, such as Might affecting assault damage after an Eloquence check, are permitted.
+- Skills and behaviour should generally matter more than political beliefs. Ideological appeals should generally be less effective at practical objectives than appropriate attributes or behaviour, except where the recipient is ideologically aligned or the appeal is thematically appropriate.
+- Ideological options primarily develop Pip's character, provide humour and establish political identity.

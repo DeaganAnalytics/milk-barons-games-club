@@ -420,7 +420,11 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     heardBunnies: heardLifeguardBunnies, heardBeauties: heardLifeguardBeauties,
     karma: baronStanding?.()?.karma ?? 0
   }));
-  const politicianOpening = createPoliticianConversation(() => baronStanding?.()?.karma ?? 0);
+  const politicianOpening = createPoliticianConversation(() => baronStanding?.()?.karma ?? 0, Math.random, {
+    communist: () => politicalDispositions.communist,
+    onPopulistChoice: () => { populism += 1; },
+    onThreat: () => onAction?.('blackmailPolitician', activeTarget)
+  });
   const commissionerOpening = createCommissionerConversation(() => ({
     karma: baronStanding?.()?.karma ?? 0, communist: politicalDispositions.communist
   }), delta => onAction?.(delta > 0 ? 'commissionerOpeningKind' : 'commissionerOpeningCruel', activeTarget), () => { populism += 1; });
@@ -706,7 +710,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
       || node === lifeguardDialogue || node.mustContinue
       || ((activeTarget.welcome || activeTarget.danceFee || activeTarget.tax || activeTarget.pokieBan || activeTarget.baronKarma) && !action));
     slappedByBaron ||= node.enterAction === 'baronSlap';
-    panel.classList.toggle('baron-slap', node.enterAction === 'baronSlap' || ['linSlap', 'linPrivateSlap', 'linAlienatingSlap', 'linBunniesSlap', 'brieCurdSlap'].includes(node.enterAction) || node.action === 'politicianHit');
+    panel.classList.toggle('baron-slap', node.enterAction === 'baronSlap' || ['linSlap', 'linPrivateSlap', 'linAlienatingSlap', 'linBunniesSlap', 'brieCurdSlap'].includes(node.enterAction) || node.action === 'politicianHit' || node.enterAction === 'politicianHit');
     panel.classList.toggle('mystic-collapse', Boolean(node.pipCollapsed));
     panel.classList.toggle('lin-milk-throw', node.enterAction === 'linThrowMilk');
     panel.classList.toggle('guard-strike', node.enterAction === 'guardRifleStrike');
