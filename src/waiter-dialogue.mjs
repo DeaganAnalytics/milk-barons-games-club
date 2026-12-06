@@ -1,3 +1,4 @@
+import {createCharacterKnowledge} from './character-knowledge.mjs';
 import {characterAttributes} from './attributes.mjs';
 import {membershipQuestion, waiterMembershipDialogue} from './waiter-membership-dialogue.mjs';
 import {linBrieReferral} from './lin-brie-referral.mjs';
@@ -103,7 +104,7 @@ export function linKindnessDialogue() {
 export const linWaitressId = 'lin-waitress';
 
 export function createWaiterConversation(getCoins, askedAboutCowGuards = () => false,
-  hasSeducedExecutive = () => false, poolState = () => ({}), attributes = () => characterAttributes) {
+  hasSeducedExecutive = () => false, poolState = () => ({}), attributes = () => characterAttributes, knowledge = createCharacterKnowledge(attributes)) {
   let greetingIndex = 0;
   let membershipAsked = false;
   let lactoseAsked = false;
@@ -201,8 +202,13 @@ export function createWaiterConversation(getCoins, askedAboutCowGuards = () => f
         {label: 'Your name is Bull?', playerMood: 'thinking'}, {text: 'Correct, sir.', mood: 'attentive'},
         {label: 'Nice to meet you, Bull.', playerMood: 'happy'}, {text: 'Likewise, sir.', mood: 'pleased'}
       ] : isLin && linCold ? linColdNameLines : waiterNameLines[id];
-      if (nameAvailable) personal.push(exchange(nameLines,
-        nameEnding, isLin ? 'worried' : 'thinking'));
+      if (nameAvailable) {
+        const names = {'male-waiter':'Feta, sir.','handlebar-waiter':'Bull, sir.','martini-waiter':'Sterling, sir.',
+          'blonde-waitress':'Brie!','female-waiter':'Genevieve, sir.','lin-waitress':linCold ? 'Lin.' : 'Lin, sir.'};
+        const rest = id === 'handlebar-waiter' && attributes().keenSenses === 'Low' ? nameLines.slice(2) : nameLines;
+        const continuation = exchange(rest, nameEnding, isLin ? 'worried' : 'thinking');
+        personal.push({...reply("What's your name?", {...say(names[id], [continuation]), learnsName:id}), playerMood:'thinking'});
+      }
       if (canAskGenevieveSingle && !genevieveSingleUsed) personal.push({
         label: 'So... are you single?', playerMood: 'thinking', musicCue: 'flirt', next: () => {
           genevieveSingleUsed = true;

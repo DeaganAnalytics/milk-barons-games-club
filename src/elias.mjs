@@ -316,6 +316,10 @@ export const eliasWelcome = welcomeSections.reduceRight((next, {choices, ...line
         replies[3] = exchange([["I've heard much about this establishment, but the descriptions hardly do it justice.", 'Ah! A young man of discerning taste!', 'laugh', 'happy']], next);
       }
       const additions = attributeWelcomeChoices(section).map(lines => exchange(lines, next));
+      if (section === 0) additions.push({...exchange([
+        ["Who's Pip?", 'You are, Master Pip.', 'thinking', 'thinking'],
+        ['Oh. Am I?', 'Da. Fortunately, your outstanding financial obligations are considerably better documented zan your recollections.', 'reading-figures', 'worried']
+      ], next), setsAmnesia: true});
       replies.splice(replies.length - 1, 0, ...additions);
       return replies;
     }

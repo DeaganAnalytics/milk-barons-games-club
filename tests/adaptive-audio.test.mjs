@@ -103,7 +103,7 @@ test('real Lin factory tags initial and advanced chats without changing professi
  const next=reply=>typeof reply.next==='function'?reply.next():reply.next;
  function finish(node){for(let i=0;i<60;i++){if(node.musicCue===null)return node;assert.ok(node.replies?.length);node=next(node.replies[0]);}assert.fail('chat did not finish');}
  let menu=open(false,'lin-waitress');assert.equal(menu.musicCue,null);
- const name=menu.replies.find(r=>r.label.startsWith("Lin. That's"));assert.ok(name);finish(next(name));
+ const name=menu.replies.find(r=>r.label === "What's your name?");assert.ok(name);finish(next(name));
  const questions=['So... is the milk fresh?',"Lovely weather we're having.","Excuse me, where's the milk fountain?","What's your favourite colour?"];
  for(let stage=0;stage<4;stage++){menu=open(false,'lin-waitress');assert.equal(menu.musicCue,null);const option=menu.replies.find(r=>r.label===questions[stage]);assert.equal(option?.musicCue,stage<3?'lin-initial':'lin-advanced');finish(next(option));assert.equal(open.completedLinChats(),stage+1);}
  assert.equal(open(true,'lin-waitress').musicCue,undefined,'busy service does not start romantic music');

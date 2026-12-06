@@ -43,6 +43,6 @@ export function linBrieReferral(knowsName) {
   });
   return {...(knowsName ? opening : chain([
     pip('Excuse me, are you Lin?', 'thinking'),
-    lin('Yes, sir. Can I help you?', 'attentive')
+    {...lin('Yes, sir. Can I help you?', 'attentive'), learnsName:'lin-waitress'}
   ], opening)), linBrieReferral: true};
 }

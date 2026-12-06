@@ -732,7 +732,7 @@ try {
   waiterUrl.searchParams.set('waiter-test', '1');
   await load(1100, 950, false, 'waiter-interaction', waiterUrl.href);
   await hold('ArrowUp', 20);
-  await activate('Waiter Feta');
+  await activate('Waiter');
   assert.equal(await evaluate('document.getElementById("conversation-line").textContent'), 'Good evening. How may I assist you?');
   await waitFor(`getComputedStyle(document.getElementById('conversation-npc'), '::before')
     .backgroundImage.includes('/dialogue/expressions/male-waiter-welcoming.webp')`);
@@ -741,7 +741,7 @@ try {
   await reply('Yes, please.', 'Here you are, sir. Enjoy!');
   assert.equal(Number(await evaluate('document.getElementById("coin-count").textContent')), coinsBeforeMilk - 2);
   await closeConversation();
-  await activate('Waiter Feta');
+  await activate('Waiter');
   assert.equal(await evaluate('document.getElementById("conversation-line").textContent'), 'Not now! Busy, busy, busy!');
   await waitFor(`getComputedStyle(document.getElementById('conversation-npc'), '::before')
     .backgroundImage.includes('/waiters/male-waiter-empty-portrait.webp')`);
@@ -752,7 +752,7 @@ try {
   cleanerUrl.searchParams.set('cleaner-test', '1');
   await load(1100, 950, false, 'cleaner', cleanerUrl.href);
   await hold('ArrowUp', 20);
-  await activate('Edmund Skim');
+  await activate('Janitor');
   assert.ok(await evaluate(`[...document.querySelectorAll('#conversation-replies button')].some(button => button.textContent === 'Hey, I recognise you!')`));
   await waitFor(`getComputedStyle(document.getElementById('conversation-npc'), '::before')
     .backgroundImage.includes('/waiters/edmund-vale-portrait.webp')`);

@@ -60,7 +60,7 @@ function conclusion(assessment) {
   ]);
 }
 
-function education(spokeToMilo, next) {
+function education(spokeToMilo, next, knowledge) {
   return say(['Now, let us examine your educational background.',
     'At what point during your university education did you develop the unfortunate impression that your opinions were of consequence?'], [
     choice('Q6_A', 'When I started reading Karl Curd.', ['Ah. Exposure to academically hazardous literature.',
@@ -71,10 +71,14 @@ function education(spokeToMilo, next) {
       pip('The wealthy control the government!', 'exasperated'), 'Yes, yes. I am familiar with the constitutional arrangements.',
       pip("And that doesn't concern you?"), professor('Not whilst I remain wealthy, no.', 'deadpan'), note], next),
     choice('Q6_C', 'When I started attending political rallies.', ['Ah! Peer pressure amongst the unwashed masses.',
-      'Were you, by any chance, familiar with Milo?', pip('The man behind the "Where\'s my milk?" campaign?'),
-      'Precisely. A fascinating case study in the consequences of excessive political participation.'], [
+      'Were you, by any chance, familiar with Milo?',
+      ...(knowledge?.recognitionMask() && !knowledge.miloCampaign ? [
+        pip("Who's Milo?", 'thinking'),
+        professor('The peasant behind the "Where\'s my milk?" campaign. A fascinating case study in the consequences of excessive political participation.', 'thinking', {learns:'miloCampaign'})
+      ] : [pip('The man behind the "Where\'s my milk?" campaign?'),
+        'Precisely. A fascinating case study in the consequences of excessive political participation.'])], [
       choice('Q6_C1', 'I admired him.', ['An unfortunate choice of role model. I do hope you have alternative career aspirations.', note], next),
-      ...(spokeToMilo ? [choice('Q6_C2', 'The Baron makes him wear his own campaign banner!', ['An extraordinarily cost-effective form of political education.',
+      ...((knowledge?.recognitionMask() ? knowledge.miloMistreatment : spokeToMilo) ? [choice('Q6_C2', 'The Baron makes him wear his own campaign banner!', ['An extraordinarily cost-effective form of political education.',
         pip('And he hits him!'), 'The programme incorporates both theoretical and practical components.', note], next)] : []),
       choice('Q6_C3', 'I thought his campaign was ridiculous.', [professor('Splendid! Some capacity for independent thought, albeit regrettably selective.', 'self-assured-smirk'), note], next)
     ]),
@@ -312,11 +316,12 @@ export function createProfessorInterview() {
       return true;
     },
     complete() { assessment.completed = true; },
-    option({curdist, seducedExecutive, seenDj, spokeToMilo}) {
+    option({curdist, seducedExecutive, seenDj, spokeToMilo, knowledge}) {
+      if (knowledge?.amnesiac) return null;
       if (!curdist || assessment) return null;
       return {label: 'What do you think of Karl Curd?', next: () => {
         assessment = createCurdistAssessment();
-        const q6 = education(spokeToMilo, () => conclusion(assessment));
+        const q6 = education(spokeToMilo, () => conclusion(assessment), knowledge);
         const q1 = personalFailure(seducedExecutive, workers(seenDj, women(seducedExecutive, milkBreak(informing(allocation(q6))))));
         return say([professor('How anthropologically fascinating! A genuine Curdist in the flesh? My, my. This will advance my research considerably.', 'self-assured-smirk')], [
           choice('OPEN_A', "[Lie] I'm not a Curdist.", [professor("Oh, really? And what was all that shouting about when Elias received you? Denial of one's ideological affiliations. Typical Curdist behaviour, so I've read.", 'skeptical'),

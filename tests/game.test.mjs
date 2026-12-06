@@ -2595,7 +2595,7 @@ test('Sterling and Genevieve unlock name dialogue after completed name conversat
   const genevieve = 'female-waiter';
   const lin = 'lin-waitress';
 
-  const nameReply = (menu, id) => menu.replies.find(reply => reply.label === waiterNameLines[id][0]);
+  const nameReply = (menu, id) => menu.replies.find(reply => reply.label === "What's your name?");
   const select = reply => typeof reply.next === 'function' ? reply.next() : reply.next;
   function finishName(menu, id, followUp = 0) {
     const name = nameReply(menu, id);
@@ -2696,7 +2696,7 @@ test('Lin prioritises stolen clothing, preserves flirting progression, and uses 
   }
 
   function visitTopic(stage) {
-    return ["Lin. That's a really pretty name.", 'So... is the milk fresh?', "Lovely weather we're having."][stage];
+    return ["What's your name?", 'So... is the milk fresh?', "Lovely weather we're having."][stage];
   }
 });
 
@@ -2932,7 +2932,7 @@ test('all Elias introduction branches converge and the final questions have inde
   };
   let section = eliasWelcome;
   for (let index = 0; index < 6; index++) {
-    assert.equal(section.replies.length, index === 2 ? 6 : 5);
+    assert.equal(section.replies.length, index === 0 || index === 2 ? 6 : 5);
     function nextSections(node) {
       if (node.randomizeWelcomeChoices || node.text === 'Now, Master Pip, do you have any questions?') return [node];
       assert.ok(node.replies?.length, node.text);
@@ -3139,7 +3139,7 @@ test('either early Elias answer unlocks the later communist options for the rest
     let node = eliasWelcome;
     for (let stage = 0; stage < 6; stage++) {
       const choices = node.replies.filter(reply => !reply.requiresDisposition || communist);
-      assert.equal(choices.length, (stage < 2 || unlockStage >= 0 ? 5 : 4) + (stage === 2 ? 1 : 0));
+      assert.equal(choices.length, (stage < 2 || unlockStage >= 0 ? 5 : 4) + (stage === 0 || stage === 2 ? 1 : 0));
       const selected = stage === unlockStage ? choices.find(reply => reply.expressesDisposition === 'communist') : choices[0];
       communist ||= selected.expressesDisposition === 'communist';
       node = selected.next;

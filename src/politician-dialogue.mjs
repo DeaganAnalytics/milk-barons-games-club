@@ -1,3 +1,5 @@
+import {createCharacterKnowledge} from './character-knowledge.mjs';
+import {recognitionIntroduction} from './recognition-dialogue.mjs';
 import {characterAttributes} from './attributes.mjs';
 
 export const politicianId = 'slot-politician';
@@ -20,7 +22,7 @@ export function politicianAssaultDamage(might = 'Avg') {
 
 export function createPoliticianConversation(getKarma, random = Math.random, {
   attributes = () => characterAttributes, communist = () => false,
-  onPopulistChoice = () => {}, onThreat = () => {}
+  onPopulistChoice = () => {}, onThreat = () => {}, knowledge = createCharacterKnowledge()
 } = {}) {
   let greetingIndex = 0;
   let blackmailed = false;
@@ -145,6 +147,16 @@ export function createPoliticianConversation(getKarma, random = Math.random, {
             ]), 'thinking')
           ]), 'thinking')
         ])));
+      }
+      if (!completed.has('taxpayer')) {
+        const original = replies[0];
+        const profession = original.next.replies[0].next;
+        profession.learns = 'politicianProfession';
+        if (knowledge.politicianProfession) replies[0] = profession.replies[0];
+        else if (knowledge.recognitionMask()) {
+          const shared = profession.replies[0];
+          replies[0] = recognitionIntroduction('politician',knowledge.recognitionMask(),{responseChoices:[shared]}).replies[0];
+        }
       }
       if (!completed.has('duration')) {
         replies.push(reply('How long have you been here?', say("I don't know. Eight?", 'skeptical', [

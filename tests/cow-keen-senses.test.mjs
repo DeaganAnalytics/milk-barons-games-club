@@ -56,15 +56,15 @@ test('Elias health tutorial omits the cow denial only at Low senses',()=>{
 test('Bull name at Low senses bypasses prior cow questions and completes the usual shared name progress',()=>{
   level('Low',()=>{
     const open=createWaiterConversation(()=>100,()=>false);
-    const initial=open(false,'handlebar-waiter');const bull=initial.replies.find(reply=>reply.label==='Your name is Bull?');assert.ok(bull);
-    const answer=next(bull);assert.equal(answer.text,'Correct, sir.');assert.equal(answer.mood,'attentive');
+    const initial=open(false,'handlebar-waiter');const bull=initial.replies.find(reply=>reply.label==="What's your name?");assert.ok(bull);
+    const answer=next(bull);assert.equal(answer.text,'Bull, sir.');assert.equal(answer.mood,'attentive');
     assert.equal(answer.replies[0].label,'Nice to meet you, Bull.');assert.equal(answer.replies[0].playerMood,'happy');
     const last=next(answer.replies[0]);assert.equal(last.mood,'pleased');assert.equal(last.text,'Likewise, sir.');
-    next(last.replies[0]);assert.equal(open(false,'handlebar-waiter').replies.some(reply=>reply.label==='Your name is Bull?'),false);
-    assert.ok(open(false,'female-waiter').replies.some(reply=>reply.label=== 'Genevieve?'));
+    next(last.replies[0]);assert.equal(open(false,'handlebar-waiter').replies.some(reply=>reply.label==="What's your name?"),false);
+    assert.ok(open(false,'female-waiter').replies.some(reply=>reply.label=== "What's your name?"));
   });
   for(const value of ['Avg','High'])level(value,()=>{
-    assert.ok(!createWaiterConversation(()=>100,()=>false)(false,'handlebar-waiter').replies.some(reply=>reply.label==='Your name is Bull?'));
+    assert.ok(!createWaiterConversation(()=>100,()=>false)(false,'handlebar-waiter').replies.some(reply=>reply.label==="What's your name?"));
   });
 });
 

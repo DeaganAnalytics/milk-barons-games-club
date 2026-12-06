@@ -179,7 +179,8 @@ let nextSightNoticeAt = 0;
 
 function noteSight(key, visible) {
   if (!visible || !firstSightLines.has(key)) return;
-  sightNotices.push(firstSightLines.get(key));
+  sightNotices.push(key === 'milo' && dialogue.knowledge.recognitionMask()
+    ? 'A man dressed in rags scurries along the wall.' : firstSightLines.get(key));
   firstSightLines.delete(key);
 }
 
@@ -756,6 +757,7 @@ const {readMovement, clearInput} = bindControls({
     const nearbyGuests = interactionGuests();
     const target = nearbyPracticeGuard(player) ?? nearestInteraction(player, baron, milo, guards, nearbyGuests);
     if (target) {
+      target.title = dialogue.titleFor(target);
       if (target.id === divingBoard.id && !dialogue.hasAskedPoolEntry()) { info.textContent = divingBoardHint; return; }
       if (target.id === pilloryAttendant.id) spokeToPilloryAttendant = true;
       if (target.id === 'milo') seenMilo = true;
@@ -1000,7 +1002,7 @@ function frame(timestamp) {
   if (!serviceWasActive) updateBaronWalk(baron, player, cameraX, elapsed, dt, cameraY, guards);
   const serviceEvent = updateMilkService(milkService, baron, staff, guards, {x: cameraX, y: cameraY}, elapsed, dt, wasTraveling);
   if (serviceEvent === 'milk-served') clubEvent('The Baron’s glass is full. The club can breathe again.');
-  if (serviceEvent === 'glass-cleaned') clubEvent('Skim sweeps up the evidence. The Baron is already thirsty again.');
+  if (serviceEvent === 'glass-cleaned') clubEvent(`${dialogue.knowledge.skimRecognised ? 'Skim' : 'The Janitor'} sweeps up the evidence. The Baron is already thirsty again.`);
   if (!seenGuestRopes && guestRopesInView(guestEnclosure, cameraX, cameraY)) {
     seenGuestRopes = true;
     clubEvent('Velvet ropes go up. The ladies’ milk is now a security matter.');
