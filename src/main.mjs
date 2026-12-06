@@ -429,10 +429,13 @@ const dialogue = createDialogue(baron, {
     if (action === 'wakeSleepingGambler' && sleepingGambler.takeTokens(true, elapsed)) {
       clubEvent('Pip wakes the gambler and points out his tokens.', () => karma.change(2));
     }
+    if (action === 'failSleepingGamblerTheft' && sleepingGambler.takeTokens(true, elapsed)) {
+      clubEvent('Pip fails to steal the sleeping gambler’s tokens.', () => karma.change(-2));
+    }
     if (action === 'stealSleepingGamblerTokens' && sleepingGambler.takeTokens(false, elapsed)) {
       clubEvent('Pip pockets the sleeping gambler’s tokens.', () => {
         karma.change(-2);
-        coinBalance.change(10);
+        coinBalance.change(sleepingGambler.tokenReward);
       });
     }
     if (action === 'blackmailPolitician') {
