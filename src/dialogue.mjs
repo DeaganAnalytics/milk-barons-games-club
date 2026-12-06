@@ -1,3 +1,4 @@
+import {characterAttributes} from './attributes.mjs';
 import {mainEntrance, mainEntrancePortrait, createEntranceDialogue} from './main-entrance.mjs';
 import {createArtworkDialogue} from './artwork-dialogue.mjs';
 import {HALL_ARTWORKS, hallArtworkById} from './hall-artwork.mjs';
@@ -28,7 +29,7 @@ import {createPoliticianConversation, politicianId, politicianMoods} from './pol
 import {slotPlayers} from './slot-machines.mjs';
 import {creameryGuardDialogue} from './creamery-guard-dialogue.mjs';
 import {bartenderExit, bartenderMoods, bartenderOpening} from './bartender-dialogue.mjs';
-import {additionalBaronReplies, baronCowGuardReply, baronDanceDialogue, baronGreetings, baronKarmaDialogue, DJ_ADMISSION_PRICE} from './baron-dialogue.mjs';
+import {baronMoneyReply, additionalBaronReplies, baronCowGuardReply, baronDanceDialogue, baronGreetings, baronKarmaDialogue, DJ_ADMISSION_PRICE} from './baron-dialogue.mjs';
 import {isBaronDancing} from './baron.mjs';
 import {elias, eliasConversation, eliasDanceConversation, eliasPostDanceConversation, eliasFollowingConversation, eliasPassThroughAvailable, eliasPassThroughDialogue, eliasPortraits, eliasPokieBan, eliasPokieRefusal, eliasTaxConversation, eliasWelcome, vampireFollowup} from './elias.mjs';
 import {commissionerMoods, createCommissionerConversation} from './commissioner-dialogue.mjs';
@@ -36,7 +37,7 @@ import {attendantMoods, createAttendantConversation} from './attendant-dialogue.
 import {pilloryAttendant, pilloryCommissioner} from './pillory.mjs';
 import {createProfessorConversation, professorMoods} from './professor-dialogue.mjs';
 import {professor} from './professor.mjs';
-import {clothingReports, lifeguardDialogue, lifeguardMoods, lifeguardReplies, poolClothingDialogue} from './lifeguard-dialogue.mjs';
+import {clothingReports, lifeguardDialogue, lifeguardMoods, lifeguardReplies, poolClothingInteraction} from './lifeguard-dialogue.mjs';
 import {lifeguard, poolClothing} from './milk-pool.mjs';
 import {availableReports, injuredMiloReply, lifeguardQualificationReport, poolReports, unattendedClothes} from './report-dialogue.mjs';
 import {bartender} from './creamery.mjs';
@@ -419,7 +420,11 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     heardBunnies: heardLifeguardBunnies, heardBeauties: heardLifeguardBeauties,
     karma: baronStanding?.()?.karma ?? 0
   }));
-  const politicianOpening = createPoliticianConversation(() => baronStanding?.()?.karma ?? 0);
+  const politicianOpening = createPoliticianConversation(() => baronStanding?.()?.karma ?? 0, Math.random, {
+    communist: () => politicalDispositions.communist,
+    onPopulistChoice: () => { populism += 1; },
+    onThreat: () => onAction?.('blackmailPolitician', activeTarget)
+  });
   const commissionerOpening = createCommissionerConversation(() => ({
     karma: baronStanding?.()?.karma ?? 0, communist: politicalDispositions.communist
   }), delta => onAction?.(delta > 0 ? 'commissionerOpeningKind' : 'commissionerOpeningCruel', activeTarget), () => { populism += 1; });
@@ -705,7 +710,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
       || node === lifeguardDialogue || node.mustContinue
       || ((activeTarget.welcome || activeTarget.danceFee || activeTarget.tax || activeTarget.pokieBan || activeTarget.baronKarma) && !action));
     slappedByBaron ||= node.enterAction === 'baronSlap';
-    panel.classList.toggle('baron-slap', node.enterAction === 'baronSlap' || ['linSlap', 'linPrivateSlap', 'linAlienatingSlap', 'linBunniesSlap', 'brieCurdSlap'].includes(node.enterAction) || node.action === 'politicianHit');
+    panel.classList.toggle('baron-slap', node.enterAction === 'baronSlap' || ['linSlap', 'linPrivateSlap', 'linAlienatingSlap', 'linBunniesSlap', 'brieCurdSlap'].includes(node.enterAction) || node.action === 'politicianHit' || node.enterAction === 'politicianHit');
     panel.classList.toggle('mystic-collapse', Boolean(node.pipCollapsed));
     panel.classList.toggle('lin-milk-throw', node.enterAction === 'linThrowMilk');
     panel.classList.toggle('guard-strike', node.enterAction === 'guardRifleStrike');
@@ -715,11 +720,16 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     closeButton.classList.toggle('conversation-exit', closeButton.textContent === 'End conversation');
     const pipIsSpeaking = node.speaker === 'Pip';
     line.textContent = node.text;
-    line.hidden = !node.text && !node.direction;
+    line.hidden = !node.text && !node.direction && !node.thought;
     if (node.direction) {
       const direction = document.createElement('em');
       direction.textContent = '(' + node.direction + ') ';
       line.prepend(direction);
+    }
+    if (node.thought) {
+      const thought = document.createElement('em');
+      thought.textContent = node.thought;
+      line.append(document.createElement('br'), thought);
     }
     const reactions = pipReactions[node.mood] ?? ['attentive', 'thinking'];
     const preferred = node.playerMood ?? playerMood ?? reactions[0];
@@ -918,20 +928,11 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
         returnToMenu: menu
       })]
     });
-    if (!askedBaronForMoney) replies.push({
-      label: 'Can I have some money?',
-      playerMood: 'attentive',
-      next: () => {
-        askedBaronForMoney = true;
-        return Math.random() < 0.5 ? {
-          text: 'Of course, my boy! What is money to a man of my extraordinary wealth?!',
-          mood: 'laughing', action: 'baronMoneyGift'
-        } : {
-          text: 'I SMELL A COMMUNIST! Perhaps a small financial penalty will teach you the virtues of capitalism!',
-          mood: 'displeased', action: 'baronMoneyPenalty'
-        };
-      }
-    });
+    if (!askedBaronForMoney) replies.push(baronMoneyReply({
+      eloquence: characterAttributes.eloquence,
+      communist: politicalDispositions.communist,
+      onSelect: () => { askedBaronForMoney = true; }
+    }));
     return menu();
   }
 
@@ -999,7 +1000,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
       : target.id === executiveId ? executiveOpening()
       : target.executiveFraud ? executiveFraudWarning
       : target.practiceGuard ? practiceGuardOpening()
-      : target.id === poolClothing.id ? poolClothingDialogue
+      : target.id === poolClothing.id ? poolClothingInteraction()
       : target.id === lifeguard.id ? lifeguardDialogue
       : target.poolClothesThanks ? {
           text: "Thanks for the tip about the women skimmy-dipping in the milk pool. Best bloody shift I've had in months. Here, take a few coins for your troubles.",

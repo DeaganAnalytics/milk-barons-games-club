@@ -2052,14 +2052,14 @@ test('pokie wagers settle all-in balances, preserve portraits on rejected bets, 
 test('the sleeping gambler allows exactly one token choice and only waking plays the scripted loss', async () => {
   const {createSleepingGambler, sleepingGamblerDialogue} = await import('../src/sleeping-gambler.mjs');
   for (const wake of [true, false]) {
-    const man = createSleepingGambler();
+    const man = createSleepingGambler({random: () => 0});
     const opening = sleepingGamblerDialogue(man);
     assert.equal(opening.mood, 'asleep');
     assert.equal(opening.replies[2].next, null);
     assert.equal(sleepingGamblerDialogue(man).replies.length, 3);
     assert.equal(opening.replies.find(reply => reply.label === 'Leave him alone').conversationExit, true);
     assert.equal(opening.replies[0].next.mood, 'awake');
-    assert.equal(opening.replies[1].next.exitAction, 'stealSleepingGamblerTokens');
+    if (!wake) assert.equal(opening.replies[1].next().exitAction, 'stealSleepingGamblerTokens');
     assert.equal(man.takeTokens(wake, 10), true);
     assert.equal(man.takeTokens(!wake, 11), false);
     assert.equal(man.pose(10.3).tokens, wake);

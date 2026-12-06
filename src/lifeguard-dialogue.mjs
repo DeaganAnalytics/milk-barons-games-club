@@ -1,3 +1,5 @@
+import {characterAttributes} from './attributes.mjs';
+
 export const lifeguardMoods = ['deadpan', 'big-excited-smile', 'frown', 'thinking'];
 
 const [deadpan, grin, frown, thinking] = lifeguardMoods;
@@ -38,12 +40,19 @@ const clothesTheft = reply('What if someone steals their clothes?', 'thinking', 
   ]
 ));
 
-function moneyOutcome(roll = Math.random()) {
-  if (roll < 0.5) return {
+function moneyOutcome(roll = Math.random(), attributes = {}) {
+  const eloquence = attributes.eloquence ?? 'Avg';
+  const combined = eloquence === 'High' && attributes.intelligence === 'High';
+  const gift = combined ? .9 : {Low: .25, Avg: .5, High: .75}[eloquence];
+  const refusalEnd = combined ? 1 : {Low: .5, Avg: .75, High: .95}[eloquence];
+  if (combined) return roll < gift
+    ? {...say("Here! ₥3. A small price to pay to keep that man's rump submerged!", 'sheepish'), action: 'lifeguardMoneyGift'}
+    : say("On second thoughts, you wouldn't want to see his rump any more than I would. MOOOVE IT!", deadpan);
+  if (roll < gift) return {
     ...say("Heh, I'm enjoying the view today. Here, have ₥3. Now MOOOVE your scrawny rump out of the way!", grin),
     action: 'lifeguardMoneyGift'
   };
-  if (roll < 0.75) return say("Do I look like a charity? I don't care! Now MOOOVE IT!", frown);
+  if (roll < refusalEnd) return say("Do I look like a charity? I don't care! Now MOOOVE IT!", frown);
   return say("So you're desperate, eh? Give me ₥5 or I'll tell the Baron you've been begging his staff for money.", frown, [
     reply("You've got to be kidding me.", 'alarmed', {
       ...say('Pay up, scrawny.', deadpan), action: 'lifeguardMoneyPenalty'
@@ -51,12 +60,30 @@ function moneyOutcome(roll = Math.random()) {
   ]);
 }
 
-const requestMoney = {
-  ...reply('Can I have some money?', 'worried', say('What? Why?', thinking, [
-    reply("If I don't get ₥200, the Baron will send me to the dairy.", 'worried', moneyOutcome)
-  ])),
-  once: 'lifeguardMoneyRequest', consumeOnSelect: true
-};
+export function lifeguardMoneyReply(attributes = characterAttributes) {
+  const eloquence = attributes.eloquence ?? 'Avg';
+  const combined = eloquence === 'High' && attributes.intelligence === 'High';
+  const outcome = (roll = Math.random()) => moneyOutcome(roll, attributes);
+  const explanation = combined
+    ? reply("I'm a little short of the ₥200 I need. Do you suppose that wealthy gentleman in the pool might be feeling generous?", 'thinking',
+      say('How would I know? Why are you asking me?', frown, [
+        reply("Good point. I'll ask him to get out and fetch his wallet.", 'happy', say("DON'T YOU MILKIN DARE!", frown, [
+          reply('So... a few tokens?', 'attentive', outcome)
+        ]))
+      ]))
+    : reply(eloquence === 'Low'
+      ? "Well... I owe the Baron money, and I really don't want to work at the dairy, and... please?"
+      : eloquence === 'High'
+        ? "A few tokens could save me a lifetime of milking cows. A small price to pay for a good deed, wouldn't you agree?"
+        : "If I don't get ₥200, the Baron will send me to the dairy.", eloquence === 'High' ? 'attentive' : 'worried', outcome);
+  return {
+    ...reply(eloquence === 'Low' ? 'Um... have you got any spare tokens?' : eloquence === 'High'
+      ? 'Could I trouble you for a few tokens?' : 'Can I have some money?',
+    eloquence === 'High' ? 'happy' : 'worried', say('What? Why?', thinking, [explanation])),
+    once: 'lifeguardMoneyRequest', consumeOnSelect: true
+  };
+}
+const requestMoney = lifeguardMoneyReply({eloquence: 'Avg'});
 
 const poolEntry = reply('Can I go in?', 'thinking', {...say('Are you a beautiful woman or a wealthy man?', thinking, [
   reply('[Lie] Yes.', 'attentive', {...say("And I'm a qualified lifeguard. Get out of here!", frown), enterAction: 'lifeguardEntryLie'}),
@@ -106,6 +133,7 @@ export function lifeguardReplies(node, {
     return node.replies.filter(option => (stolenClothing !== 'all' || option !== clothesQuestion)
       && (option !== clothesQuestion || !allClothingQuestionsAsked))
       .map(option => {
+        if (option === requestMoney) return lifeguardMoneyReply();
         if (askedPoolEntry && option === poolEntry) return repeatPoolEntry;
         if (option === clothesQuestion) return {
           ...option,
@@ -196,5 +224,15 @@ export const poolClothingDialogue = say('The swimmers left their clothes by the 
   reply("Steal women's clothing.", 'thinking', {action: 'stealPoolClothing', selection: 'women'}),
   reply("Steal man's clothing.", 'thinking', {action: 'stealPoolClothing', selection: 'man'}),
   reply('Steal all clothing.', 'thinking', {action: 'stealPoolClothing', selection: 'all'}),
-  reply('Do nothing.', 'attentive', null)
+  {...reply('Leave the clothing alone.', 'attentive', null), conversationExit: true}
 ]);
+
+export function poolClothingInteraction(attributes = characterAttributes) {
+  if (attributes.keenSenses !== 'Low' || attributes.intelligence !== 'Low') return poolClothingDialogue;
+  return {
+    text: 'There is a pile of clothes by the pool.', speaker: 'Narrator', mood: deadpan,
+    thought: 'I wonder how they got there.', playerMood: 'thinking', exactPlayerPortrait: true,
+    mustContinue: true,
+    replies: [{...reply('Leave the clothing alone.', 'thinking', null), conversationExit: true}]
+  };
+}

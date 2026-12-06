@@ -1,3 +1,5 @@
+import {selectSearchOutcome, applySearchMight} from './search-attributes.mjs';
+import {characterAttributes} from './attributes.mjs';
 import {WINNING_COINS} from './coins.mjs';
 
 // One factory per playthrough; all plants share discoveries, not search state.
@@ -42,7 +44,7 @@ export const plantOutcomes = [
   [2, "You cut your finger on a piece of broken glass buried in the soil.", "Who maintains these things?!", 'alarmed', 0, -1]
 ];
 
-export function createPlantDialogue({random = Math.random, balance = () => 100} = {}) {
+export function createPlantDialogue({random = Math.random, balance = () => 100, attributes = () => characterAttributes} = {}) {
   const searched = new Set();
   let foundTokens = false, foundBrian = false, usedLossCallback = false;
   const closeReply = (label, playerMood) => ({label, playerMood, conversationExit: true, next: null});
@@ -55,11 +57,11 @@ export function createPlantDialogue({random = Math.random, balance = () => 100} 
         // A stale button cannot roll or pay a second time.
         if (searched.has(target.plantId)) return opening(target);
         searched.add(target.plantId);
-        let roll = random() * 100;
-        let index = plantOutcomes.findIndex(([weight]) => (roll -= weight) < 0);
+        const stats = attributes();
+        let index = plantOutcomes.indexOf(selectSearchOutcome(plantOutcomes, 'plant', random(), stats));
         if (index === 9 && foundBrian) index = 0;
         if (index === 9) foundBrian = true;
-        let [, narration, response, mood, coins = 0, hearts = 0] = plantOutcomes[index];
+        let [, narration, response, mood, coins = 0, hearts = 0] = applySearchMight(plantOutcomes[index], 'plant', stats);
         const requested = coins;
         coins = (coins < 0 ? -Math.min(-coins, balance()) : Math.min(coins, WINNING_COINS - balance())) || 0;
         if (requested < 0 && coins !== requested) {

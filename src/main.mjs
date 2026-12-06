@@ -1,3 +1,5 @@
+import {politicianAssaultDamage} from './politician-dialogue.mjs';
+import {characterAttributes} from './attributes.mjs';
 import {mainEntrance} from './main-entrance.mjs';
 import {HALL_ARTWORKS} from './hall-artwork.mjs';
 import {audio} from './audio/game-audio.mjs';
@@ -19,7 +21,7 @@ import {createPokieProfit} from './pokie-dialogue.mjs';
 import {createSleepingGambler} from './sleeping-gambler.mjs';
 import {approachPatron, createSlotReactions} from './slot-reactions.mjs';
 import {openSlot, sleepingGamblerTarget, slotPlayers} from './slot-machines.mjs';
-import {clubSightLines} from './club-sight-lines.mjs';
+import {clubSightLines, poolFirstSightNarration} from './club-sight-lines.mjs';
 import {facingIndex} from './directions.mjs';
 import {advanceEliasRun, createEliasDeparture, elias, resolveEliasFollowingAction, resolveEliasPassThroughAction, routeEliasToPip, startEliasPassThrough, updateEliasFollow} from './elias.mjs';
 import {createCoinBalance, STARTING_COINS} from './coins.mjs';
@@ -169,6 +171,7 @@ export const coinBalance = createCoinBalance((count, outcome, movement) => {
 });
 
 const firstSightLines = new Map(clubSightLines);
+firstSightLines.set('pool', poolFirstSightNarration());
 const sightNotices = [];
 let nextSightNoticeAt = 0;
 
@@ -429,21 +432,25 @@ const dialogue = createDialogue(baron, {
     if (action === 'wakeSleepingGambler' && sleepingGambler.takeTokens(true, elapsed)) {
       clubEvent('Pip wakes the gambler and points out his tokens.', () => karma.change(2));
     }
+    if (action === 'failSleepingGamblerTheft' && sleepingGambler.takeTokens(true, elapsed)) {
+      clubEvent('Pip fails to steal the sleeping gambler’s tokens.', () => karma.change(-2));
+    }
     if (action === 'stealSleepingGamblerTokens' && sleepingGambler.takeTokens(false, elapsed)) {
       clubEvent('Pip pockets the sleeping gambler’s tokens.', () => {
         karma.change(-2);
-        coinBalance.change(10);
+        coinBalance.change(sleepingGambler.tokenReward);
       });
     }
     if (action === 'blackmailPolitician') {
-      clubEvent('Pip threatens to expose the politician.', () => karma.change(-1));
+      clubEvent('Pip threatens the politician.', () => karma.change(-1));
     }
     if (action === 'politicianHit') {
-      health.change(-0.5, 'The politician knocked you out.');
-      clubEvent('The politician hits Pip. Health lost.');
+      const damage = politicianAssaultDamage(characterAttributes.might);
+      if (damage > 0) health.change(-damage, 'The politician knocked you out.');
+      clubEvent(damage ? 'The politician hits Pip. Health lost.' : 'The politician hits Pip.');
     }
     if (action === 'politicianBribe') {
-      clubEvent('The politician pays Pip to keep quiet.', () => coinBalance.change(10));
+      clubEvent('The politician pays Pip ₥10.', () => coinBalance.change(10));
     }
     const coinEvent = coinEvents[action];
     if (coinEvent) {
