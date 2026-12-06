@@ -756,33 +756,34 @@ body.restart-host > :not(#restart-game-frame):not(#restart-loading) { display:no
 #restart-loading[hidden] { display:none; }
 
 /* Character allocation shares the club's cream lettering, green panels and gold trim. */
-.character-creation { min-height:100svh; padding:32px 16px; background:radial-gradient(ellipse at top, #304936, #10251e 75%); }
+.character-creation { min-height:100svh; padding:20px 16px; background:radial-gradient(ellipse at top, #304936, #10251e 75%); }
 .character-creation[hidden] { display:none; }
-.attribute-card { max-width:780px; margin:auto; padding:clamp(20px,4vw,40px); border:2px solid #d9b775; border-radius:18px; background:#20372c; box-shadow:0 10px 40px #0005, inset 0 0 0 5px #20372c, inset 0 0 0 6px #7c6944; }
-.attribute-kicker { text-align:center; color:#d9b775; font:16px Georgia,serif; letter-spacing:.05em; margin:0 0 12px; }
-#attributes-title { text-align:center; font: bold clamp(28px,5vw,42px) Georgia,serif; color:#fff0c5; margin:0 0 24px; }
-.attribute-budget { display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid #897344; padding-bottom:16px; }
+.attribute-card { max-width:780px; margin:auto; padding:clamp(16px,3vw,28px); border:2px solid #d9b775; border-radius:18px; background:#20372c; box-shadow:0 10px 40px #0005, inset 0 0 0 5px #20372c, inset 0 0 0 6px #7c6944; }
+.attribute-kicker { text-align:center; color:#d9b775; font:16px Georgia,serif; letter-spacing:.05em; margin:0 0 8px; }
+#attributes-title { text-align:center; font: bold clamp(24px,4.5vw,36px) Georgia,serif; color:#fff0c5; margin:0 0 16px; }
+.attribute-budget { display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid #897344; padding-bottom:12px; }
 .attribute-budget p { margin:0; color:#ded7bd; }
 #attribute-points { color:#f4d58e; font-size:28px; padding-left:10px; }
-.attribute-row { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:22px 0; border-bottom:1px solid #52654e; }
-.attribute-details h3 { margin:0 0 6px; font-size:20px; color:#fff0c5; }
-.attribute-details p { margin:0; font-size:15px; line-height:1.5; color:#c3cdbd; }
-.attribute-controls { display:flex; flex-shrink:0; align-items:center; gap:12px; }
+.attribute-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 12px; padding:12px 0; border-bottom:1px solid #52654e; }
+.attribute-details { display:contents; }
+.attribute-details h3 { grid-column:1; grid-row:1; margin:0; font-size:20px; color:#fff0c5; }
+.attribute-details p { grid-column:1 / -1; grid-row:2; margin:0; font-size:14px; line-height:1.4; color:#c3cdbd; }
+.attribute-controls { grid-column:2; grid-row:1; display:flex; align-items:center; gap:6px; }
 .attribute-card button { cursor:pointer; border:1px solid #c6a668; color:#f5e4b5; background:#355140; border-radius:8px; font:inherit; min-height:44px; padding:8px 14px; }
 .attribute-controls button { font-size:24px; width:44px; padding:0; }
-.attribute-controls output { width:48px; text-align:center; font-weight:bold; }
+.attribute-controls output { width:36px; text-align:center; font-weight:bold; }
 .attribute-controls output[data-level="high"] { color:#f4d58e; }
 .attribute-controls output[data-level="low"] { color:#c5b8a5; }
 .attribute-card button:hover:not(:disabled) { background:#48654e; }
 .attribute-card button:disabled { opacity:.35; cursor:default; }
 .attribute-card button:focus-visible { outline:3px solid #fff0c5; outline-offset:3px; }
-.attribute-hint { text-align:center; color:#c3cdbd; font-size:14px; margin:22px 0; }
+.attribute-hint { text-align:center; color:#c3cdbd; font-size:14px; margin:14px 0; }
 #confirm-attributes { display:block; width:100%; background:#d9b775; color:#182d23; font:bold 22px Georgia,serif; min-height:56px; }
 #confirm-attributes:hover:not(:disabled) { background:#f4d99d; }
 #attribute-status { margin:12px 0 0; text-align:center; color:#f3dfb4; }
 @media (max-width:540px) {
-  .character-creation { padding:16px 12px; }
-  .attribute-row { flex-wrap:wrap; gap:12px; padding:18px 0; }
-  .attribute-details { width:100%; }
-  .attribute-controls { margin-left:auto; }
+  .character-creation { padding:12px 10px; }
+  .attribute-kicker { font-size:14px; }
+  .attribute-details h3 { font-size:17px; }
+  .attribute-row { padding:10px 0; }
 }

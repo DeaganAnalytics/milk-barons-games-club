@@ -1,3 +1,5 @@
+import {selectSearchOutcome, applySearchMight} from './search-attributes.mjs';
+import {characterAttributes} from './attributes.mjs';
 import {WINNING_COINS} from './coins.mjs';
 import {HALL_CENTER, NORTH_EDGE} from './room.mjs';
 
@@ -30,7 +32,7 @@ export const entranceOutcomes = [
   [2, "You attempt to force the door open with your shoulder. The door remains remarkably intact.", "At least I didn't damage any more property.", 'exasperated', 0, -1]
 ];
 
-export function createEntranceDialogue({random = Math.random, balance = () => 100} = {}) {
+export function createEntranceDialogue({random = Math.random, balance = () => 100, attributes = () => characterAttributes} = {}) {
   let searched = false;
   const exit = (label, playerMood) => ({label, playerMood, conversationExit: true, next: null});
   const node = (text, replies) => ({text, mood: 'attentive', playerMood: replies[0].playerMood,
@@ -41,9 +43,9 @@ export function createEntranceDialogue({random = Math.random, balance = () => 10
       {label: 'Try the door.', playerMood: 'thinking', next: () => {
         if (searched) return opening(target);
         searched = true;
-        let roll = random() * 100;
-        const outcome = entranceOutcomes.find(([weight]) => (roll -= weight) < 0);
-        let [, text, response, mood, coins = 0, hearts = 0] = outcome;
+        const stats = attributes();
+        const outcome = selectSearchOutcome(entranceOutcomes, 'entrance', random(), stats);
+        let [, text, response, mood, coins = 0, hearts = 0] = applySearchMight(outcome, 'entrance', stats);
         const requested = coins;
         coins = (coins < 0 ? -Math.min(-coins, balance()) : Math.min(coins, WINNING_COINS - balance())) || 0;
         if (requested < 0 && coins !== requested) {

@@ -1,3 +1,5 @@
+import {selectSearchOutcome, applySearchMight} from './search-attributes.mjs';
+import {characterAttributes} from './attributes.mjs';
 import {WINNING_COINS} from './coins.mjs';
 import {hallArtworkById} from './hall-artwork.mjs';
 
@@ -54,7 +56,7 @@ export const artworkOutcomes = {
   ]
 };
 
-export function createArtworkDialogue({random = Math.random, balance = () => 100} = {}) {
+export function createArtworkDialogue({random = Math.random, balance = () => 100, attributes = () => characterAttributes} = {}) {
   const searched = new Set(), discovered = new Set();
   const exit = (label, playerMood) => ({label, playerMood, conversationExit: true, next: null});
   const node = (text, replies) => ({text, mood: 'attentive', playerMood: replies[0].playerMood,
@@ -67,12 +69,12 @@ export function createArtworkDialogue({random = Math.random, balance = () => 100
       {label: kind === 'banner' ? 'Have a look behind it.' : 'Examine it more closely.', playerMood: 'thinking', next: () => {
         if (searched.has(target.id)) return opening(target);
         searched.add(target.id);
-        let roll = random() * 100;
+        const stats = attributes();
         const outcomes = artworkOutcomes[kind];
-        let outcome = outcomes.find(([weight]) => (roll -= weight) < 0);
+        let outcome = selectSearchOutcome(outcomes, kind, random(), stats);
         if (outcome[6] && discovered.has(outcome[6])) outcome = outcomes[0];
         if (outcome[6]) discovered.add(outcome[6]);
-        let [, text, response, mood, coins = 0, hearts = 0] = outcome;
+        let [, text, response, mood, coins = 0, hearts = 0] = applySearchMight(outcome, kind, stats);
         const requested = coins;
         coins = (coins < 0 ? -Math.min(-coins, balance()) : Math.min(coins, WINNING_COINS - balance())) || 0;
         if (requested < 0 && coins !== requested) {
