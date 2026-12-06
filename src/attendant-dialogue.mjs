@@ -1,3 +1,5 @@
+import {characterAttributes} from './attributes.mjs';
+
 export const attendantMoods = ['exuberant', 'laughing', 'happy', 'self-assured', 'thinking'];
 const [exuberant, laughing, happy, assured, thinking] = attendantMoods;
 const menu = {text: '', mysticVisibilityMenu: true, mood: happy, replies: []};
@@ -58,10 +60,21 @@ menu.replies.push(
   ], [], 'startMilkBalloon')
 );
 
+const defaultReplies = [...menu.replies];
+function playAlternatives() {
+  const {eloquence} = characterAttributes;
+  if (eloquence === 'Avg') return [];
+  const step = eloquence === 'High'
+    ? ['Before I join your little show, how much milk must I forego?', 'A fellow poet! What a delight! For once, a peasant who speaks just right!', exuberant, 'happy']
+    : ['I would like to throw... milk... at... um...', "Oh, spare me, lad, there's no need to try! Just take a balloon and let it fly!", assured, 'worried'];
+  return [exchange([step], defaultReplies.at(-1).next.replies)];
+}
+Object.defineProperty(menu, 'replies', {get: () => [...defaultReplies, ...playAlternatives()]});
+
 export function createAttendantConversation() {
   let met = false;
   const replayBack = {label: 'Continue', playerMood: 'attentive', next: null};
-  const replayMenu = {...menu, replies: [...menu.replies.slice(0, -1),
+  const replayReplies = [...defaultReplies.slice(0, -1),
     exchange([['Can I play?', 'Please, yes, please do. All the more fun for me and you!', exuberant]], [], 'startMilkBalloon'),
     {
       ...exchange([['Hey! You said not a penny, not a dime. Yet you took a coin. What gives?',
@@ -70,7 +83,8 @@ export function createAttendantConversation() {
       once: 'attendantCoinComplaint',
       consumeOnSelect: true
     }
-  ]};
+  ];
+  const replayMenu = {...menu, get replies() { return [...replayReplies, ...playAlternatives()]; }};
   replayBack.next = replayMenu;
   return (played = false) => {
     const node = met ? (played ? replayMenu : menu) : opening;

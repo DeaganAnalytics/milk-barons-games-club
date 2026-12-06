@@ -1,3 +1,4 @@
+import {characterAttributes} from './attributes.mjs';
 import {DANCE_FLOOR} from './room.mjs';
 
 export const djTarget = {id: 'dj', title: 'DJ Dairy', x: DANCE_FLOOR.x, y: DANCE_FLOOR.y - 315, radius: 16};
@@ -78,6 +79,10 @@ export function createDjConversation(hasSeducedExecutive, canTip = () => true, c
               }, 'worried')
             ])
           : say("It's all about the scent, man. I bathe in milk. I spray on milk for perfume! I AM THE MILK!", 'excited', [
+              ...(characterAttributes.lactoseTolerance === 'Low' ? [reply("I'm lactose intolerant.",
+                say("That's alright, man. You don't have to drink your perfume.", 'smirk', [
+                  reply('Oh. Good point.', () => menu(), 'happy')
+                ]), 'thinking')] : []),
               reply('I can barely afford to buy milk for drinking.', say('Money, man. Like, what does it even mean, you dig?', 'thinking', [
                 reply('Can I have some then?', finish("Whoa, man. Let's not make this about money.", 'skeptical'))
               ]))
