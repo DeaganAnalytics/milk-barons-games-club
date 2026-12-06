@@ -1,3 +1,5 @@
+import {createCharacterKnowledge} from './character-knowledge.mjs';
+import {characterAttributes} from './attributes.mjs';
 import {membershipQuestion, waiterMembershipDialogue} from './waiter-membership-dialogue.mjs';
 import {linBrieReferral} from './lin-brie-referral.mjs';
 import {eliasTipIntervention, linColdPostBan, postBanLines, waiterTipLines} from './waiter-tipping-dialogue.mjs';
@@ -102,9 +104,10 @@ export function linKindnessDialogue() {
 export const linWaitressId = 'lin-waitress';
 
 export function createWaiterConversation(getCoins, askedAboutCowGuards = () => false,
-  hasSeducedExecutive = () => false, poolState = () => ({})) {
+  hasSeducedExecutive = () => false, poolState = () => ({}), attributes = () => characterAttributes, knowledge = createCharacterKnowledge(attributes)) {
   let greetingIndex = 0;
   let membershipAsked = false;
+  let lactoseAsked = false;
   const tipped = new Set();
   const discussedBan = new Set();
   let tipBanComplete = false;
@@ -147,7 +150,7 @@ export function createWaiterConversation(getCoins, askedAboutCowGuards = () => f
     const index = greetingIndex++ % greetings.length;
     const greeting = greetings[index];
     const canAskName = waiterNameLines[id] && !askedName.has(id)
-      && (id !== 'handlebar-waiter' || askedAboutCowGuards())
+      && (id !== 'handlebar-waiter' || attributes().keenSenses === 'Low' || askedAboutCowGuards())
       && (id !== 'martini-waiter' || askedAboutUnusualName)
       && (id !== 'female-waiter' || askedAboutOtherServerName)
       && (!isLin || (relationship === 'normal' && !hasSeducedExecutive()) || alternativeLinName);
@@ -195,8 +198,17 @@ export function createWaiterConversation(getCoins, askedAboutCowGuards = () => f
       if (currentMenu) return currentMenu;
       const linCold = isLin && relationship === 'alienated';
       const personal = [];
-      if (nameAvailable) personal.push(exchange(isLin && linCold ? linColdNameLines : waiterNameLines[id],
-        nameEnding, isLin ? 'worried' : 'thinking'));
+      const nameLines = id === 'handlebar-waiter' && attributes().keenSenses === 'Low' ? [
+        {label: 'Your name is Bull?', playerMood: 'thinking'}, {text: 'Correct, sir.', mood: 'attentive'},
+        {label: 'Nice to meet you, Bull.', playerMood: 'happy'}, {text: 'Likewise, sir.', mood: 'pleased'}
+      ] : isLin && linCold ? linColdNameLines : waiterNameLines[id];
+      if (nameAvailable) {
+        const names = {'male-waiter':'Feta, sir.','handlebar-waiter':'Bull, sir.','martini-waiter':'Sterling, sir.',
+          'blonde-waitress':'Brie!','female-waiter':'Genevieve, sir.','lin-waitress':linCold ? 'Lin.' : 'Lin, sir.'};
+        const rest = id === 'handlebar-waiter' && attributes().keenSenses === 'Low' ? nameLines.slice(2) : nameLines;
+        const continuation = exchange(rest, nameEnding, isLin ? 'worried' : 'thinking');
+        personal.push({...reply("What's your name?", {...say(names[id], [continuation]), learnsName:id}), playerMood:'thinking'});
+      }
       if (canAskGenevieveSingle && !genevieveSingleUsed) personal.push({
         label: 'So... are you single?', playerMood: 'thinking', musicCue: 'flirt', next: () => {
           genevieveSingleUsed = true;
@@ -244,6 +256,37 @@ export function createWaiterConversation(getCoins, askedAboutCowGuards = () => f
           currentMenu = undefined;
           return topic.next;
         }});
+      }
+      if (!lactoseAsked && attributes().lactoseTolerance === 'Low') {
+        const finish = [back];
+        const response = (text, mood, replies = finish) => ({...say(text, replies, undefined, mood), exactNpcPortrait: true});
+        const pip = (label, playerMood, next) => ({label, playerMood, next});
+        const alternatives = {
+          'male-waiter': () => response("I'm afraid not, sir. The bartender has a rather more extensive selection than my tray.", 'apologetic'),
+          'handlebar-waiter': () => response('Lactose intolerant?! In the Milk Kingdom?!', 'attentive', [
+            pip('Unfortunately.', 'worried', response('I admire your perseverance, sir. I suggest you visit the Creamery.', 'apologetic'))
+          ]),
+          'martini-waiter': () => response('The Creamery caters to such dietary requirements, sir. At a considerable premium, naturally.', 'attentive', [
+            pip('Naturally.', 'exasperated', menu)
+          ]),
+          'blonde-waitress': () => response("Aww! Does that mean you can't eat cheese either?", 'apologetic', [
+            pip('Generally, no.', 'worried', response("Oh, you poor thing! Try asking the bartender. I'm sure he'll have something for you!", 'apologetic'))
+          ]),
+          'female-waiter': () => response("Oh, I'm sorry, sir. We only carry ordinary milk, but the Creamery should have something suitable.", 'apologetic'),
+          'lin-waitress': () => linCold ? response('Try the Creamery, sir.', 'attentive')
+            : response("Oh, I'm sorry! I wouldn't want you drinking something that makes you ill.", 'apologetic', [
+              reply('Continue', response('Have you tried asking the bartender?', 'attentive'))
+            ])
+        };
+        if (alternatives[id]) personal.push({
+          label: "I'm lactose intolerant. Do you have any alternatives to ordinary milk?", playerMood: 'thinking',
+          next: () => {
+            if (lactoseAsked) return null;
+            lactoseAsked = true;
+            currentMenu = undefined;
+            return alternatives[id]();
+          }
+        });
       }
       const membership = !membershipAsked && waiterMembershipDialogue(id, menu);
       if (membership) personal.push({

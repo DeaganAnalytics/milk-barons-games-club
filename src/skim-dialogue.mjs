@@ -1,3 +1,5 @@
+import {createCharacterKnowledge} from './character-knowledge.mjs';
+import {recognitionIntroduction} from './recognition-dialogue.mjs';
 export const skimId = 'edmund-vale';
 
 const unknownGreetings = [
@@ -37,7 +39,7 @@ const say = (text, replies = [], extras = {}) => ({
 });
 const more = next => [reply('Continue', next)];
 const exchange = (lines, ending = []) => lines.reduceRight((replies, [label, text, extras]) =>
-  [reply(label, say(text, replies, extras))], ending)[0];
+  [{...reply(label, say(text, replies, extras)), ...(extras?.playerMood ? {playerMood:extras.playerMood} : {})}], ending)[0];
 
 const distressed = {mood: 'distressed'};
 const lookingAround = {mood: 'conspiratorial', direction: 'Skim looks around.'};
@@ -82,8 +84,9 @@ const returnTopics = [
   ]]
 ];
 
-export function createSkimConversation(hasSpokenToMilo = () => false, standing = () => ({})) {
+export function createSkimConversation(hasSpokenToMilo = () => false, standing = () => ({}), knowledge = createCharacterKnowledge()) {
   let met = false;
+  let restricted = false;
   let confirmed = false;
   let unknownIndex = 0;
   let confirmedIndex = 0;
@@ -99,10 +102,12 @@ export function createSkimConversation(hasSpokenToMilo = () => false, standing =
   function menu(text, returning = false, mood = 'attentive') {
     const back = more(() => menu(text, returning));
     const followups = returning ? returnTopics
-      .filter(([id]) => !usedTopics.has(id) && (id !== 'party' || usedTopics.has('election'))
+      .filter(([id]) => (!restricted || ['janitor', 'salary'].includes(id)) && !usedTopics.has(id) && (id !== 'party' || usedTopics.has('election'))
         && (id !== 'milo' || hasSpokenToMilo()))
       .map(([id, lines]) => {
-        const option = exchange(lines, back);
+        const topicLines = restricted && id === 'janitor' ? [...lines.slice(0,-1),
+          ['Right.', "It's a mop, kid. Of course I'm good at it.", {mood:'exasperated'}]] : lines;
+        const option = exchange(topicLines, back);
         return {...option, next: () => {
           usedTopics.add(id);
           return option.next;
@@ -132,7 +137,7 @@ export function createSkimConversation(hasSpokenToMilo = () => false, standing =
       ];
       const topic = exchange([
         ["Why do you keep calling me 'my lord'?", 'Employees are required to address patrons with the utmost respect.'],
-        ["But I'm not a lord.", "Yes, and I'm not a ploughing janitor. Yet here we are.", {mood: 'exasperated'}]
+        ["But I'm not a lord.", restricted ? "A minor inconvenience that management has chosen to overlook." : "Yes, and I'm not a ploughing janitor. Yet here we are.", {mood: 'exasperated'}]
       ], responses);
       followups.push(oneTime('myLord', topic.label, topic.next));
     }
@@ -150,8 +155,8 @@ export function createSkimConversation(hasSpokenToMilo = () => false, standing =
       exchange([
         ['So your job is to clean up after the Baron?', 'Correct.'],
         ['That must be humiliating.', 'Not at all! It is an extraordinary privilege to serve such a magnificent individual.'],
-        ['Really?', 'The fat swine spills more milk than my entire electorate used to receive.', {...lookingAround, direction: 'Skim looks around and whispers.'}],
-        ['What?!', "I SAID HE'S A MAGNIFICENT INDIVIDUAL!", {mood: 'exasperated'}]
+        ['Really?', restricted ? 'The fat swine spills more milk than most families drink in a week.' : 'The fat swine spills more milk than my entire electorate used to receive.', {...lookingAround, mood: restricted ? 'conspiratorial' : lookingAround.mood, direction: 'The janitor looks around and whispers.'}],
+        ['What?!', "I SAID HE'S A MAGNIFICENT INDIVIDUAL!", {mood: 'exasperated', ...(restricted ? {playerMood:'alarmed'} : {})}]
       ], back),
       exchange([
         ["Do you think you'll ever return to politics?", 'Politics? Me? Good meadows, no!', distressed],
@@ -173,7 +178,10 @@ export function createSkimConversation(hasSpokenToMilo = () => false, standing =
         ['And the mooing?', 'Regional accents.'],
         ["You don't actually believe that, do you?", 'I believe in continued employment.']
       ], back),
-      exchange([
+      exchange(restricted ? [
+        ['Could you spare a few coins?', "Kid, I'm a janitor.", {mood:'exasperated'}],
+        ["But you've got a job.", 'I can afford to be a janitor, kid. Not much else.', {mood:'wistful', playerMood:'thinking'}]
+      ] : [
         ['Could you spare a few coins?', "Kid, I'm a janitor."],
         ['But you used to be a politician!', 'An opposition politician.'],
         ["What's the difference?", 'About twelve million florins and a holiday residence.']
@@ -183,7 +191,8 @@ export function createSkimConversation(hasSpokenToMilo = () => false, standing =
         ["I'll leave you to it.", 'Thank the Cow.'],
         ['Continue', 'Ahem. Thank you, my lord.']
       ])
-    ].filter(option => !singleTopics.has(option.label) || !usedTopics.has(option.label))
+    ].filter(option => !restricted || !["Do you think you'll ever return to politics?", 'Do you still believe in democracy?'].includes(option.label))
+      .filter(option => !singleTopics.has(option.label) || !usedTopics.has(option.label))
       .map(option => {
         if (option.label === "I'll leave you to it.") return {...option, conversationExit: true};
         if (!singleTopics.has(option.label)) return option;
@@ -203,12 +212,12 @@ export function createSkimConversation(hasSpokenToMilo = () => false, standing =
         ["It won't happen again.", 'I appreciate that, kid.', {enterAction: 'skimSpillApology'}]
       ], back),
       exchange([
-        ["Hahahaha! You should've seen how fast you ran!", 'Yes, hilarious. The former opposition leader running around with a ploughing mop.', {mood: 'exasperated'}],
-        ['Hahahaha!', "I'm beginning to understand why your parents' generation had such concerns about the future.", {mood: 'exasperated', enterAction: 'skimSpillLaughter'}]
+        ["Hahahaha! You should've seen how fast you ran!", restricted ? 'Yes, kid. Unemployment is particularly amusing.' : 'Yes, hilarious. The former opposition leader running around with a ploughing mop.', {mood: 'exasperated'}],
+        ['Hahahaha!', restricted ? "Oh, for milk's sake." : "I'm beginning to understand why your parents' generation had such concerns about the future.", {mood: 'exasperated', enterAction: 'skimSpillLaughter'}]
       ], back),
       ...(karma < 0 ? [exchange([
-        ["Perhaps if you were a better janitor, you wouldn't have to worry about being fired.", 'I used to represent hundreds of thousands of people.', {mood: 'distressed'}],
-        ['And now you represent a bucket and mop.', "You'd make an excellent member of the Baron's cabinet.", {mood: 'exasperated', enterAction: 'skimSpillInsult'}]
+        ["Perhaps if you were a better janitor, you wouldn't have to worry about being fired.", restricted ? 'Have you ever worked a day in your life?' : 'I used to represent hundreds of thousands of people.', {mood: restricted ? 'exasperated' : 'distressed'}],
+        [restricted ? 'How hard can it be to use a mop?' : 'And now you represent a bucket and mop.', restricted ? "I'd happily let you find out." : "You'd make an excellent member of the Baron's cabinet.", {mood: 'exasperated', enterAction: 'skimSpillInsult'}]
       ], back)] : []),
       exchange([
         ['Sounds like a you problem.', 'Spoken like a true government minister.', {mood: 'exasperated'}],
@@ -224,6 +233,14 @@ export function createSkimConversation(hasSpokenToMilo = () => false, standing =
 
   return function open(followUpOnSpill = false) {
     if (followUpOnSpill) return spillFollowup();
+    if (restricted) {
+      const {text,mood}=greetingDetails(unknownGreetings[unknownIndex++ % unknownGreetings.length]);
+      return menu(text,true,mood);
+    }
+    if (!met && knowledge.recognitionMask()) {
+      met = true; restricted = true;
+      return recognitionIntroduction('skim', knowledge.recognitionMask(), () => menu('Just a humble janitor, my lord.',true));
+    }
     if (confirmed) {
       const {text, mood} = greetingDetails(confirmedGreetings[confirmedIndex++ % confirmedGreetings.length]);
       return menu(text, true, mood);
@@ -234,12 +251,13 @@ export function createSkimConversation(hasSpokenToMilo = () => false, standing =
       ['Continue', 'I mean, get dem it... Ahem. Get to it. Must get to it.', distressed],
       ['I can call over the Baron.', 'NO!', {mood: 'exasperated', direction: 'Whispers.'}],
       ['What?', 'No need to disturb such a magnificent gentleman.', {...distressed, mood: 'conspiratorial'}],
-      ['So you are Edmund Skim?', 'Yes! Now keep your ploughing voice down!', {...whisper, mood: 'conspiratorial'}],
+      ['So you are Edmund Skim?', 'Yes! Now keep your ploughing voice down!', {...whisper, mood: 'conspiratorial', learns:'skimRecognised'}],
       ['What happened to you?', 'A career change.', {mood: 'wistful'}],
       ['From opposition leader to janitor?', 'An involuntary career change.', {mood: 'wistful'}],
       ['But you nearly won the election!', 'Yes. That was apparently the problem.', {mood: 'wistful'}]
     ], more(() => {
       confirmed = true;
+      knowledge.skimRecognised = true;
       return menu('Keep your voice down, kid.');
     }));
     const retry = reply('Actually, I do recognise you.', () => denial);

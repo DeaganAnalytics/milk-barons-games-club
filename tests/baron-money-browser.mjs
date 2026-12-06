@@ -21,7 +21,7 @@ try {
       }
       dialogue.open({id:'baron',title:'Milk Baron'});
       const request=eloquence==='Low'?"Um... you're really rich, aren't you? Could I maybe have some of your money?":eloquence==='Avg'?'Can I have some money?':
-        'Surely a man of your extraordinary wealth can spare a little change for an '+(communist?'impoverished student':'aspiring capitalist')+'?';
+        "I'd ask for a few tokens, but I fear such a trivial sum would be beneath your consideration.";
       const oldRandom=Math.random;
       try {
         Math.random=()=>gift?0:.99;
@@ -31,9 +31,16 @@ try {
       }finally {Math.random=oldRandom;}
       const text=document.getElementById('conversation-line').textContent;
       const pipMood=document.getElementById('conversation-player').dataset.expression;
+      let secondText, firstMood;
+      if (eloquence==='High'&&!gift) {
+        firstMood=document.getElementById('conversation-npc').dataset.expression;
+        if (!document.getElementById('conversation-close').hidden) throw Error('High failure must show both lines');
+        document.querySelector('#conversation-advance button').click();
+        secondText=document.getElementById('conversation-line').textContent;
+      }
       document.getElementById('conversation-close').click();
       dialogue.open({id:'baron',title:'Milk Baron'});
-      results.push({eloquence,communist,gift,text,pipMood,actions:[...actions],requestReturns:labels().includes(request)});
+      results.push({eloquence,communist,gift,text,pipMood,secondText,firstMood,actions:[...actions],requestReturns:labels().includes(request)});
       dialogue.dismiss();
     }
     characterAttributes.eloquence='Avg';
@@ -43,6 +50,12 @@ try {
     assert.equal(r.requestReturns,false);
     assert.equal(r.actions.filter(action=>action=== (r.gift?'baronMoneyGift':'baronMoneyPenalty')).length,1);
     assert.equal(r.pipMood.split(':')[0],r.eloquence==='Low'?'worried':r.eloquence==='High'?'happy':'attentive');
+    if (r.eloquence==='High'&&!r.gift) {
+      assert.equal(r.text,'Quite right, my boy! Such trivial sums are beneath my consideration.');
+      assert.equal(r.firstMood,'laughing');
+      assert.equal(r.secondText,'ELIAS! FINE HIM ₥25!');
+      continue;
+    }
     assert.equal(r.text,r.gift?'Of course, my boy! What is money to a man of my extraordinary wealth?!':`I SMELL A ${r.communist?'CURDIST':'COMMUNIST'}! Perhaps a small financial penalty will teach you the virtues of capitalism!`);
   }
   console.log('Baron money browser: all Eloquence/Curdist wording variants, gift/fine actions, Pip portraits and one-time request passed.');

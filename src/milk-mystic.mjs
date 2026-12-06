@@ -1,3 +1,4 @@
+import {characterAttributes} from './attributes.mjs';
 import {createMysticMoneyTopic} from './mystic-money-dialogue.mjs';
 import {TURN} from './directions.mjs';
 import {EAST_EDGE, HALL_CENTER, isNpcBlocked, NORTH_EDGE, routeAroundBaron, shouldPauseNpc, SOUTH_TRIM_Y, WEST_EDGE } from './room.mjs';
@@ -232,7 +233,7 @@ export function createMilkMysticConversation(getDiscoveries = () => ({}), hints 
 
   function menu(line = greeting) {
     const discoveries = getDiscoveries();
-    const replies = topics.filter(topic => !used.has(topic) && (!topic.requires || discoveries[topic.requires]))
+    const replies = topics.filter(topic => (topic.label !== 'Are the guards cows?' || characterAttributes.keenSenses !== 'Low') && !used.has(topic) && (!topic.requires || discoveries[topic.requires]))
       .map(topic => ({...topic, next: () => {
         used.add(topic);
         return topic.next;

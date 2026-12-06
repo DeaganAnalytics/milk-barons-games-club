@@ -1,3 +1,4 @@
+import {characterAttributes} from './attributes.mjs';
 export const professorMoods = ['self-assured-smirk', 'skeptical', 'thinking', 'condescending', 'deadpan'];
 const [smirk, skeptical, thinking, condescending, deadpan] = professorMoods;
 
@@ -92,11 +93,14 @@ const moneyLecture = exchange([
 moneyLecture.once = 'chargeProfessorFee';
 
 const oneTimeTopics = [
-  exchange([
+  {label: 'What are you doing here?', playerMood: 'thinking', next: () => exchange([
     ['What are you doing here?', 'Drinking milk, of course. Keeps the bones strong, the skin youthful and the intellect sharp.', smirk],
     ['From a fountain?', 'Naturally. Where do you drink your milk from?', skeptical, 'alarmed'],
-    ["My family can't afford milk.", "Yes, yes. I'm sure poverty has its inconveniences.", condescending, 'sorry']
-  ], [fountainHygiene, requestMilk]),
+    ...(characterAttributes.lactoseTolerance === 'Low' ? [
+      ["I don't. I'm lactose intolerant.", "Well, that certainly explains why you're a peasant. A considerable nutritional disadvantage from birth!", condescending, 'attentive'],
+      ["I wasn't aware poverty was a symptom.", "I've published extensively on the subject.", smirk, 'thinking']
+    ] : [["My family can't afford milk.", "Yes, yes. I'm sure poverty has its inconveniences.", condescending, 'sorry']])
+  ], [fountainHygiene, requestMilk]).next},
   exchange([
     ['What do you think of the Baron?', "Why, he's the greatest man who ever lived!", smirk]
   ], [baronPhysique, baronBehaviour]),

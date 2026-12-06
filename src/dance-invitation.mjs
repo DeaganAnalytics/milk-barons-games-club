@@ -1,3 +1,5 @@
+import {characterAttributes} from './attributes.mjs';
+
 // Local grid routes let invited dancers cross the dance floor while respecting obstacles.
 export function createInvitationDance(player, dancers, group, blocked) {
   const members = dancers.filter(d => d.id === 'coral' || group && d.id === 'jade');
@@ -24,14 +26,15 @@ export function createInvitationDance(player, dancers, group, blocked) {
     if (goals.some((goal, i) => blocked(goal.x, goal.y, actors[i]))) continue;
     const routes = actors.map((actor, i) => route(actor, goals[i]));
     if (routes.some(path => !path)) continue;
-    return {actors, saved, routes, phase: 'position', time: 0, route};
+    return {actors, saved, routes, group, phase: 'position', time: 0, route};
   }
   return null;
 }
-export function advanceInvitationDance(scene, dt) {
+export function advanceInvitationDance(scene, dt, onDanceComplete) {
   if (scene.phase === 'dance') {
     scene.time += dt;
     if (scene.time < 5) return false;
+    onDanceComplete?.(invitationDanceReaction(scene.group));
     scene.actors[0].dancedThisVisit = true;
     scene.actors[0].dancedWithGirls = true;
     scene.routes = scene.saved.map(saved => scene.route(saved.actor, saved));
@@ -57,4 +60,22 @@ export function advanceInvitationDance(scene, dt) {
   }
   scene.saved.forEach(({actor, x, y, tempo, phase}) => Object.assign(actor, {x, y, tempo, phase, danceIdle: 0, walking: false}));
   return true;
+}
+
+export function invitationDanceReaction(group, attributes = characterAttributes) {
+  const {dexterity, eloquence} = attributes;
+  if (!group) {
+    const text = dexterity === 'Low'
+      ? eloquence === 'High' ? 'HAHAHAHA! I THOUGHT I WAS SUPPOSED TO KEEP UP WITH YOU?!' : 'HAHAHAHA! MY POOR TOES!'
+      : dexterity === 'Avg' ? 'WOOOOO! That was fun!'
+      : {Low: "WOW! You're much better at dancing than talking!", Avg: 'OH MY MILK! YOU CAN DANCE!', High: "OKAY, CUTIE! YOU WEREN'T KIDDING!"}[eloquence];
+    return {speaker: 'coral', text};
+  }
+  if (dexterity === 'High' && eloquence === 'High') return {speaker: 'coral', text: 'JADE! CAN WE KEEP HIM?!'};
+  const text = dexterity === 'Low'
+    ? eloquence === 'High' ? "You're definitely better at flirting than dancing." : "I think you've stepped on every single one of my toes."
+    : dexterity === 'Avg'
+      ? eloquence === 'High' ? 'We should do that again sometime!' : 'That was fun!'
+      : "You're actually a really good dancer!";
+  return {speaker: 'jade', text};
 }

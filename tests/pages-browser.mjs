@@ -326,9 +326,9 @@ try {
   })()`);
   assert.deepEqual(brieLines, {
     locked: true, unlocked: true, exclusive: true, exitLast: true,
-    brieReply: ['Waitress Brie', 'Oh, I love him!', 'blonde-waitress', 'lovestruck'], consumed: true,
-    referralLine: ['Waitress Brie', "Have you spoken to Lin? She's single, you know!"],
-    linReply: ['Waitress Lin', 'Yes, sir. Can I help you?']
+    brieReply: ['Waitress', 'Oh, I love him!', 'blonde-waitress', 'lovestruck'], consumed: true,
+    referralLine: ['Waitress', "Have you spoken to Lin? She's single, you know!"],
+    linReply: ['Lin', 'Yes, sir. Can I help you?']
   });
 
   const waitForPortrait = `async element => {
@@ -421,9 +421,9 @@ try {
   assert.deepEqual(attribution, {
     other: ['Pipe', "Pip?! That's the stupidest name I've ever heard.", 'npc', 'Pip', 'Pipe', 'pipe'],
     guest: ['Elias', 'He vants a tip.', 'npc', 'Pip', 'Elias', 'elias'],
-    membershipOpening: ['Waiter Sterling', 'Only those without a membership, sir.'],
-    membershipReply: ['Waiter Sterling', 'Our more affluent patrons prefer not to concern themselves with such trivial transactions.'],
-    membershipPrice: ['Waiter Sterling', 'Ten thousand coins, sir.'],
+    membershipOpening: ['Waiter', 'Only those without a membership, sir.'],
+    membershipReply: ['Waiter', 'Our more affluent patrons prefer not to concern themselves with such trivial transactions.'],
+    membershipPrice: ['Waiter', 'Ten thousand coins, sir.'],
     firstPipOptions: [['Why?'], 0],
     secondPipOptions: [['How much does membership cost?'], 0],
     avoidsRepeat: true, eliasRotates: true, rotatesSameExpression: true

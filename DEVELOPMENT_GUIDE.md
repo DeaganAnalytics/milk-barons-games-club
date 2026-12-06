@@ -33,6 +33,8 @@ Author new Pip dialogue as response choices rather than `speaker: 'Pip'` beats.
 
 Browser-test affected conversations when changing dialogue controls, attribution or scripted effects.
 
+Pip recognises guards as cows only at Avg or High Keen Senses. Gate new cow-recognition questions, challenges and follow-ups accordingly, preserving any existing discovery and conversation conditions. At Low Keen Senses, Pip may notice something unusual but cannot identify the guards as cows. Other characters' bovine jokes, mooing and accidental admissions remain available. Low Keen Senses observations must not increment cow-questioning counters or associated fines. Check complete branches, including scripted events and contextual follow-ups, rather than only menu labels.
+
 ## Portraits
 
 Find registered character and mood identifiers in `src/dialogue.mjs` and the relevant dialogue module.

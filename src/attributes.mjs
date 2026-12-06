@@ -30,6 +30,21 @@ export function createAttributeAllocation(initial = characterAttributes) {
       values[id] = ATTRIBUTE_LEVELS[level];
       return true;
     },
+    randomize(random = Math.random) {
+      const allocations = [];
+      for (let code = 0; code < 3 ** ATTRIBUTE_DEFINITIONS.length; code++) {
+        let digits = code, total = 0;
+        const candidate = {};
+        for (const [id] of ATTRIBUTE_DEFINITIONS) {
+          const level = digits % 3;
+          digits = Math.floor(digits / 3);
+          total += level - 1;
+          candidate[id] = ATTRIBUTE_LEVELS[level];
+        }
+        if (total === 1) allocations.push(candidate);
+      }
+      values = allocations[Math.floor(random() * allocations.length)];
+    },
     reset() { for (const [id] of ATTRIBUTE_DEFINITIONS) values[id] = 'Avg'; },
     confirm() { Object.assign(characterAttributes, values); return {...values}; }
   };

@@ -43,6 +43,7 @@ function showAttributes() {
   renderAttributes();
   if (sharedAudio) parent.postMessage({type:'milk-barons-ready'}, location.origin);
 }
+document.getElementById('randomize-attributes').addEventListener('click', () => { allocation.randomize(); renderAttributes(); });
 document.getElementById('reset-attributes').addEventListener('click', () => { allocation.reset(); renderAttributes(); });
 confirm.addEventListener('click', () => { allocation.confirm(); newGame(); });
 // Keep the HUD image decoded while the title is visible, before hidden CSS needs it.
@@ -91,6 +92,7 @@ async function newGame({restart = false} = {}) {
     start.disabled = false;
     confirm.disabled = false;
     document.getElementById('reset-attributes').disabled = false;
+    document.getElementById('randomize-attributes').disabled = false;
     renderAttributes();
     creationStatus.textContent = 'The club could not load. Please try again.';
     status.textContent = 'The club could not load. Please try again.';

@@ -45,3 +45,20 @@ test('respec can restore an allocation but invalid or overspent values use avera
   assert.deepEqual(createAttributeAllocation(null).values, average);
   assert.deepEqual(createAttributeAllocation({...average, unknown: 'High'}).values, average);
 });
+
+
+test('random allocation covers all valid fully spent builds without changing confirmed attributes', () => {
+  const allocation = createAttributeAllocation(average);
+  const before = {...characterAttributes};
+  const results = new Set();
+  for (let i=0;i<126;i++) {
+    allocation.randomize(() => (i+.5)/126);
+    assert.equal(allocation.remaining,0);
+    assert.equal(Object.keys(allocation.values).length,6);
+    assert.ok(Object.values(allocation.values).every(value => ['Low','Avg','High'].includes(value)));
+    results.add(JSON.stringify(allocation.values));
+  }
+  assert.equal(results.size,126);
+  assert.deepEqual(characterAttributes,before);
+  allocation.reset();assert.deepEqual(allocation.values,average);assert.equal(allocation.remaining,1);
+});

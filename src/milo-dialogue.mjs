@@ -1,3 +1,5 @@
+import {createCharacterKnowledge} from './character-knowledge.mjs';
+import {recognitionIntroduction} from './recognition-dialogue.mjs';
 const reply = (label, next) => ({label, next, playerMood: 'thinking'});
 const say = (text, mood, replies, details) => ({text, mood, replies, ...details});
 const more = next => [reply('Continue', next)];
@@ -10,17 +12,18 @@ const introduction = [
   ["You're the reason I became an activist.", 'I apologise.']
 ];
 
-export function miloIntroduction(text) {
+export function miloIntroduction(text, knowledge = createCharacterKnowledge(), end) {
+  if (knowledge.recognitionMask()) return recognitionIntroduction('milo',knowledge.recognitionMask(),end);
   const outcomes = [
     reply("Apologise? Why? You're my hero!", say("And now I'm nobody.", 'sad')),
     reply("You goddamn better. Look at this mess I'm in.", say('I am truly sorry.', 'sad'))
   ];
   const replies = introduction.reduceRight((next, [label, line]) =>
-    [reply(label, say(line, 'worried', next, {mustContinue: true}))], outcomes);
+    [reply(label, say(line, 'worried', next, {mustContinue: true, ...(line === 'Okay, okay. Keep your voice down.' ? {learns:['miloName','miloCampaign']} : {})}))], outcomes);
   return say(text, 'worried', replies, {mustContinue: true});
 }
 
-export function miloMenu(text, hasBeenSlapped, injuryReply, wasInjured, hasSeenGuard) {
+export function miloMenu(text, hasBeenSlapped, injuryReply, wasInjured, hasSeenGuard, knowledge = createCharacterKnowledge()) {
   const angry = wasInjured ? 'angry' : 'worried';
   const topic = 'miloCampaignBanner';
   const menu = say(text, 'worried', []);
@@ -53,6 +56,8 @@ export function miloMenu(text, hasBeenSlapped, injuryReply, wasInjured, hasSeenG
     ]
   )));
 
+  wentTooFar.replies[0].next.learns = ['miloCampaign','miloMistreatment'];
+
   const remembered = say("Where's my milk indeed.", 'defiant', more(say('The answer is right here. With the Baron.', angry, [
     terminal('You should start campaigning again!', say("Look at what I'm wearing.", 'worried', [
       reply("You've already got a banner!", say('...', 'worried', more(finish("You're going to get us both killed.", 'worried'))))
@@ -71,6 +76,21 @@ export function miloMenu(text, hasBeenSlapped, injuryReply, wasInjured, hasSeenG
       reply('I remember that! "Where\'s my milk?!"', remembered)
     ])), once: topic}
   );
+
+  if (knowledge.recognitionMask()) {
+    const options = [
+      reply('Did it work?', say("Look at what I'm wearing.", 'sad', more(wentTooFar.replies[0].next))),
+      reply("So where's your milk?", remembered)
+    ];
+    const campaign = say("These aren't rags. They're the remains of my campaign banner.", 'sad', [
+      reply('Campaign banner?', say('"Where\'s my milk?" Ring any bells?', 'worried', [
+        reply('No. What does it mean?', say('My slogan. My fame. My downfall.', 'sad', [
+          reply('What were you campaigning for?', say("Milk for those who couldn't afford it.", 'sad', options, {learns:'miloCampaign'}))
+        ]))
+      ]))
+    ]);
+    menu.replies.find(option => option.once === topic).next = campaign;
+  }
 
   if (hasSeenGuard) {
     const cowTopic = 'miloCowGuards';

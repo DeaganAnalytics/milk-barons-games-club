@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createWaiterConversation, linWaitressId} from '../src/waiter-dialogue.mjs';
 
-const name = "Lin. That's a really pretty name.";
+const name = "What's your name?";
 const flirt = 'So... is the milk fresh?';
 const shared = 'Um... Brie suggested I come and talk to you.';
 const visit = (waiters, hasMilk = true) => waiters(!hasMilk, linWaitressId);

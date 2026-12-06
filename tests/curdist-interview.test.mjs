@@ -1,3 +1,4 @@
+import {characterAttributes} from '../src/attributes.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {applyCurdistChoice, classifyCurdistDimension, createCurdistAssessment, curdistAssessmentLines, generateCurdistAssessment} from '../src/curdist-assessment.mjs';
@@ -217,4 +218,28 @@ test('interview effect keys reject duplicate rewards including alternative compe
     assert.equal(interview.applyEffect(effect), true);
     assert.equal(interview.applyEffect(effect), false);
   }
+});
+
+test('milk break offers a consequence-free selectable intolerance response only at Low tolerance', () => {
+  const previous = characterAttributes.lactoseTolerance;
+  try {
+    for (const level of ['Low', 'Avg', 'High']) {
+      characterAttributes.lactoseTolerance = level;
+      const {interview, node} = interviewStart();
+      const milk = walk(interview, node, 'OPEN_B', 'Q1_2', 'Q2_B', 'Q2_B2', 'Q3_C');
+      const option = milk.replies.find(reply => reply.label === "I'm afraid I'm lactose intolerant.");
+      assert.equal(Boolean(option), level === 'Low');
+      if (option) {
+        assert.equal(option.playerMood, 'worried');
+        assert.equal(option.curdistChoice, undefined);
+        const first = option.next;
+        assert.equal(first.mood, 'skeptical');
+        assert.equal(first.text, 'A Curdist AND lactose intolerant?!');
+        const second = choose(interview, first);
+        assert.equal(second.mood, 'notebook');
+        assert.equal(second.enterAction, undefined);
+        assert.ok(choose(interview, second));
+      }
+    }
+  } finally { characterAttributes.lactoseTolerance = previous; }
 });

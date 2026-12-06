@@ -268,21 +268,87 @@ const welcomeSections = [
   {text: 'Consider it a most generous opportunity for professional development, Master Pip.', mood: 'self-assured-smirk', playerMood: 'worried'}
 ];
 
-export const eliasWelcome = welcomeSections.reduceRight((next, {choices, ...line}, section) => ({
-  randomizeWelcomeChoices: Boolean(choices),
-  ...line, replies: choices ? choices.map((lines, index) => {
+function attributeWelcomeChoices(section) {
+  const choices = [];
+  if (section === 1 && characterAttributes.intelligence === 'High') choices.push([
+    ["I take it the Baron isn't particularly interested in my academic achievements?", 'Nyet. Although ve have taken a considerable interest in your extracurricular activities.', 'self-assured-smirk', 'thinking']
+  ]);
+  if (section === 3 && characterAttributes.intelligence === 'High') choices.push([
+    ['May I see an itemised account of the damages?', 'Certainly. However, ze preparation of such a document vould incur an additional administrative fee.', 'reading-figures', 'thinking'],
+    ['Never mind.', 'A prudent financial decision.', 'self-assured-smirk', 'exasperated']
+  ]);
+  if (section === 6) {
+    if (characterAttributes.intelligence === 'High') choices.push([
+      ['So the Baron either doubles his investment or acquires another worker?', 'Excellent! You are beginning to appreciate ze beauty of ze business model.', 'laugh', 'thinking']
+    ]);
+    if (characterAttributes.intelligence === 'Low') choices.push([
+      ['And if I lose half of it, I only have to work half as long at the dairy?', 'Nyet. Although I admire your efforts to negotiate ze terms of your employment.', 'self-assured-smirk', 'happy']
+    ]);
+    if (characterAttributes.lactoseTolerance === 'Low') choices.push([
+      ["But I'm lactose intolerant!", 'You vill be required to milk ze cows, Master Pip. Not drink from zem.', 'current-smile', 'alarmed',
+        next => ({replies: [{label: 'Oh, phew!', playerMood: 'happy', next}]})]
+    ]);
+    if (characterAttributes.might === 'High') choices.push([
+      ["What makes you think I'd go willingly?", 'Oh, ve make no such assumptions, Master Pip.', 'thinking', 'attentive'],
+      ['Continue', 'Zat is vhy our security personnel are armed.', 'devious']
+    ]);
+    if (characterAttributes.might === 'Low') choices.push([
+      ["I'm not particularly suited to manual labour.", 'Ze cows have yet to specify any minimum qualifications.', 'current-smile', 'worried']
+    ]);
+  }
+  return choices;
+}
+
+export const eliasWelcome = welcomeSections.reduceRight((next, {choices, ...line}, section) => {
+  // Resolve after character allocation, rather than when this module is loaded.
+  const baseReplies = choices?.map((lines, index) => {
     const option = exchange(lines, next);
     if (index !== choices.length - 1) return option;
     return section < 2 ? {...option, expressesDisposition: 'communist'}
       : {...option, requiresDisposition: 'communist'};
-  }) : [continueTo(next)]
-}), questions);
+  });
+  return {
+    randomizeWelcomeChoices: Boolean(choices), ...line,
+    get replies() {
+      if (!choices) return [continueTo(next)];
+      const replies = [...baseReplies];
+      if (section === 0 && characterAttributes.eloquence === 'High') {
+        replies[3] = exchange([["I've heard much about this establishment, but the descriptions hardly do it justice.", 'Ah! A young man of discerning taste!', 'laugh', 'happy']], next);
+      }
+      const additions = attributeWelcomeChoices(section).map(lines => exchange(lines, next));
+      if (section === 0) additions.push({...exchange([
+        ["Who's Pip?", 'You are, Master Pip.', 'thinking', 'thinking'],
+        ['Oh. Am I?', 'Da. Fortunately, your outstanding financial obligations are considerably better documented zan your recollections.', 'reading-figures', 'worried']
+      ], next), setsAmnesia: true});
+      replies.splice(replies.length - 1, 0, ...additions);
+      return replies;
+    }
+  };
+}, questions);
+
+const arrivalQuestion = questions.replies.find(reply => reply.label === 'How did I get here?').next;
+const arrivalReplies = arrivalQuestion.replies;
+Object.defineProperty(arrivalQuestion, 'replies', {
+  get() {
+    const replies = characterAttributes.intelligence === 'Low' || characterAttributes.keenSenses === 'Low'
+      ? arrivalReplies.slice(2) : [...arrivalReplies];
+    if (characterAttributes.intelligence === 'Low') replies.push(exchange([
+      ['Did someone hit me over the head?', 'Before or after your university education, Master Pip?', 'self-assured-smirk', 'thinking']
+    ], questions));
+    if (characterAttributes.keenSenses === 'Low') replies.push(exchange([
+      ["It's all a bit of a blur.", 'Excellent. Zat suggests our admissions procedures are functioning as intended.', 'current-smile', 'thinking']
+    ], questions));
+    return replies;
+  }
+});
 
 function exchange(lines, menu) {
   let replies = [continueTo(menu)];
   for (const [label, text, mood, playerMood = 'thinking', extras] of [...lines].reverse()) {
     const details = typeof extras === 'function' ? extras(menu) : extras;
-    replies = [{label, playerMood, next: {text, mood, replies, ...details}}];
+    const node = {text, mood, replies, ...details};
+    if (typeof text === 'function') Object.defineProperty(node, 'text', {get: text});
+    replies = [{label, playerMood, next: node}];
   }
   return replies[0];
 }
@@ -467,7 +533,7 @@ const healthExchange = [
   ['Can I die?', 'Da, of course. Everyone can die.', 'current-smile'],
   ['Continue', 'Ahem... almost everyone.', 'worried'],
   ['What?!', 'Nothing.', 'insulted', 'alarmed'],
-  ['I mean, can I die in here?', 'Da. Zere are many guards. Stickman guards, not cows, zat is. Vith guns.', 'current-smile', 'worried'],
+  ['I mean, can I die in here?', () => characterAttributes.keenSenses === 'Low' ? 'Da. Zere are many guards. Vith guns.' : 'Da. Zere are many guards. Stickman guards, not cows, zat is. Vith guns.', 'current-smile', 'worried'],
   ['Continue', 'Perhaps someone hits you. Perhaps you get poisoned. Zere are many vays to die.', 'thinking'],
   ["How will I know if I'm dying?", 'I am your accountant. Naturally, I shall keep track.', 'self-assured-smirk', 'worried'],
   ['Continue', 'See? I have prepared a little chart vith hearts.', 'current-smile']

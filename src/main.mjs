@@ -1,3 +1,5 @@
+import {milkHealthChange, consumptionHealthNotice} from './milk-health.mjs';
+import {bartenderOrders, purchaseBartenderDrink} from './bartender-dialogue.mjs';
 import {politicianAssaultDamage} from './politician-dialogue.mjs';
 import {characterAttributes} from './attributes.mjs';
 import {mainEntrance} from './main-entrance.mjs';
@@ -177,7 +179,8 @@ let nextSightNoticeAt = 0;
 
 function noteSight(key, visible) {
   if (!visible || !firstSightLines.has(key)) return;
-  sightNotices.push(firstSightLines.get(key));
+  sightNotices.push(key === 'milo' && dialogue.knowledge.recognitionMask()
+    ? 'A man dressed in rags scurries along the wall.' : firstSightLines.get(key));
   firstSightLines.delete(key);
 }
 
@@ -192,8 +195,13 @@ function clubEvent(text, change) {
     coins && `Coins: ${signed(coins)}₥${Math.abs(coins)}.`,
     karmaPoints && (karmaPoints > 0 ? 'Karma gained.' : 'Karma lost.')
   ].filter(Boolean);
-  info.textContent = [text, ...details].join(' ');
+  info.textContent = [typeof text === 'function' ? text() : text, ...details].join(' ');
   nextSightNoticeAt = elapsed + 4;
+}
+
+function consumptionEvent(text, change) {
+  const before = health.hearts;
+  clubEvent(() => `${text} ${consumptionHealthNotice(health.hearts - before)}`, change);
 }
 
 function announceMysticChanges(coins, hearts) {
@@ -228,11 +236,6 @@ const creameryGuardEvents = {
   payGuardApology: ['The guard accepts your apology and takes his fine.', -10, 0]
 };
 
-const bartenderOrders = {
-  whole: ['A glass of whole milk.', -3, 0.5],
-  cocktail: ['The Piña Cow-lada lives up to the warning.', -5, -0.5],
-  ocean: ['That ocean milk goes down like low tide.', -1, -1]
-};
 
 const clothingEvents = {
   all: 'The whole pile is gone. Everyone is still in the pool.',
@@ -415,9 +418,8 @@ const dialogue = createDialogue(baron, {
       if (!server || server.withoutMilk || server.serviceDuty) return;
       emptyStaffGlass(server);
       const tipped = action === 'buyTippedWaiterMilk';
-      const healed = health.hearts < MAX_HEARTS;
-      clubEvent(healed ? 'Pip drinks a glass of milk and regains half a heart.' : 'Pip drinks a glass of milk.', () => {
-        health.change(0.5);
+      consumptionEvent('Pip drinks a glass of milk.', () => {
+        health.change(milkHealthChange('whole'));
         if (tipped) karma.change(0.5);
         if (tipped) payExplicitTip(TIPPED_MILK_PRICE);
         else coinBalance.change(-WAITER_MILK_PRICE);
@@ -475,11 +477,10 @@ const dialogue = createDialogue(baron, {
       });
     }
     if (action === 'bartenderDrink') {
-      const [text, cost, hearts] = bartenderOrders[target.order];
-      clubEvent(text, () => {
+      const [text, cost] = bartenderOrders[target.order];
+      consumptionEvent(text, () => {
         if ((target.order === 'whole' || target.order === 'ocean') && coinBalance.count >= -cost) boughtCreameryMilk = true;
-        coinBalance.change(cost);
-        health.change(hearts, 'The Backroom Creamery has served you your last drink.');
+        purchaseBartenderDrink(target.order, coinBalance, health);
       });
     }
     if (action === 'bartenderTip') clubEvent('The bartender collects his tip.', () => payExplicitTip(2));
@@ -490,7 +491,7 @@ const dialogue = createDialogue(baron, {
       karma.change(-0.5);
       coinBalance.change(10, true);
     }
-    if (action === 'curdistMilk') health.change(0.5);
+    if (action === 'curdistMilk') consumptionEvent('Pip drinks the milk.', () => health.change(milkHealthChange('whole')));
     if (action === 'completeCurdistInterview') coinBalance.finishDeferredWin();
     if (action === 'curdistInterviewDeath') {
       clearInput();
@@ -568,7 +569,7 @@ const dialogue = createDialogue(baron, {
       karma.change(0.5);
       payExplicitTip(5);
     });
-    if (action === 'baronFreeMilk') clubEvent('The Baron gives Pip a glass of milk. One heart restored.', () => health.change(1));
+    if (action === 'baronFreeMilk') consumptionEvent('The Baron gives Pip a glass of milk.', () => health.change(milkHealthChange('complimentary')));
     if (action === 'baronSlap') health.change(-0.5, 'You have displeased the Baron!');
     if (action === 'finishBaronPenalty') {
       returnBaronToRug(baron);
@@ -756,6 +757,7 @@ const {readMovement, clearInput} = bindControls({
     const nearbyGuests = interactionGuests();
     const target = nearbyPracticeGuard(player) ?? nearestInteraction(player, baron, milo, guards, nearbyGuests);
     if (target) {
+      target.title = dialogue.titleFor(target);
       if (target.id === divingBoard.id && !dialogue.hasAskedPoolEntry()) { info.textContent = divingBoardHint; return; }
       if (target.id === pilloryAttendant.id) spokeToPilloryAttendant = true;
       if (target.id === 'milo') seenMilo = true;
@@ -803,9 +805,15 @@ function frame(timestamp) {
       : guestEscort || ropeWarning.scene || diveScene || rangeFall ? 'guard' : brieCurdActions.musicIntervention(),
     dialogue: dialogue.musicState(), gambling: dialogue.musicState()?.cue === 'gambling'});
   if (document.getElementById('audio-settings').open) { requestAnimationFrame(frame); return; }
+  if (player.danceReaction) {
+    player.danceReaction.remaining -= dt;
+    if (player.danceReaction.remaining <= 0) player.danceReaction = null;
+  }
   if (invitationDance) {
     invitationElapsed += dt;
-    const finished = advanceInvitationDance(invitationDance, dt);
+    const finished = advanceInvitationDance(invitationDance, dt, reaction => {
+      player.danceReaction = {...reaction, remaining: 5};
+    });
     player.invitationDance = true;
     render(player, baron, milo, guards, cameraLeft(player.x), cameraTop(player.y), invitationElapsed,
       staff, milkService.scene, partyChatter, guestEscort, ropeWarning, gateGuard, milkPool);
@@ -994,7 +1002,7 @@ function frame(timestamp) {
   if (!serviceWasActive) updateBaronWalk(baron, player, cameraX, elapsed, dt, cameraY, guards);
   const serviceEvent = updateMilkService(milkService, baron, staff, guards, {x: cameraX, y: cameraY}, elapsed, dt, wasTraveling);
   if (serviceEvent === 'milk-served') clubEvent('The Baron’s glass is full. The club can breathe again.');
-  if (serviceEvent === 'glass-cleaned') clubEvent('Skim sweeps up the evidence. The Baron is already thirsty again.');
+  if (serviceEvent === 'glass-cleaned') clubEvent(`${dialogue.knowledge.skimRecognised ? 'Skim' : 'The Janitor'} sweeps up the evidence. The Baron is already thirsty again.`);
   if (!seenGuestRopes && guestRopesInView(guestEnclosure, cameraX, cameraY)) {
     seenGuestRopes = true;
     clubEvent('Velvet ropes go up. The ladies’ milk is now a security matter.');

@@ -1,3 +1,5 @@
+import {characterAttributes} from './attributes.mjs';
+
 const pipe = (text, mood) => ({text, mood, exactNpcPortrait: true});
 const pip = (text, playerMood) => ({text, speaker: 'Pip', playerMood, exactPlayerPortrait: true, mood: 'attentive'});
 const choice = (label, playerMood, next) => ({label, playerMood, next});
@@ -143,7 +145,9 @@ function opening(getState) {
     pipe('Where do you work?', 'unimpressed'), pip('Well...', 'worried'),
     pipe('Don\'t you ploughing "fellow worker" me!', 'angry')
   ]));
-  return options(pipe("The sign says STAFF ONLY! Can't you read, you ploughing idiot?!", 'angry'), replies);
+  return options(pipe("The sign says STAFF ONLY! Can't you read, you ploughing idiot?!", 'angry'), replies.filter(reply =>
+    (reply.label !== 'Ohhh... I thought that was the name of the bar.' || characterAttributes.intelligence === 'Low')
+    && (reply.label !== "Sorry! I didn't notice the sign." || characterAttributes.keenSenses !== 'High')));
 }
 
 function nameTopic() {

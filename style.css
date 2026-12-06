@@ -761,7 +761,8 @@ body.restart-host > :not(#restart-game-frame):not(#restart-loading) { display:no
 .attribute-card { max-width:780px; margin:auto; padding:clamp(16px,3vw,28px); border:2px solid #d9b775; border-radius:18px; background:#20372c; box-shadow:0 10px 40px #0005, inset 0 0 0 5px #20372c, inset 0 0 0 6px #7c6944; }
 .attribute-kicker { text-align:center; color:#d9b775; font:16px Georgia,serif; letter-spacing:.05em; margin:0 0 8px; }
 #attributes-title { text-align:center; font: bold clamp(24px,4.5vw,36px) Georgia,serif; color:#fff0c5; margin:0 0 16px; }
-.attribute-budget { display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid #897344; padding-bottom:12px; }
+.attribute-budget { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid #897344; padding-bottom:12px; }
+.attribute-actions { display:flex; gap:8px; margin-left:auto; }
 .attribute-budget p { margin:0; color:#ded7bd; }
 #attribute-points { color:#f4d58e; font-size:28px; padding-left:10px; }
 .attribute-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 12px; padding:12px 0; border-bottom:1px solid #52654e; }

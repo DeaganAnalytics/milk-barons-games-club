@@ -11,9 +11,7 @@ test('Baron money requests use exact Eloquence and existing Curdist wording with
     assert.equal(average.label,'Can I have some money?');
     assert.equal(average.playerMood,'attentive');
     const high=baronMoneyReply({eloquence:'High',communist});
-    assert.equal(high.label,communist
-      ? 'Surely a man of your extraordinary wealth can spare a little change for an impoverished student?'
-      : 'Surely a man of your extraordinary wealth can spare a little change for an aspiring capitalist?');
+    assert.equal(high.label,"I'd ask for a few tokens, but I fear such a trivial sum would be beneath your consideration.");
     assert.equal(high.playerMood,'happy');
     assert.equal(high.expressesDisposition,undefined);
   }
@@ -31,13 +29,24 @@ test('Baron gift and fine odds follow Eloquence with the existing actions and po
         assert.equal(outcome.mood,'laughing');
         assert.equal(outcome.text,'Of course, my boy! What is money to a man of my extraordinary wealth?!');
       } else {
-        assert.equal(outcome.action,'baronMoneyPenalty');
+        const fine = eloquence === 'High' ? outcome.replies[0].next : outcome;
+        assert.equal(fine.action,'baronMoneyPenalty');
+        if (eloquence === 'High') {
+          assert.equal(outcome.text,'Quite right, my boy! Such trivial sums are beneath my consideration.');
+          assert.equal(outcome.mood,'laughing');
+          assert.equal(outcome.mustContinue,true);
+          assert.equal(outcome.action,undefined);
+          assert.equal(fine.text,'ELIAS! FINE HIM ₥25!');
+          assert.equal(fine.mood,'displeased');
+          continue;
+        }
         assert.equal(outcome.mood,'displeased');
         assert.equal(outcome.text,`I SMELL A ${communist?'CURDIST':'COMMUNIST'}! Perhaps a small financial penalty will teach you the virtues of capitalism!`);
       }
     }
     assert.equal(gifts,percent);
     assert.equal(selected,100);
-    assert.equal(baronMoneyReply({eloquence,random:()=>percent/100}).next().action,'baronMoneyPenalty');
+    const boundary=baronMoneyReply({eloquence,random:()=>percent/100}).next();
+    assert.equal((eloquence==='High'?boundary.replies[0].next:boundary).action,'baronMoneyPenalty');
   }
 });

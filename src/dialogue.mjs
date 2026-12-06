@@ -1,3 +1,4 @@
+import {createCharacterKnowledge} from './character-knowledge.mjs';
 import {characterAttributes} from './attributes.mjs';
 import {mainEntrance, mainEntrancePortrait, createEntranceDialogue} from './main-entrance.mjs';
 import {createArtworkDialogue} from './artwork-dialogue.mjs';
@@ -28,7 +29,7 @@ import {createExecutiveConversation, executiveFraudWarning, executiveId, executi
 import {createPoliticianConversation, politicianId, politicianMoods} from './politician-dialogue.mjs';
 import {slotPlayers} from './slot-machines.mjs';
 import {creameryGuardDialogue} from './creamery-guard-dialogue.mjs';
-import {bartenderExit, bartenderMoods, bartenderOpening} from './bartender-dialogue.mjs';
+import {createBartenderConversation, bartenderMoods} from './bartender-dialogue.mjs';
 import {baronMoneyReply, additionalBaronReplies, baronCowGuardReply, baronDanceDialogue, baronGreetings, baronKarmaDialogue, DJ_ADMISSION_PRICE} from './baron-dialogue.mjs';
 import {isBaronDancing} from './baron.mjs';
 import {elias, eliasConversation, eliasDanceConversation, eliasPostDanceConversation, eliasFollowingConversation, eliasPassThroughAvailable, eliasPassThroughDialogue, eliasPortraits, eliasPokieBan, eliasPokieRefusal, eliasTaxConversation, eliasWelcome, vampireFollowup} from './elias.mjs';
@@ -327,6 +328,7 @@ function portraitArtworkKey(base, character, mood) {
 
 export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, onMusicState, onAction, tallies, placePokieWager, transactMysticMoney, sleepingGambler, baronStanding, baronDiscoveries, hasSeenCowGuard, hasKarmaChanged, hasPlayedMilkBalloon, isCommissionerSplattered, getStolenClothing, canReportMilo, canReportPillory, canReportPool, canReportPoolClothes, takeMiloInjury, hasDjAccess, hasSeenDjDairy, hasSeducedExecutive, hasReceivedLinGift, hasVisitedMilkPool, hasLinLeft, hasHeardJadeCowGuard, canDeliverDjGift, hasTippedAnyone} = {}) {
 
+  const knowledge = createCharacterKnowledge();
   const panel = document.getElementById('conversation');
   panel.tabIndex = -1;
   let keyboardInput = false;
@@ -393,7 +395,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
   const pokieOpening = createPokieConversation(placePokieWager);
   const practiceGuardOpening = createPracticeGuardConversation();
   let skimSpillFollowupPending = false;
-  const skimOpening = createSkimConversation(() => metMilo, () => baronStanding?.() ?? {});
+  const skimOpening = createSkimConversation(() => knowledge.miloCampaign, () => baronStanding?.() ?? {}, knowledge);
   const askedAboutCowGuards = new Set();
   const mysticEliasFollowup = createMysticEliasFollowup();
   const mysticOpening = createMilkMysticConversation(() => ({
@@ -419,9 +421,13 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     clothing: getStolenClothing?.(), visited: hasVisitedMilkPool?.(),
     heardBunnies: heardLifeguardBunnies, heardBeauties: heardLifeguardBeauties,
     karma: baronStanding?.()?.karma ?? 0
-  }));
+  }), () => characterAttributes, knowledge);
+  const bartenderConversation = createBartenderConversation({
+    lactoseTolerance: () => characterAttributes.lactoseTolerance,
+    balance: () => baronStanding?.()?.coins ?? 100
+  });
   const politicianOpening = createPoliticianConversation(() => baronStanding?.()?.karma ?? 0, Math.random, {
-    communist: () => politicalDispositions.communist,
+    knowledge, communist: () => politicalDispositions.communist,
     onPopulistChoice: () => { populism += 1; },
     onThreat: () => onAction?.('blackmailPolitician', activeTarget)
   });
@@ -446,11 +452,11 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     if (!metMilo) {
       metMilo = true;
       const greeting = miloWasInjured ? "Shh! I'm trying to stay out of the Baron's way." : miloGreeting();
-      return miloIntroduction(greeting);
+      return miloIntroduction(greeting, knowledge, () => openMilo());
     }
     const injuryReply = miloInjuryReplyPending ? injuredMiloReply : null;
     miloInjuryReplyPending = false;
-    return miloMenu(miloGreeting(miloWasInjured), slappedByBaron, injuryReply, miloWasInjured, hasSeenCowGuard?.());
+    return miloMenu(miloGreeting(miloWasInjured), slappedByBaron, injuryReply, miloWasInjured, hasSeenCowGuard?.(), knowledge);
   }
 
   const entranceOpening = createEntranceDialogue({balance: () => baronStanding?.().coins ?? 100});
@@ -665,7 +671,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
   function requestClose() {
     if (activeTarget?.id === bartender.id && !activeTarget.boughtDrink && !action) {
       activeTarget.bartenderExitPending = true;
-      show(bartenderExit, bartender.id, 'thinking');
+      show(bartenderConversation.exit, bartender.id, 'thinking');
     } else close();
   }
 
@@ -687,7 +693,28 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
         && !node.advanceTo && !node.fadeTo && !node.autoCloseMs) close();
   }
 
+  function unusualGuardReplies(menu, character, eliasMenu) {
+    const more = next => [{label: 'Continue', next}];
+    const pip = (label, mood, next) => ({label, playerMood: mood, next});
+    const say = (text, mood, replies = more(menu)) => ({text, mood, replies});
+    let topic;
+    if (eliasMenu) topic = pip("There's something odd about the guards, but I can't quite put my finger on it.", 'thinking',
+      say('Oh?', 'thinking', [pip("Perhaps it's the uniforms.", 'thinking',
+        say('Da. Zat must be it, Master Pip.', 'current-smile', more(
+          say('I must say, I find your company most refreshing.', 'self-assured-smirk')
+        )))]));
+    else if (menu.baronConversationMenu) topic = pip('Your guards seem a little unusual.', 'thinking',
+      say('UNUSUAL?! IN WHAT WAY?!', 'flustered', [pip("I don't know. I can't quite work it out.", 'thinking',
+        say('EXCELLENT, MY BOY! EXCELLENT!', 'laughing', [pip("What's excellent?", 'thinking',
+          say('NOTHING! Carry on!', 'pleased'))]))]));
+    else if (menu.rovingGuardMenu) topic = pip("Has anyone ever told you that there's something unusual about your appearance?", 'thinking',
+      say('NEGATIVE, SIR!', 'formal', [pip('Must just be me, then.', 'happy', say('Affirmative, sir. Most reassuring, sir.', 'formal'))]));
+    return topic ? [{...topic, once: 'unusualGuards:' + character, consumeOnSelect: true}] : [];
+  }
+
   function show(node, character, playerMood, withoutMilk, pipSelected = false) {
+    for (const key of node.learns ? [node.learns].flat() : []) knowledge[key] = true;
+    if (node.learnsName) knowledge.staffNames.add(node.learnsName);
     if (node.musicCue !== undefined) musicCue = node.musicCue;
     const musicCharacter = node.character ?? ((node.speaker === 'Pip' || !node.text) ? musicState?.character ?? character : character);
     musicState = {character: musicCharacter, cue: musicCue, scripted: musicScripted || musicCharacter !== activeTarget?.id};
@@ -720,16 +747,11 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     closeButton.classList.toggle('conversation-exit', closeButton.textContent === 'End conversation');
     const pipIsSpeaking = node.speaker === 'Pip';
     line.textContent = node.text;
-    line.hidden = !node.text && !node.direction && !node.thought;
+    line.hidden = !node.text && !node.direction;
     if (node.direction) {
       const direction = document.createElement('em');
       direction.textContent = '(' + node.direction + ') ';
       line.prepend(direction);
-    }
-    if (node.thought) {
-      const thought = document.createElement('em');
-      thought.textContent = node.thought;
-      line.append(document.createElement('br'), thought);
     }
     const reactions = pipReactions[node.mood] ?? ['attentive', 'thinking'];
     const preferred = node.playerMood ?? playerMood ?? reactions[0];
@@ -745,11 +767,12 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     const currentSpeaker = node.character ?? character;
     const directionOnly = Boolean(node.direction && !node.text?.trim());
     const narration = directionOnly || node.speaker === 'Narrator';
-    const npcName = currentSpeaker === milkMysticId ? 'Milk Mystic'
+    const fallbackName = currentSpeaker === milkMysticId ? 'Milk Mystic'
       : (!pipIsSpeaking && !narration && node.speaker) || (currentSpeaker === elias.id ? elias.title
         : currentSpeaker === bartender.id ? bartender.title
         : currentSpeaker === 'guard' ? 'Bull Guard'
         : currentSpeaker === pilloryAttendant.id ? pilloryAttendant.title : activeTarget.title);
+    const npcName = knowledge.title(currentSpeaker, fallbackName);
     title.hidden = directionOnly;
     title.textContent = directionOnly ? '' : pipIsSpeaking ? 'Pip' : narration ? 'Narrator' : npcName;
     speaker.textContent = npcName;
@@ -772,7 +795,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
       : report ? [report, ...options] : options;
     const seenCowGuard = hasSeenCowGuard?.();
     const reaction = hasLinLeft?.() && (node === departureMenu || node.linDepartureMenu)
-      ? linDepartureReaction(activeTarget, node) : null;
+      ? linDepartureReaction(activeTarget, node, knowledge.skimRecognised) : null;
     const visibility = node.mysticVisibilityMenu || node.linDepartureMenu
         || (node === departureMenu && ![pilloryAttendant.id, pilloryCommissioner.id, professor.id, 'lin-waitress'].includes(character))
       ? mysticVisibility.option(character, node, {
@@ -781,7 +804,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     const interview = character === professor.id && node.mysticVisibilityMenu
       ? professorInterview.option({
         curdist: politicalDispositions.communist, seducedExecutive: hasSeducedExecutive?.(),
-        seenDj: hasSeenDjDairy?.() || spokeToDjDairy, spokeToMilo: metMilo
+        seenDj: hasSeenDjDairy?.() || spokeToDjDairy, spokeToMilo: metMilo, knowledge
       }) : null;
     let brieTopic = null;
     if (node === brieMenu && !activeTarget.serviceDuty) {
@@ -799,16 +822,18 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
         usedMysticSingle = true;
         return mysticSingleDialogue();
       }} : null;
-    const extraReplies = [reaction, visibility, interview, brieTopic, mysticSingle].filter(Boolean);
+    const extraReplies = [reaction, visibility, interview, brieTopic, mysticSingle,
+      ...(seenCowGuard && characterAttributes.keenSenses === 'Low' ? unusualGuardReplies(node, character, eliasMenu) : [])].filter(Boolean);
     // Older menus use the standard farewell without explicit exit metadata.
     const isExit = reply => reply.conversationExit || reply.label === "I'll leave you to it."
       || reply.label === "I'll leave you to it, then.";
     const visibleReplies = [...replies, ...extraReplies].filter(reply => !usedReplies.has(reply.once)
-      && (!reply.requiresDisposition || politicalDispositions[reply.requiresDisposition])
+      && (!reply.requiresDisposition || (!knowledge.amnesiac && politicalDispositions[reply.requiresDisposition]))
+      && (!knowledge.amnesiac || reply.expressesDisposition !== 'communist')
       && (!reply.requiresTippedAnyone || hasTippedAnyone?.())
       && (!reply.requiresUsedReplies || reply.requiresUsedReplies.every(key => usedReplies.has(key)))
       && (!reply.requiresUnusedReplies || reply.requiresUnusedReplies.some(key => !usedReplies.has(key)))
-      && (seenCowGuard || !cowGuardQuestions.has(reply.label))
+      && (!cowGuardQuestions.has(reply.label) || (seenCowGuard && characterAttributes.keenSenses !== 'Low'))
       && (!reply.requiresKarmaChange || hasKarmaChanged?.())
       && (askedEliasAboutVampires || reply.label !== 'Do you have any garlic-flavoured milk?'));
     const availableReplies = visibleReplies.filter(reply => !isExit(reply));
@@ -832,9 +857,11 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
       const isContinue = reply.label === 'Continue' && !pipLine;
       const button = document.createElement('button');
       button.type = 'button';
+      button.disabled = reply.canSelect ? !reply.canSelect() : false;
       button.textContent = isContinue ? 'Continue →' : pipLine && reply.label === 'Continue' ? pipLine.text : reply.label;
       if (isExit({...reply, label: button.textContent})) button.classList.add('conversation-exit');
       button.addEventListener('click', () => {
+        if (reply.canSelect && !reply.canSelect()) return;
         if (reply.musicCue !== undefined) musicCue = reply.musicCue;
         if (cowGuardQuestions.has(reply.label)) {
           askedAboutCowGuards.add(activeTarget?.guard ?? (activeTarget?.practiceGuard ? activeTarget.x + ',' + activeTarget.y : character));
@@ -843,7 +870,8 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
           askedEliasAboutVampires = true;
         }
         if (reply.curdistChoice) professorInterview.score(reply.curdistChoice);
-        if (reply.expressesDisposition) politicalDispositions[reply.expressesDisposition] = true;
+        if (reply.setsAmnesia) { knowledge.amnesiac = true; politicalDispositions.communist = false; }
+        if (reply.expressesDisposition && !knowledge.amnesiac) politicalDispositions[reply.expressesDisposition] = true;
         if (reply.consumeOnSelect || reply.once === 'bartenderMoneyRequest') usedReplies.add(reply.once);
         if (reply.remembersClothesQuestion) askedClothesQuestion = true;
         const next = typeof reply.next === 'function' ? reply.next() : reply.next;
@@ -915,14 +943,14 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     if (cowGuardReply) replies.splice(1, 0, cowGuardReply);
     const opening = greetings[greetingIndex++ % greetings.length];
     const menu = () => ({
-      ...opening,
+      ...opening, baronConversationMenu: true,
       replies: [...replies, baronCurdReply(menu), ...additionalBaronReplies({
         used: usedReplies,
         standing: baronStanding,
         discoveries: baronDiscoveries?.() ?? {},
         discussedVampires: vampireStage > 0,
         askedEliasAboutVampires,
-        spokeToMilo: metMilo,
+        spokeToMilo: knowledge.recognitionMask() ? knowledge.miloCampaign && knowledge.miloMistreatment : metMilo,
         spokeToDjDairy,
         seducedExecutive: hasSeducedExecutive?.(),
         returnToMenu: menu
@@ -990,9 +1018,9 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
       : target.id === elias.id && target.tax ? eliasTaxConversation(target.tax)
       : target.id === elias.id && target.danceFee ? eliasPostDanceConversation(target.dancedWithGirls)
       : target.id === elias.id ? (target.welcome ? eliasWelcome : elias.hasFollowedPip ? eliasFollowingConversation : eliasConversation)
-      : target.id === 'baron' && target.baronKarma ? (target.baronKarma === 'reward' ? baronKarmaDialogue.reward(metMilo, completedBaronCowEncounters > 0) : baronKarmaDialogue.fine(spokeToProfessor))
+      : target.id === 'baron' && target.baronKarma ? (target.baronKarma === 'reward' ? baronKarmaDialogue.reward(knowledge.recognitionMask() ? knowledge.miloCampaign : metMilo, completedBaronCowEncounters > 0) : baronKarmaDialogue.fine(spokeToProfessor))
       : target.id === 'pipe' ? pipeOpening()
-      : target.id === bartender.id ? bartenderOpening(bartenderGreetingIndex++, politicalDispositions.communist)
+      : target.id === bartender.id ? bartenderConversation.opening(bartenderGreetingIndex++, politicalDispositions.communist)
       : target.id === professor.id ? professorOpening()
       : target.id === sleepingGamblerId ? sleepingGamblerDialogue(sleepingGambler)
       : target.id === pokieId ? pokieOpening()
@@ -1022,6 +1050,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
       : target.id === 'guard' && target.guard?.creamery ? creameryGuardDialogue(target.guard)
       : target.id === 'guard' ? {
           text: target.posted ? postedGuardOpening : guardOpening,
+          rovingGuardMenu: !target.posted,
           replies: target.posted ? postedGuardReplies : reportingReplies(target),
           mood: 'deadpan'
         }
@@ -1042,7 +1071,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     show(opening, target.id, (target.id === 'milo' && miloWasInjured) || target.summoned || target.guestGate || target.postEscort ? 'worried' : 'attentive', target.withoutMilk);
   }
 
-  return {open, preloadNearby, populism: () => populism, musicState: () => musicState, hasAskedPoolEntry: () => askedPoolEntry, linWillConfront: waiterOpening.willConfront, linRelationship: waiterOpening.relationship, linCanOfferKindness: waiterOpening.canOfferKindness, dismiss: () => close(false), isOpen: () => !panel.hidden};
+  return {open, preloadNearby, knowledge, titleFor: target => knowledge.title(target.id,target.title), populism: () => populism, musicState: () => musicState, hasAskedPoolEntry: () => askedPoolEntry, linWillConfront: waiterOpening.willConfront, linRelationship: waiterOpening.relationship, linCanOfferKindness: waiterOpening.canOfferKindness, dismiss: () => close(false), isOpen: () => !panel.hidden};
 }
 
 // Read-only inventory for the asset checks and creative tools.

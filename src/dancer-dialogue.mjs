@@ -1,3 +1,4 @@
+import {characterAttributes} from './attributes.mjs';
 import {dancers} from './dancers.mjs';
 
 export const dancerMoods = ['happy', 'excited', 'nervous', 'reserved', 'thinking', 'laughing', 'deadpan'];
@@ -91,32 +92,65 @@ export function createDancerConversation(hasHeardJadeCowGuard = () => false, has
   const nextGreeting = new Map();
   const consumed = new Set();
   let groupDanceOccurred = false;
+  let offendedGirls = false;
   const singleTopics = new Set(['What do you think of the DJ?', 'Had much to drink?', 'By the Great Cow! You said cow guard!', "What's with the outfit?"]);
   return function open(id) {
     const who = id.slice('dancer-'.length);
+    if (offendedGirls && (who === 'coral' || who === 'jade')) return beat(
+      who === 'coral' ? 'Ugh. Not you again.' : 'Coral told me what you said. Go away.', 'deadpan',
+      [{...choice("I'll leave you to it.", null), conversationExit: true}]
+    );
     const lines = greetings[who];
     const index = nextGreeting.get(id) ?? 0;
     nextGreeting.set(id, (index + 1) % lines.length);
     const [text, mood] = lines[index];
+    const topicKey = option => id + ':' + (option.danceInvitation ? 'danceInvitation' : option.label);
     const menu = () => ({text, mood, mustContinue: true, replies: options()
-      .filter(option => !consumed.has(id + ':' + option.label))
-      .map(option => !(singleTopics.has(option.label) || option.label === 'Can we dance?') ? option : {...option, next: () => {
-        consumed.add(id + ':' + option.label);
+      .filter(option => !consumed.has(topicKey(option)))
+      .map(option => !(singleTopics.has(option.label) || option.danceInvitation) ? option : {...option, next: () => {
+        if (consumed.has(topicKey(option))) return null;
+        consumed.add(topicKey(option));
         return typeof option.next === 'function' ? option.next() : option.next;
       }})});
     const back = () => [choice('Continue', menu)];
     function options() {
       const [answer, expression] = djResponses[who];
-      const invitation = who === 'guard'
+      let label = 'Can we dance?', playerMood = 'thinking';
+      let invitation = who === 'guard'
         ? beat('What the milk?! No! Ploughing get away from me, you runt!', 'deadpan')
         : who === 'mascot' ? beat("No way! Can't have you stealing my style!", 'happy', back())
-        : who === 'coral' ? {...beat(groupDanceOccurred ? 'We just did!' : "Okay! Let's dance!", 'excited'),
-          action: groupDanceOccurred ? undefined : 'danceWithCoral'}
+        : who === 'coral' ? {...beat("Okay! Let's dance!", 'excited'), action: 'danceWithCoral'}
         : {...beat('Only if Coral does too!', 'happy'), action: 'danceWithJade'};
-      const invite = choice('Can we dance?', () => {
-        if (who === 'jade') groupDanceOccurred = true;
+      const {eloquence, intelligence} = characterAttributes;
+      const offensive = who === 'coral' && eloquence === 'Low' && intelligence === 'Low' && !groupDanceOccurred;
+      if (who === 'coral') {
+        if (eloquence === 'Low') {
+          label = intelligence === 'Low'
+            ? "You look like you've had a lot of milk. I reckon you've got a pretty good chance of going home with me tonight."
+            : "Do you come here often? Wait... that's a terrible line. Wanna dance?";
+          playerMood = intelligence === 'Low' ? 'happy' : 'worried';
+          invitation = offensive ? beat('EXCUSE ME?!', 'deadpan', [
+            choice('Oh, sorry! Have you already promised someone else?', beat("JADE! LET'S GET AWAY FROM THIS ONE!", 'deadpan'), 'sorry')
+          ]) : {...beat('HAHAHAHA! Come on, cutie!', 'laughing'), action: 'danceWithCoral'};
+        } else if (eloquence === 'High') {
+          label = 'Hey, gorgeous. Think you can keep up with me?'; playerMood = 'happy';
+          invitation = {...beat('OOOH! IS THAT A CHALLENGE?!', 'excited'), action: 'danceWithCoral'};
+        }
+        if (groupDanceOccurred) invitation = beat('We just did!', 'excited');
+      } else if (who === 'jade') {
+        if (eloquence === 'Low') {
+          label = 'Wanna dance? Just you, though.'; playerMood = 'happy';
+          invitation = beat("Um... I'm happy dancing with Coral, thanks.", 'reserved');
+        } else if (eloquence === 'High') {
+          label = 'Fancy a dance? I promise not to steal you away from Coral.'; playerMood = 'happy';
+          invitation = {...beat('Haha! Alright, come join us!', 'laughing'), action: 'danceWithJade'};
+        }
+      }
+      const invite = {...choice(label, () => {
+        if (invitation.action === 'danceWithJade') groupDanceOccurred = true;
+        if (offensive) offendedGirls = true;
         return invitation;
-      });
+      }, playerMood), danceInvitation: true};
       return [choice('What do you think of the DJ?', beat(answer, expression, back())),
         ...(who === 'mascot' ? [choice("What's with the outfit?", beat('Do you love it?! My girlfriend made it for me!', 'excited',
           ['Really?', 'You have a girlfriend?'].map(label => choice(label,
@@ -124,14 +158,14 @@ export function createDancerConversation(hasHeardJadeCowGuard = () => false, has
               choice('...', beat('My mum, actually.', 'reserved', [choice('Good chat.', null)]))
             ]))))) ] : []),
         ...(who === 'guard' ? [choice('Had much to drink?',
-          {...beat('Five piña-cowladas!', 'laughing', [
+          {...beat('Five piña-cowladas!', 'laughing', characterAttributes.keenSenses === 'Low' ? back() : [
             choice("So you're a cow?", {...beat('A cow...', 'reserved', [
               choice('YES?!', beat('...ard. Terrible coward around dogs. Scare the milk out of me.', 'nervous', [
                 choice('DAMN IT!', menu, 'exasperated')
               ]), 'alarmed')
             ]), direction: 'Hic'}, 'thinking')
           ]), direction: 'Burps'})] : []),
-        ...(who === 'jade' && hasHeardJadeCowGuard() && hasAskedAboutCowGuards() ? [choice('By the Great Cow! You said cow guard!',
+        ...(who === 'jade' && characterAttributes.keenSenses !== 'Low' && hasHeardJadeCowGuard() && hasAskedAboutCowGuards() ? [choice('By the Great Cow! You said cow guard!',
           beat('So?', 'thinking', [
             choice("You're the first person to admit the guards are cows!", beat("C.O.W. Corporate Order and Welfare. It's the security company they work for.", 'reserved', [
               choice("Oh, for milk's sake...", menu, 'exasperated')
