@@ -691,6 +691,25 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
         && !node.advanceTo && !node.fadeTo && !node.autoCloseMs) close();
   }
 
+  function unusualGuardReplies(menu, character, eliasMenu) {
+    const more = next => [{label: 'Continue', next}];
+    const pip = (label, mood, next) => ({label, playerMood: mood, next});
+    const say = (text, mood, replies = more(menu)) => ({text, mood, replies});
+    let topic;
+    if (eliasMenu) topic = pip("There's something odd about the guards, but I can't quite put my finger on it.", 'thinking',
+      say('Oh?', 'thinking', [pip("Perhaps it's the uniforms.", 'thinking',
+        say('Da. Zat must be it, Master Pip.', 'current-smile', more(
+          say('I must say, I find your company most refreshing.', 'self-assured-smirk')
+        )))]));
+    else if (menu.baronConversationMenu) topic = pip('Your guards seem a little unusual.', 'thinking',
+      say('UNUSUAL?! IN WHAT WAY?!', 'flustered', [pip("I don't know. I can't quite work it out.", 'thinking',
+        say('EXCELLENT, MY BOY! EXCELLENT!', 'laughing', [pip("What's excellent?", 'thinking',
+          say('NOTHING! Carry on!', 'pleased'))]))]));
+    else if (menu.rovingGuardMenu) topic = pip("Has anyone ever told you that there's something unusual about your appearance?", 'thinking',
+      say('NEGATIVE, SIR!', 'formal', [pip('Must just be me, then.', 'happy', say('Affirmative, sir. Most reassuring, sir.', 'formal'))]));
+    return topic ? [{...topic, once: 'unusualGuards:' + character, consumeOnSelect: true}] : [];
+  }
+
   function show(node, character, playerMood, withoutMilk, pipSelected = false) {
     if (node.musicCue !== undefined) musicCue = node.musicCue;
     const musicCharacter = node.character ?? ((node.speaker === 'Pip' || !node.text) ? musicState?.character ?? character : character);
@@ -798,7 +817,8 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
         usedMysticSingle = true;
         return mysticSingleDialogue();
       }} : null;
-    const extraReplies = [reaction, visibility, interview, brieTopic, mysticSingle].filter(Boolean);
+    const extraReplies = [reaction, visibility, interview, brieTopic, mysticSingle,
+      ...(seenCowGuard && characterAttributes.keenSenses === 'Low' ? unusualGuardReplies(node, character, eliasMenu) : [])].filter(Boolean);
     // Older menus use the standard farewell without explicit exit metadata.
     const isExit = reply => reply.conversationExit || reply.label === "I'll leave you to it."
       || reply.label === "I'll leave you to it, then.";
@@ -807,7 +827,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
       && (!reply.requiresTippedAnyone || hasTippedAnyone?.())
       && (!reply.requiresUsedReplies || reply.requiresUsedReplies.every(key => usedReplies.has(key)))
       && (!reply.requiresUnusedReplies || reply.requiresUnusedReplies.some(key => !usedReplies.has(key)))
-      && (seenCowGuard || !cowGuardQuestions.has(reply.label))
+      && (!cowGuardQuestions.has(reply.label) || (seenCowGuard && characterAttributes.keenSenses !== 'Low'))
       && (!reply.requiresKarmaChange || hasKarmaChanged?.())
       && (askedEliasAboutVampires || reply.label !== 'Do you have any garlic-flavoured milk?'));
     const availableReplies = visibleReplies.filter(reply => !isExit(reply));
@@ -916,7 +936,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
     if (cowGuardReply) replies.splice(1, 0, cowGuardReply);
     const opening = greetings[greetingIndex++ % greetings.length];
     const menu = () => ({
-      ...opening,
+      ...opening, baronConversationMenu: true,
       replies: [...replies, baronCurdReply(menu), ...additionalBaronReplies({
         used: usedReplies,
         standing: baronStanding,
@@ -1023,6 +1043,7 @@ export function createDialogue(baron, {portraitLoader = sharedPortraitLoader, on
       : target.id === 'guard' && target.guard?.creamery ? creameryGuardDialogue(target.guard)
       : target.id === 'guard' ? {
           text: target.posted ? postedGuardOpening : guardOpening,
+          rovingGuardMenu: !target.posted,
           replies: target.posted ? postedGuardReplies : reportingReplies(target),
           mood: 'deadpan'
         }

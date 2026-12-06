@@ -1,3 +1,4 @@
+import {characterAttributes} from './attributes.mjs';
 import {facingIndex} from './directions.mjs';
 import {MILK_POOL} from './room.mjs';
 
@@ -13,9 +14,11 @@ export const divingBoardDialogue = {
       character: 'lifeguard', text: "Don't you ploughing dare!", mood: 'frown', mustContinue: true,
       replies: [
         {label: 'Too late!', playerMood: 'happy', next: {exitAction: 'diveIntoMilk'}},
-        {label: 'Fine, fine. Keep your horns on.', playerMood: 'exasperated', next: {
+        {get label() { return characterAttributes.keenSenses === 'Low' ? 'Fine, fine. No need to shout.' : 'Fine, fine. Keep your horns on.'; }, playerMood: 'exasperated', next: {
           character: 'lifeguard', mood: 'frown', mustContinue: true,
-          text: "I DON'T HAVE HORNS! That's a ₥25 fine for threatening to breach pool regulations and insulting an officer!",
+          get text() { return characterAttributes.keenSenses === 'Low'
+            ? "DON'T YOU TELL ME HOW TO DO MY JOB! That's a ₥25 fine for threatening to breach pool regulations and insulting an officer!"
+            : "I DON'T HAVE HORNS! That's a ₥25 fine for threatening to breach pool regulations and insulting an officer!"; },
           replies: [{label: 'Continue', next: {
             character: 'lifeguard', mood: 'frown', mustContinue: true,
             text: 'And another ₥25 for threatening to contaminate the delicate aristocratic skin of these fine ladies with your peasant stench!',

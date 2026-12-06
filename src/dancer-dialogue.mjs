@@ -158,7 +158,7 @@ export function createDancerConversation(hasHeardJadeCowGuard = () => false, has
               choice('...', beat('My mum, actually.', 'reserved', [choice('Good chat.', null)]))
             ]))))) ] : []),
         ...(who === 'guard' ? [choice('Had much to drink?',
-          {...beat('Five piña-cowladas!', 'laughing', [
+          {...beat('Five piña-cowladas!', 'laughing', characterAttributes.keenSenses === 'Low' ? back() : [
             choice("So you're a cow?", {...beat('A cow...', 'reserved', [
               choice('YES?!', beat('...ard. Terrible coward around dogs. Scare the milk out of me.', 'nervous', [
                 choice('DAMN IT!', menu, 'exasperated')

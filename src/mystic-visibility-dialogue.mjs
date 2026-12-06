@@ -1,3 +1,4 @@
+import {characterAttributes} from './attributes.mjs';
 const line = (text, mood, extras) => ({text, mood, ...extras});
 const elias = (text, extras) => line(text, 'current-smile', {character: 'elias', ...extras});
 
@@ -130,7 +131,7 @@ const scenes = {
         "Because you're a cow?", line('NEGATIVE, SIR!', 'angry'),
         'Just checking.'
       ]},
-      {ends: true, lines: [
+      {ends: true, requiresCowRecognition: true, lines: [
         "Don't worry. I'm sure she won't take your head.", 'I should milkin well hope not, sir!',
         "So you admit you've got a cow's head?", '...',
         'HA! GOT YOU!', 'Sir, I strongly recommend that you reconsider your current line of questioning.',
@@ -225,6 +226,7 @@ export function createMysticVisibilityDialogue() {
     };
 
     function build(lines, ends = false) {
+      if (characterAttributes.keenSenses === 'Low' && lines.includes("Because you're a cow?")) lines = lines.slice(0, 4);
       const complete = finish(ends);
       let replies = [{label: 'Continue', next: complete}];
       for (let index = (lines.length - 1) & ~1; index >= 0; index -= 2) {
@@ -239,7 +241,7 @@ export function createMysticVisibilityDialogue() {
           ...(id === 'milk-mystic' ? {speaker: 'Milk Mystic'} : {}),
           ...portrait,
           mustContinue: true,
-          replies: branches ? branches.map(branch => build(branch.lines, branch.ends)) : replies
+          replies: branches ? branches.filter(branch => !branch.requiresCowRecognition || characterAttributes.keenSenses !== 'Low').map(branch => build(branch.lines, branch.ends)) : replies
         };
         replies = [{label: lines[index], playerMood: 'thinking', next}];
         if (alternateReply) {

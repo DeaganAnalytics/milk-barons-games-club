@@ -342,7 +342,9 @@ function exchange(lines, menu) {
   let replies = [continueTo(menu)];
   for (const [label, text, mood, playerMood = 'thinking', extras] of [...lines].reverse()) {
     const details = typeof extras === 'function' ? extras(menu) : extras;
-    replies = [{label, playerMood, next: {text, mood, replies, ...details}}];
+    const node = {text, mood, replies, ...details};
+    if (typeof text === 'function') Object.defineProperty(node, 'text', {get: text});
+    replies = [{label, playerMood, next: node}];
   }
   return replies[0];
 }
@@ -527,7 +529,7 @@ const healthExchange = [
   ['Can I die?', 'Da, of course. Everyone can die.', 'current-smile'],
   ['Continue', 'Ahem... almost everyone.', 'worried'],
   ['What?!', 'Nothing.', 'insulted', 'alarmed'],
-  ['I mean, can I die in here?', 'Da. Zere are many guards. Stickman guards, not cows, zat is. Vith guns.', 'current-smile', 'worried'],
+  ['I mean, can I die in here?', () => characterAttributes.keenSenses === 'Low' ? 'Da. Zere are many guards. Vith guns.' : 'Da. Zere are many guards. Stickman guards, not cows, zat is. Vith guns.', 'current-smile', 'worried'],
   ['Continue', 'Perhaps someone hits you. Perhaps you get poisoned. Zere are many vays to die.', 'thinking'],
   ["How will I know if I'm dying?", 'I am your accountant. Naturally, I shall keep track.', 'self-assured-smirk', 'worried'],
   ['Continue', 'See? I have prepared a little chart vith hearts.', 'current-smile']

@@ -1,3 +1,4 @@
+import {characterAttributes} from './attributes.mjs';
 const reactions = {
   'female-waiter': [
     'Do you know where Lin went?', "You've got some nerve asking me that.",
@@ -128,7 +129,8 @@ export function createLinDepartureReactions() {
   return function option(target, menu) {
     const {id} = target;
     const key = target.guard ?? (target.practiceGuard ? `practice:${target.y}` : id);
-    const lines = id === 'guard' ? guards[nextGuard % guards.length] : reactions[id];
+    let lines = id === 'guard' ? guards[nextGuard % guards.length] : reactions[id];
+    if (characterAttributes.keenSenses === 'Low' && lines?.includes("You're definitely a cow.")) lines = lines.slice(0, -2);
     if (!lines || used.has(key)) return null;
     const expressions = moods[id] ?? ['pleased', 'attentive', 'apologetic'];
     const back = {label: 'Continue', next: () => menu};

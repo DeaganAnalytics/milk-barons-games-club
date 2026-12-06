@@ -51,7 +51,7 @@ const cowGuardEncounters = [
 ];
 
 export function baronCowGuardReply(completed, seenCowGuard) {
-  return seenCowGuard ? cowGuardEncounters[completed] : undefined;
+  return seenCowGuard && characterAttributes.keenSenses !== 'Low' ? cowGuardEncounters[completed] : undefined;
 }
 
 const defaults = [
@@ -184,7 +184,7 @@ function baronRewardDialogue(spokeToMilo, askedAboutCowGuards = false) {
       say('Find Milo! The boy is wandering around my establishment spreading economically damaging ideas!', 'displeased'),
       guard('Understood. Mooving out.')
     ], [
-      ...(askedAboutCowGuards ? [challenge] : []),
+      ...(askedAboutCowGuards && characterAttributes.keenSenses !== 'Low' ? [challenge] : []),
       reply("I didn't mean to get him into trouble...", scene([
         say("Nonsense, young Pip! You've done me a great service."),
         end(elias('Ze Baron appreciates your cooperation.'), true)

@@ -149,7 +149,7 @@ export function createWaiterConversation(getCoins, askedAboutCowGuards = () => f
     const index = greetingIndex++ % greetings.length;
     const greeting = greetings[index];
     const canAskName = waiterNameLines[id] && !askedName.has(id)
-      && (id !== 'handlebar-waiter' || askedAboutCowGuards())
+      && (id !== 'handlebar-waiter' || attributes().keenSenses === 'Low' || askedAboutCowGuards())
       && (id !== 'martini-waiter' || askedAboutUnusualName)
       && (id !== 'female-waiter' || askedAboutOtherServerName)
       && (!isLin || (relationship === 'normal' && !hasSeducedExecutive()) || alternativeLinName);
@@ -197,7 +197,11 @@ export function createWaiterConversation(getCoins, askedAboutCowGuards = () => f
       if (currentMenu) return currentMenu;
       const linCold = isLin && relationship === 'alienated';
       const personal = [];
-      if (nameAvailable) personal.push(exchange(isLin && linCold ? linColdNameLines : waiterNameLines[id],
+      const nameLines = id === 'handlebar-waiter' && attributes().keenSenses === 'Low' ? [
+        {label: 'Your name is Bull?', playerMood: 'thinking'}, {text: 'Correct, sir.', mood: 'attentive'},
+        {label: 'Nice to meet you, Bull.', playerMood: 'happy'}, {text: 'Likewise, sir.', mood: 'pleased'}
+      ] : isLin && linCold ? linColdNameLines : waiterNameLines[id];
+      if (nameAvailable) personal.push(exchange(nameLines,
         nameEnding, isLin ? 'worried' : 'thinking'));
       if (canAskGenevieveSingle && !genevieveSingleUsed) personal.push({
         label: 'So... are you single?', playerMood: 'thinking', musicCue: 'flirt', next: () => {
