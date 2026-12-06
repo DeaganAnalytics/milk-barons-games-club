@@ -1,9 +1,10 @@
+import {characterAttributes} from './attributes.mjs';
 import {guardBlocks} from './guards.mjs';
 import {facingIndex, TURN} from './directions.mjs';
 import {HALL_CENTER, isBlocked, onDanceFloor} from './room.mjs';
 
 export function createPlayer() {
-  return {x: HALL_CENTER.x + 5, y: HALL_CENTER.y + 228, speed: 124, radius: 13, facing: 0, stride: 0, walking: false, danceIdle: 0};
+  return {attributes: {...characterAttributes}, x: HALL_CENTER.x + 5, y: HALL_CENTER.y + 228, speed: 124, radius: 13, facing: 0, stride: 0, walking: false, danceIdle: 0};
 }
 
 export function updatePlayer(player, baron, {dx, dy}, dt, guards = [], npcs = []) {

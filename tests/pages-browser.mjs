@@ -25,7 +25,7 @@ try {
   assert.equal(await evaluate("document.querySelector('main.shell').hidden && !document.getElementById('title-menu').hidden && !document.getElementById('music-settings').disabled && document.getElementById('audio-settings') instanceof HTMLDialogElement"), true);
   const titleShot = await send('Page.captureScreenshot', {format: 'png'});
   (await import('node:fs')).writeFileSync('/tmp/milk-title-preview.png', Buffer.from(titleShot.data, 'base64'));
-  await evaluate("document.getElementById('new-game').click()");
+  await evaluate("document.getElementById('new-game').click(); document.getElementById('confirm-attributes').click()");
   await waitFor("document.readyState === 'complete' && document.getElementById('conversation')", 'Game did not load');
   assert.equal(await evaluate(`(async () => {
     const {createDialogue} = await import('./src/dialogue.mjs');
@@ -522,7 +522,7 @@ try {
   ]) {
     await send('Page.navigate', {url: entry.href});
     await waitFor("document.readyState === 'complete' && document.getElementById('new-game')", 'Title menu did not load');
-    await evaluate("document.getElementById('new-game').click()");
+    await evaluate("document.getElementById('new-game').click(); document.getElementById('confirm-attributes').click()");
     await waitFor("!document.getElementById('conversation')?.hidden && document.getElementById('conversation-title')?.textContent === 'Elias'", 'Elias welcome did not open');
     const click = async label => {
       assert.ok(await evaluate(`[...document.querySelectorAll('#conversation-replies button, #conversation-advance button')]
@@ -570,7 +570,7 @@ try {
         && rect.width > 200 && rect.bottom <= innerHeight
         && new URL(document.querySelector('link[rel="stylesheet"]').href).searchParams.has('v');
     })()`), true, 'Title artwork, styled buttons and viewport layout must work on mobile and desktop');
-    await evaluate("document.getElementById('new-game').click()");
+    await evaluate("document.getElementById('new-game').click(); document.getElementById('confirm-attributes').click()");
     await waitFor(`location.href === ${JSON.stringify(url.href)} && !document.getElementById('conversation')?.hidden
       && document.getElementById('conversation-title')?.textContent === 'Elias'`, 'Elias did not open at ' + url);
     assert.equal(await evaluate('document.querySelector("h1").textContent.includes(" DEV")'), development);

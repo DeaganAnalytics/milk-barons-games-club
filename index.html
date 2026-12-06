@@ -21,6 +21,17 @@
       <p id="title-status" role="status"></p>
     </div>
   </section>
+  <section id="character-creation" class="character-creation" aria-labelledby="attributes-title" hidden>
+    <div class="attribute-card">
+      <p class="attribute-kicker">Milk Baron's Games Club</p>
+      <h2 id="attributes-title">How MILKED are you?</h2>
+      <div class="attribute-budget"><p>Available points <strong id="attribute-points" role="status">1</strong></p><button id="reset-attributes" type="button">Reset</button></div>
+      <div id="attribute-list"></div>
+      <p class="attribute-hint">Lower an attribute to free up another point.</p>
+      <button id="confirm-attributes" type="button">Enter the Club</button>
+      <p id="attribute-status" role="status"></p>
+    </div>
+  </section>
   <main class="shell" hidden>
     <header>
       <h1>MILK BARON'S GAMES CLUB <span class="game-version">v138</span></h1>
@@ -44,6 +55,7 @@
         <h2 id="end-title">Game Over</h2>
         <p id="end-message">You have displeased the Baron!</p>
         <button id="restart-game" type="button">Restart</button>
+        <button id="respec-character" type="button">Respec Character</button>
         <button id="return-to-menu" type="button">Return to Menu</button>
       </div>
     </section>

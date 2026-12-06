@@ -112,7 +112,7 @@ async function load(width, height, mobile, name, url = site) {
   await send('Emulation.setTouchEmulationEnabled', {enabled: mobile});
   await send('Page.navigate', {url});
   await waitFor("document.readyState === 'complete' && document.getElementById('new-game')", 'Title menu did not load');
-  await evaluate("document.getElementById('new-game').click()");
+  await evaluate("document.getElementById('new-game').click(); document.getElementById('confirm-attributes').click()");
   // Paint the loading message, then wait for asset preparation and game import.
   await frames(1);
   await waitFor('window.hasGameFrame && document.getElementById("title-menu").hidden && document.readyState === "complete"');
